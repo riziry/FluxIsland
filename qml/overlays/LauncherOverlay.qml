@@ -39,7 +39,6 @@ Item {
     // come in, gone ones go out, instead of the whole list being rebuilt per keystroke
     ListModel { id: rows }
     onResultsChanged: ListSync.sync(rows, results, "key")
-    Component.onCompleted: ListSync.sync(rows, results, "key")
 
     Connections {
         target: Backend
@@ -63,17 +62,21 @@ Item {
         }
     }
 
-    onVisibleChanged: {
-        if (visible) {
-            Backend.setKeyboardFocusAllowed(true, true)
-            searchBox.text = Backend.launcher.query || ""
-            searchBox.forceActiveFocus()
-            if (Motion.enabled("cascade")) {
-                enterBar = 0
-                enterBody = 0
-                enterAnim.restart()
-            }
+    function opened() {
+        Backend.setKeyboardFocusAllowed(true, true)
+        searchBox.text = Backend.launcher.query || ""
+        searchBox.forceActiveFocus()
+        if (Motion.enabled("cascade")) {
+            enterBar = 0
+            enterBody = 0
+            enterAnim.restart()
         }
+    }
+    onVisibleChanged: if (visible) opened()
+    // built by the first Alt+Space (it's built when first needed): already on screen
+    Component.onCompleted: {
+        ListSync.sync(rows, results, "key")
+        if (visible) opened()
     }
 
     // The matched part of a title, lit in the accent ("note" in "Note**pad**"). Plain text for the

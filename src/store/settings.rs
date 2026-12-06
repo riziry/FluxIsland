@@ -51,6 +51,10 @@ pub struct AppSettings {
     /// How the open island goes from page to page: 0 slide · 1 fade.
     #[serde(rename = "PageTransition")]
     pub page_transition: i32,
+    /// A few seconds after start, build the pages not built yet in the background (false: each page
+    /// is built the first time it's opened, using the least memory)
+    #[serde(rename = "PagePreload")]
+    pub page_preload: bool,
     /// Animation moments switched or tuned on their own (Settings → Mouse & animation, or the
     /// config file's `animations`): name → `on|off, pace, curve, style` (see `crate::motion`).
     #[serde(rename = "Animations", deserialize_with = "null_default")]
@@ -421,6 +425,7 @@ impl Default for AppSettings {
             motion_slow_ms: 340,
             motion_emphasis_ms: 520,
             page_transition: 0,
+            page_preload: true,
             animations: Default::default(),
             extra_motion: false,
             shadows: true,
@@ -598,7 +603,7 @@ impl AppSettings {
         self.motion_normal_ms = self.motion_normal_ms.clamp(40, 1500);
         self.motion_slow_ms = self.motion_slow_ms.clamp(60, 2000);
         self.motion_emphasis_ms = self.motion_emphasis_ms.clamp(80, 3000);
-        self.page_transition = self.page_transition.clamp(0, 1);
+        self.page_transition = self.page_transition.clamp(0, 3);
         self.cal_remind_before = self.cal_remind_before.clamp(0, 24 * 60);
         self.cal_day_reminder_hour = self.cal_day_reminder_hour.clamp(-1, 23);
         self.cal_week_start = self.cal_week_start.clamp(0, 1);

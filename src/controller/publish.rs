@@ -213,6 +213,11 @@ impl AppController {
                 "fileIndexBusy": self.launcher.files_status().1,
                 "dataDir": data_dir().to_string_lossy(),
                 "configProblems": self.store.conf.problems(),
+                // Settings → Advanced → Performance: the last start, and memory now
+                "perf": {
+                    "startupMs": crate::app_info::startup_ms().map_or(-1, |m| m as i64),
+                    "memoryMb": crate::app_info::private_mb(),
+                },
                 "version": VERSION,
                 "appName": crate::app_info::APP_NAME,
                 "repo": REPO,

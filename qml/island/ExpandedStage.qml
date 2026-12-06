@@ -10,28 +10,112 @@ import ".." // PageDock
 // `win` is the island window (its springs, metrics and page state).
 Item {
     required property var win
-    // Home, for the clock that flies into the closed pill
-    readonly property Item homePage: homePageItem
+    // Home, for the clock that flies into the closed pill (built at start: never lazy)
+    readonly property Item homePage: homeSlot.item
     id: expandedStage
     // One page's place in the carousel. `rel` is how far it is from the page on screen (0 = on
     // screen, ±1 = a whole page away), driven by the carousel's spring. Settings → Mouse &
-    // animation picks the look: "slide", pages glide sideways, shrinking and fading a little; or
-    // "fade", they stay in place and cross-fade. (Inline components can't see this file's ids:
-    // the island comes in as `win`, the size from the stage it sits in.)
+    // animation picks the look (the `pages` moment's style):
+    //   slide  pages glide sideways, shrinking and fading a little
+    //   fade   they stay in place and cross-fade
+    //   stack  the next page slides in over this one, which drifts back a little and dims
+    //   zoom   this one grows and fades through as the next one grows into place
+    // (Inline components can't see this file's ids: the island comes in as `win`.)
+    //
+    // Built when first needed, not at start (only Home is): a page is built as soon as the open
+    // island is on it or next to it (on it: at once; next to it: across frames), or by the
+    // background preload a few seconds after start (Settings → Advanced, `pages:preload`). Then it
+    // stays. Building every page at start made the island's first frame ~350 ms later.
     component PageSlot: Item {
+        id: slot
         required property string key
         required property var win
+        property Component page
+        // Home: built at start, at once
+        property bool eager: false
+        readonly property Item item: ld.item
         readonly property real rel: win.pageRelativeOffset(key)
         readonly property real dist: Math.min(1.0, Math.abs(rel))
-        readonly property bool slide: Motion.pageTransition !== "fade"
+        readonly property string look: Motion.pageTransition
         visible: Math.abs(rel) < 0.999
         width: parent ? parent.width : 0
         height: parent ? parent.height : 0
-        x: slide ? Math.round(rel * width) : 0
-        scale: 1.0 - (slide ? 0.055 : 0.035) * dist
-        opacity: slide ? Math.max(0.0, 1.0 - 0.58 * dist) : Math.max(0.0, 1.0 - 1.25 * dist)
-        // the page arriving is drawn over the one leaving
-        z: 1.0 - dist
+        x: {
+            if (look === "fade" || look === "zoom") return 0
+            if (look === "stack" && rel < 0) return Math.round(rel * width * 0.3)
+            return Math.round(rel * width)
+        }
+        scale: {
+            if (look === "zoom") return rel < 0 ? 1.0 + 0.08 * dist : 1.0 - 0.1 * dist
+            if (look === "stack") return rel < 0 ? 1.0 - 0.05 * dist : 1.0
+            return 1.0 - (look === "fade" ? 0.035 : 0.055) * dist
+        }
+        // Pages have no background of their own (the island draws it), so a page passing over or
+        // through another would show both: the one underneath / leaving fades out early (gone by
+        // about two thirds of the way) instead.
+        opacity: {
+            if (look === "stack") return rel < 0 ? Math.max(0.0, 1.0 - 1.5 * dist) : 1.0
+            // zoom fades through: the old page is gone before half-way, the new one comes in after
+            if (look === "zoom") return Math.max(0.0, 1.0 - (rel < 0 ? 2.2 : 1.4) * dist)
+            if (look === "slide") return Math.max(0.0, 1.0 - 0.58 * dist)
+            return Math.max(0.0, 1.0 - 1.25 * dist)
+        }
+        // the page arriving is drawn over the one leaving (stack: the one on the right, always)
+        z: look === "stack" ? (rel >= 0 ? 2.0 - dist : 1.0 - dist) : 1.0 - dist
+
+        // Wanted from the moment the open island is on it (at once: a hotkey may focus its input
+        // right after) or beside it (checked again a moment later: while one island update is applied,
+        // `isExpanded` can flip before `currentPage` does, and the old page's neighbours would be
+        // built for nothing). Never let go.
+        property bool wanted: eager
+        readonly property bool onIt: win.isExpanded && win.currentPage === key
+        readonly property bool beside: win.isExpanded && Math.abs(rel) < 1.5
+        function besideStill() { if (beside) wanted = true }
+        onOnItChanged: if (onIt) wanted = true
+        onBesideChanged: if (beside) Qt.callLater(besideStill)
+        Component.onCompleted: if (onIt) wanted = true
+
+        Loader {
+            id: ld
+            anchors.fill: parent
+            active: slot.wanted
+            // the page being opened: now (a hotkey may focus its input right after); others: across
+            // frames, without a hitch
+            asynchronous: !slot.eager && slot.win.currentPage !== slot.key
+            sourceComponent: slot.page
+            // built while on screen: eases in rather than popping
+            property real appear: 1
+            opacity: appear
+            NumberAnimation { id: appearAnim; target: ld; property: "appear"; from: 0; to: 1; duration: Motion.fast; easing.type: Motion.enter }
+            onLoaded: if (slot.visible && asynchronous && Motion.on) appearAnim.restart()
+        }
+    }
+
+    // The background preload: a few seconds after start, the pages not built yet are built one at a
+    // time across frames, so the first visit to each is instant. AI and Games (heavy, and not
+    // everyone's) wait until you go to them. Off (Settings → Advanced): each page is built the first
+    // time you go to it, which uses the least memory.
+    readonly property var slots: [homeSlot, mediaSlot, calendarSlot, notificationsSlot, aiSlot, timerSlot, todoSlot, shelfSlot, systemSlot, gamesSlot]
+    function preloadNext() {
+        var order = win.pagesList
+        for (var i = 0; i < order.length; ++i) {
+            var k = order[i].key
+            if (k === "ai" || k === "games") continue
+            for (var j = 0; j < slots.length; ++j) {
+                if (slots[j].key === k && !slots[j].wanted) {
+                    slots[j].wanted = true
+                    preloadTimer.interval = 300
+                    preloadTimer.restart()
+                    return
+                }
+            }
+        }
+    }
+    Timer {
+        id: preloadTimer
+        interval: 3000
+        running: Backend.settings.PagePreload !== false
+        onTriggered: expandedStage.preloadNext()
     }
 
     readonly property bool active: win.isExpanded && win.overlayMode === ""
@@ -125,16 +209,16 @@ Item {
         clip: true
 
         // Each page in its slot (PageSlot, above): it glides or cross-fades as the carousel moves
-        PageSlot { key: "home"; win: expandedStage.win; HomePage { id: homePageItem; anchors.fill: parent } }
-        PageSlot { key: "media"; win: expandedStage.win; MediaPage { anchors.fill: parent } }
-        PageSlot { key: "calendar"; win: expandedStage.win; CalendarPage { anchors.fill: parent } }
-        PageSlot { key: "notifications"; win: expandedStage.win; NotificationsPage { anchors.fill: parent } }
-        PageSlot { key: "ai"; win: expandedStage.win; AiPage { anchors.fill: parent } }
-        PageSlot { key: "timer"; win: expandedStage.win; TimerPage { anchors.fill: parent } }
-        PageSlot { key: "todo"; win: expandedStage.win; TodoPage { anchors.fill: parent } }
-        PageSlot { key: "shelf"; win: expandedStage.win; ShelfPage { anchors.fill: parent } }
-        PageSlot { key: "system"; win: expandedStage.win; SystemPage { anchors.fill: parent } }
-        PageSlot { key: "games"; win: expandedStage.win; GamesPage { anchors.fill: parent } }
+        PageSlot { id: homeSlot; key: "home"; win: expandedStage.win; eager: true; page: Component { HomePage {} } }
+        PageSlot { id: mediaSlot; key: "media"; win: expandedStage.win; page: Component { MediaPage {} } }
+        PageSlot { id: calendarSlot; key: "calendar"; win: expandedStage.win; page: Component { CalendarPage {} } }
+        PageSlot { id: notificationsSlot; key: "notifications"; win: expandedStage.win; page: Component { NotificationsPage {} } }
+        PageSlot { id: aiSlot; key: "ai"; win: expandedStage.win; page: Component { AiPage {} } }
+        PageSlot { id: timerSlot; key: "timer"; win: expandedStage.win; page: Component { TimerPage {} } }
+        PageSlot { id: todoSlot; key: "todo"; win: expandedStage.win; page: Component { TodoPage {} } }
+        PageSlot { id: shelfSlot; key: "shelf"; win: expandedStage.win; page: Component { ShelfPage {} } }
+        PageSlot { id: systemSlot; key: "system"; win: expandedStage.win; page: Component { SystemPage {} } }
+        PageSlot { id: gamesSlot; key: "games"; win: expandedStage.win; page: Component { GamesPage {} } }
 
         // Subtle Left / Right Hover Edge Chevrons for 1-Click Mouse Page Navigation
         Item {

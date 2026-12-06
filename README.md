@@ -163,7 +163,8 @@ It opens small: hints for what it understands (click one to start typing it), yo
 
 - **Caffeine**: keeps the PC and screen awake while it's on.
 - **Themes**: a dozen palettes, a theme from your wallpaper, or your own colours. Bundled fonts: Inter and JetBrains Mono Nerd Font.
-- **Smooth motion**: spring animations everywhere, with adjustable speed (or off), and pages that slide or cross-fade.
+- **Smooth motion**: spring animations everywhere, with adjustable speed (or off), and pages that slide, cross-fade, stack or zoom.
+- **Quick to start**: the island builds only what its first frame shows; the other pages are built when you first open them, or quietly in the background a few seconds later.
 - **Setup wizard** on first start, and a hidden easter egg somewhere in Settings.
 
 ---
@@ -357,7 +358,7 @@ source = ~/island-themes/night.conf   # read another file here
 - **`source`** reads another file at that spot (relative to the file it's in; `~` is your user folder), handy for themes you swap. Files you source are watched too.
 - **Mistakes** don't stop the rest of the file: a line the island can't read is skipped, and a short note on the island names it (*Config file · line 12: unknown key `scal` in `island`*). Click the note to open the file. Settings → Advanced shows it too, and `error.log` lists every one.
 - **Your own commands** (`commands { name = … }`): a link, a folder, a settings page, a program with its arguments, or `>` and a terminal command. Type the name in the launcher, pick it as a Home tile, give it a shortcut in `hotkeys`, or run `--ipc run name`.
-- **Animation:** `animation { page_transition = fade }` and the lengths everything moves by (`fast_ms`, `normal_ms`, `slow_ms`, `emphasis_ms`). And, like Hyprland's `animations`, every moment on its own in `animations { name = on|off, pace, curve, style }`: the island, pages, the bump when a note arrives, the shine, the fullscreen tab's ping, rolling digits, confetti and more, with your own Bézier curves in `curves`. What a line leaves out comes from the moment above it (`global` > `island` > `bump`). See [Animations](docs/config.md#animations).
+- **Animation:** `animation { page_transition = zoom }` (`slide`, `fade`, `stack` or `zoom`) and the lengths everything moves by (`fast_ms`, `normal_ms`, `slow_ms`, `emphasis_ms`). And, like Hyprland's `animations`, every moment on its own in `animations { name = on|off, pace, curve, style }`: the island, pages, the bump when a note arrives, the shine, the fullscreen tab's ping, rolling digits, confetti and more, with your own Bézier curves in `curves`. What a line leaves out comes from the moment above it (`global` > `island` > `bump`). See [Animations](docs/config.md#animations).
 - **Delete a line** to let the Settings window decide that value again.
 
 What stays out of the file: API keys (they stay DPAPI-encrypted in `settings.json`), and things the app keeps track of by itself (window positions, launch counts, game scores, the Shelf's files).

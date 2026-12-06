@@ -400,7 +400,7 @@ Motion as a whole: the speed and the lengths everything is built from.
 | `custom_pace` | number | `1.0` | speed = custom: below 1.0 is faster, above is slower |
 | `springy` | `true` · `false` | `true` | Soft overshoot when the island changes shape and things pop in (the `island` moment's usual style: bouncy \| smooth) |
 | `content_motion` | `true` · `false` | `true` | Text rolls and beats cascade as content changes (the `content` moment in `animations`) |
-| `page_transition` | `slide` · `fade` | `slide` | Going from page to page: slide (sideways) \| fade (in place) (the `pages` moment's usual style) |
+| `page_transition` | `slide` · `fade` · `stack` · `zoom` | `slide` | Going from page to page: slide (sideways) \| fade (in place) \| stack (the next page slides over this one) \| zoom (through this one into the next) (the `pages` moment's usual style) |
 | `fast_ms` | whole number | `140` | Length of quick changes (hover, highlights), ms at normal speed |
 | `normal_ms` | whole number | `220` | Length of most changes (a panel showing, a value moving), ms |
 | `slow_ms` | whole number | `340` | Length of bigger moves and layout changes, ms |
@@ -423,7 +423,7 @@ Nothing set at first: every moment plays as designed. Each line is `name = on|of
 | `ping` | `island` | yes | strength, `100%` | Over fullscreen apps, the tab stretching in a note's color instead of opening (off: it only lights up) |
 | `shake` | `island` | yes | strength, `100%` | The shake when a countdown ends |
 | `bubbles` | `island` | — | — | The clock and timer bubbles splitting off the pill and merging back |
-| `pages` | `global` | yes | `slide` · `fade` | Going from page to page. Its usual curve is a spring; any other curve glides instead |
+| `pages` | `global` | yes | `slide` · `fade` · `stack` · `zoom` | Going from page to page. Its usual curve is a spring; any other curve glides instead |
 | `content` | `global` | yes | — | What's inside the island (animation:content_motion is its switch) |
 | `cascade` | `content` | yes | — | A page's parts arriving one after another as it opens |
 | `text` | `content` | yes | — | Digits and words rolling as they change, and the line being sung on the pill |
@@ -565,6 +565,7 @@ Which pages the island has, in what order.
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `open_on` | `smart` · `home` · `last_page` | `smart` | Page the island opens on: smart (what's going on) \| home \| last_page |
+| `preload` | `true` · `false` | `true` | Build the pages in the background a few seconds after start, so each opens instantly (false: each is built the first time you open it, using the least memory; AI and Games always wait) |
 | `order` | comma-separated list | *(empty)* | Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games |
 | `hidden` | comma-separated list | *(empty)* | Pages to leave out |
 | `home_tiles` | comma-separated list | *(empty)* | Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands |

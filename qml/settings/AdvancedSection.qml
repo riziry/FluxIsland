@@ -8,13 +8,35 @@ ColumnLayout {
     readonly property string sectionKey: "advanced"
     readonly property var s: win.s
     readonly property var problems: s.configProblems || []
-    visible: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status")
+    visible: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready")
+    readonly property var perf: s.perf || ({})
     Layout.fillWidth: true
     spacing: 14
 
     SettingsHeader {
         title: "Advanced"
         subtitle: "Drawing, the config file, your data, and starting over."
+    }
+
+    SettingCard {
+        header: "PERFORMANCE"
+        SettingRow {
+            title: "Get pages ready ahead"
+            desc: s.PagePreload !== false
+                ? "The island starts with Home only and builds the other pages in the background a few seconds later, so each opens instantly. AI and Games wait until you open them."
+                : "Off: each page is built the first time you open it (a short wait then), which uses the least memory."
+            ToggleSwitch {
+                checked: s.PagePreload !== false
+                onToggled: function(v) { win.setField("PagePreload", v) }
+            }
+        }
+        SettingRow {
+            title: "This start"
+            desc: (perf.startupMs !== undefined && perf.startupMs >= 0
+                    ? "On screen " + (perf.startupMs / 1000).toFixed(2) + " s after it started"
+                    : "Still starting")
+                + (perf.memoryMb ? " · " + perf.memoryMb + " MB of memory in use" : "")
+        }
     }
 
     SettingCard {

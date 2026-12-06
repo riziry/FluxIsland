@@ -63,6 +63,8 @@ Window {
             settingsWin.requestActivate()
         } else {
             recordingHotkeyId = ""
+            // kept alive between opens: a fresh search box each time
+            settingsSearchInput.text = ""
         }
     }
 

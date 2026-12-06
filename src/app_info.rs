@@ -59,6 +59,20 @@ pub fn mark_process_start() {
     let _ = STARTED.set(std::time::Instant::now());
 }
 
+static FIRST_TICK_MS: OnceLock<u128> = OnceLock::new();
+
+/// The island is up (QML loaded, the event loop running): remembered for Settings → Advanced.
+pub fn note_first_tick() {
+    if let Some(t) = STARTED.get() {
+        let _ = FIRST_TICK_MS.set(t.elapsed().as_millis());
+    }
+}
+
+/// How long the last start took, from the process starting to the island being up.
+pub fn startup_ms() -> Option<u128> {
+    FIRST_TICK_MS.get().copied()
+}
+
 /// The startup timeline (FLUX_DEBUG): `startup +412 ms qml loaded · private 140 MB`, so slow steps
 /// and memory jumps show where they happen.
 pub fn startup_mark(label: &str) {

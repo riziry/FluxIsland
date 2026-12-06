@@ -112,7 +112,7 @@ pub const KEYS: &[Key] = &[
     k!("animation", "custom_pace", "AnimCustom", Float, "speed = custom: below 1.0 is faster, above is slower"),
     k!("animation", "springy", "Springy", Bool, "Soft overshoot when the island changes shape and things pop in (the `island` moment's usual style: bouncy | smooth)"),
     k!("animation", "content_motion", "ContentMotion", Bool, "Text rolls and beats cascade as content changes (the `content` moment in `animations`)"),
-    k!("animation", "page_transition", "PageTransition", Enum(&["slide", "fade"]), "Going from page to page: slide (sideways) | fade (in place) (the `pages` moment's usual style)"),
+    k!("animation", "page_transition", "PageTransition", Enum(&["slide", "fade", "stack", "zoom"]), "Going from page to page: slide (sideways) | fade (in place) | stack (the next page slides over this one) | zoom (through this one into the next) (the `pages` moment's usual style)"),
     k!("animation", "fast_ms", "MotionFastMs", Int, "Length of quick changes (hover, highlights), ms at normal speed"),
     k!("animation", "normal_ms", "MotionNormalMs", Int, "Length of most changes (a panel showing, a value moving), ms"),
     k!("animation", "slow_ms", "MotionSlowMs", Int, "Length of bigger moves and layout changes, ms"),
@@ -178,6 +178,7 @@ pub const KEYS: &[Key] = &[
     k!("calendar", "view", "CalView", Enum(&["week", "month"]), "The Calendar page shows: week (a strip of the week and the day's list) | month"),
     // pages
     k!("pages", "open_on", "OpenTo", Enum(&["smart", "home", "last_page"]), "Page the island opens on: smart (what's going on) | home | last_page"),
+    k!("pages", "preload", "PagePreload", Bool, "Build the pages in the background a few seconds after start, so each opens instantly (false: each is built the first time you open it, using the least memory; AI and Games always wait)"),
     k!("pages", "order", "PageOrder", List, "Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games"),
     k!("pages", "hidden", "HiddenPages", List, "Pages to leave out"),
     k!("pages", "home_tiles", "HomeTiles", List, "Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands"),

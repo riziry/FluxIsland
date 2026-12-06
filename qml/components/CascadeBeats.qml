@@ -49,6 +49,15 @@ Item {
         }
     }
 
+    // A page built while the island is already open on it (pages are built when first needed): it
+    // comes in with its cascade too, rather than all at once.
+    Component.onCompleted: {
+        if (openHere && motionOn) {
+            clock = 0
+            clockAnim.start()
+        }
+    }
+
     NumberAnimation {
         id: clockAnim
         target: cb

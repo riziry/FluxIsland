@@ -134,12 +134,15 @@ ColumnLayout {
         SettingRow {
             available: speed !== 0
             title: "Page transition"
-            desc: (s.PageTransition || 0) === 1
-                ? "Pages cross-fade in place."
-                : "Pages glide in from the side you're going to."
+            desc: [
+                "Pages glide in from the side you're going to.",
+                "Pages cross-fade in place.",
+                "The next page slides in over this one, which drifts back and dims.",
+                "This page grows and fades away as the next one grows into place."
+            ][s.PageTransition || 0] || ""
             SegmentedControl {
-                model: ["Slide", "Fade"]
-                segWidth: 70
+                model: ["Slide", "Fade", "Stack", "Zoom"]
+                segWidth: 56
                 currentIndex: s.PageTransition || 0
                 onSelected: function(i) { win.setField("PageTransition", i) }
             }

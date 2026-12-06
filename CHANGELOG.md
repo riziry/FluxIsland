@@ -36,10 +36,23 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
   - **Curves:** eleven by name (`linear`, `ease_out`, `soft`, `overshoot`, `bounce`, `elastic` …) or your own Béziers. The island and pages normally move on springs; give them a curve and they glide along it instead.
   - From a script: `--ipc set animations:bump off`. The full list is in [the config file guide](docs/config.md#animations).
 - **The song on the closed island.** While music has the island and no lyric line is showing, the song and its artist sit between the artwork and the bars instead of an empty middle. The pill widens a little to fit them, and cuts a long title short with "…". Settings → Media → *Song on the closed island*, or `media:pill_track_info`.
+- **Two more page transitions: Stack and Zoom.** Settings → Mouse & animation → *Page transition* now has four:
+  - **Slide** (as before) and **Fade**.
+  - **Stack**: the new page slides in over the old one, which sinks back and fades.
+  - **Zoom**: the old page grows a little as it fades away, then the new one settles in from slightly smaller.
+
+  In the config file: `animation:page_transition = stack`, or as the `pages` moment's style (`pages = on, 1.0, , zoom`).
+- **This start's numbers in Settings → Advanced → Performance**: how long the island took to come on screen and how much memory it uses now.
 - **Bubbles can be switched off.** Settings → Visibility & clock → *Bubbles beside the pill* has a switch for each: the clock bubble (as before) and now the timer bubble. With the timer bubble off, a running timer takes the island from the music. In the config file: `clock:bubble`, `timer:bubble`.
 
 ### Changed
 
+- **A faster start.** The island used to build every page, the launcher and the wallpaper picker as it started, so it came on screen about 0.35 s later than it needed to. Now it builds the closed island and Home only, and the rest when it's needed:
+  - A page is built the first time you open it (at once, so it's there on the first frame) or move next to it. It comes in with its usual entrance.
+  - A few seconds after start, the pages you haven't visited are built in the background, one at a time in dock order, so even a first visit is instant. AI chat and Games wait until you open them. Settings → Advanced → *Get pages ready ahead* turns this off, for less memory (a page then takes a moment to build the first time). In the config file: `pages:preload`.
+  - The launcher and the wallpaper picker work the same way.
+  - In our measurements, building the island's window went from about 0.4 s to 0.05 s, with 573 things on screen at start instead of 2,885.
+- **Settings opens instantly after the first time.** The window is now kept once it has been built, instead of being built again (about 0.4 s) on every open. Its search box is cleared when you close it.
 - **A redesigned launcher (Alt+Space).**
   - **It opens small**: a row of hints that teach what it understands (`/` files, `?` web, `>` run, a `5m` timer, Schedule, To-do; click one to start typing it), your most used apps, and *All apps* for the whole list. It used to open as a tall grid of every app.
   - **The arrow keys pick a frequent app** and Enter opens it, before you type anything. Nothing is picked until you press an arrow, so a stray Enter starts nothing.

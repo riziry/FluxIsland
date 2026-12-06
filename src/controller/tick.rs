@@ -98,6 +98,7 @@ impl QtHandler for AppController {
     fn on_tick(&mut self) {
         if !self.sched.first_tick_seen {
             self.sched.first_tick_seen = true;
+            crate::app_info::note_first_tick();
             mark("first tick (QML loaded, event loop running)");
         }
         self.drain_events();

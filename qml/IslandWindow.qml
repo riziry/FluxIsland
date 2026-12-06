@@ -1076,28 +1076,46 @@ Window {
                 // ============================================================
                 // Stage D: Overlays (`Launcher` & `Wallpaper Picker`)
                 // ============================================================
-                LauncherOverlay {
-                    readonly property bool active: islandWin.overlayMode === "launcher"
+                // Built when first needed: the launcher at the first Alt+Space (at once: it takes
+                // the keyboard right away) or by the background preload a few seconds after start
+                // (across frames); the wallpaper picker when first opened. Then kept.
+                Loader {
+                    id: launcherLoader
+                    readonly property bool shown: islandWin.overlayMode === "launcher"
+                    property bool wanted: false
+                    onShownChanged: if (shown) wanted = true
                     width: 568
-                    height: active ? islandWin.targetH : 452
+                    height: shown ? islandWin.targetH : 452
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: opacity > 0.01
-                    opacity: active ? 1.0 : 0.0
-                    scale: active ? Math.min(1.0, islandWin.bodyW / 568.0) : 0.95
+                    opacity: shown ? 1.0 : 0.0
+                    scale: shown ? Math.min(1.0, islandWin.bodyW / 568.0) : 0.95
                     Behavior on opacity { NumberAnimation { duration: Motion.ms(180); easing.type: Motion.enter } }
+                    asynchronous: !shown
+                    sourceComponent: (shown || wanted) ? launcherComp : undefined
+                    Component { id: launcherComp; LauncherOverlay {} }
+                    Timer {
+                        interval: 3500
+                        running: Backend.settings.PagePreload !== false
+                        onTriggered: launcherLoader.wanted = true
+                    }
                 }
 
-                WallpaperOverlay {
-                    readonly property bool active: islandWin.overlayMode === "wallpaper"
+                Loader {
+                    readonly property bool shown: islandWin.overlayMode === "wallpaper"
+                    property bool wanted: false
+                    onShownChanged: if (shown) wanted = true
                     width: 668
                     height: 480
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: opacity > 0.01
-                    opacity: active ? 1.0 : 0.0
-                    scale: active ? Math.min(1.0, islandWin.bodyW / 668.0) : 0.95
+                    opacity: shown ? 1.0 : 0.0
+                    scale: shown ? Math.min(1.0, islandWin.bodyW / 668.0) : 0.95
                     Behavior on opacity { NumberAnimation { duration: Motion.ms(180); easing.type: Motion.enter } }
+                    sourceComponent: (shown || wanted) ? wallpaperComp : undefined
+                    Component { id: wallpaperComp; WallpaperOverlay {} }
                 }
 
                 // Incoming File Drag-and-Drop Overlay Ring & DropArea

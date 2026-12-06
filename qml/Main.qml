@@ -10,8 +10,15 @@ QtObject {
         island: appRoot.islandWindow
     }
 
+    // Built the first time Settings opens (across frames: the island keeps moving meanwhile), then
+    // kept and only hidden, so opening it again is instant. It used to be built from scratch, about
+    // 0.4 s, every time.
     property var settingsLoader: Loader {
-        active: (Backend.windows.settingsOpen || false)
+        property bool wanted: false
+        readonly property bool open: Backend.windows.settingsOpen || false
+        onOpenChanged: if (open) wanted = true
+        active: open || wanted
+        asynchronous: true
         source: "SettingsWindow.qml"
     }
 

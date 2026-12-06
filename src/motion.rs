@@ -67,7 +67,7 @@ pub const MOMENTS: &[Moment] = &[
     m!("ping", Some("island"), true, Percent, "Over fullscreen apps, the tab stretching in a note's color instead of opening (off: it only lights up)"),
     m!("shake", Some("island"), true, Percent, "The shake when a countdown ends"),
     m!("bubbles", Some("island"), false, Styles::None, "The clock and timer bubbles splitting off the pill and merging back"),
-    m!("pages", Some("global"), true, Words(&["slide", "fade"]), "Going from page to page. Its usual curve is a spring; any other curve glides instead"),
+    m!("pages", Some("global"), true, Words(&["slide", "fade", "stack", "zoom"]), "Going from page to page. Its usual curve is a spring; any other curve glides instead"),
     m!("content", Some("global"), true, Styles::None, "What's inside the island (animation:content_motion is its switch)"),
     m!("cascade", Some("content"), true, Styles::None, "A page's parts arriving one after another as it opens"),
     m!("text", Some("content"), true, Styles::None, "Digits and words rolling as they change, and the line being sung on the pill"),
@@ -326,7 +326,7 @@ pub struct Resolved {
 fn builtin_style(m: &Moment, s: &AppSettings) -> String {
     match (m.name, m.styles) {
         ("island", _) => if s.springy { "bouncy" } else { "smooth" }.to_string(),
-        ("pages", _) => if s.page_transition == 1 { "fade" } else { "slide" }.to_string(),
+        ("pages", _) => ["slide", "fade", "stack", "zoom"].get(s.page_transition as usize).copied().unwrap_or("slide").to_string(),
         (_, Words(w)) => w[0].to_string(),
         (_, Percent) => "100%".to_string(),
         _ => String::new(),
@@ -480,6 +480,14 @@ mod tests {
         s.page_transition = 1;
         assert_eq!(get(&s, "island").style, "smooth");
         assert_eq!(get(&s, "pages").style, "fade");
+        s.page_transition = 2;
+        assert_eq!(get(&s, "pages").style, "stack");
+        s.page_transition = 3;
+        assert_eq!(get(&s, "pages").style, "zoom");
+        // and a line can pick them too
+        s.animations.insert("pages".into(), "on, , , zoom".into());
+        s.page_transition = 0;
+        assert_eq!(get(&s, "pages").style, "zoom");
         assert_eq!(get(&s, "bump").style, "100%");
     }
 
