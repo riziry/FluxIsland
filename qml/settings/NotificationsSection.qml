@@ -180,6 +180,43 @@ ColumnLayout {
         }
     }
 
+    // ---- the notification center ---------------------------------------------------------------
+    SettingCard {
+        header: "NOTIFICATION CENTER"
+        SettingRow {
+            title: "Keep notifications"
+            desc: s.NotifyHistory !== false
+                ? "App notifications stay on the Notifications page (also while Do Not Disturb holds them back). Saved on this PC; muted apps aren't kept."
+                : "Off: notifications show on the island and are gone."
+            ToggleSwitch {
+                checked: s.NotifyHistory !== false
+                onToggled: function(v) { win.setField("NotifyHistory", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: s.NotifyHistory !== false
+            title: "Keep up to"
+            desc: "The oldest go first."
+            valueText: (s.NotifyHistoryMax || 100) + ""
+            SliderBar {
+                width: 160; from: 20; to: 500; stepSize: 10
+                value: s.NotifyHistoryMax || 100
+                onMoved: function(v) { win.setField("NotifyHistoryMax", Math.round(v)) }
+            }
+        }
+        SettingRow {
+            level: 1
+            title: "Clear them"
+            desc: "Removes every kept notification now."
+            PillButton {
+                glyph: "trash"
+                text: "Clear"
+                onClicked: Backend.dispatch("notif:clear")
+            }
+        }
+    }
+
     // ---- camera & microphone -------------------------------------------------------------------
     SettingCard {
         header: "CAMERA & MICROPHONE"

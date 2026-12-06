@@ -358,7 +358,7 @@ Window {
                                     { group: "", key: "events", title: "Notifications", glyph: "bell" },
                                     { group: "PAGES", key: "pages", title: "Pages & Home", glyph: "layers" },
                                     { group: "", key: "media", title: "Media", glyph: "music" },
-                                    { group: "", key: "tools", title: "Timer, To-do & Shelf", glyph: "timer" },
+                                    { group: "", key: "tools", title: "Timer, To-do & Calendar", glyph: "timer" },
                                     { group: "", key: "ai", title: "AI chat", glyph: "ai" },
                                     { group: "", key: "launcher", title: "Launcher & wallpapers", glyph: "search" },
                                     { group: "SYSTEM", key: "shortcuts", title: "Shortcuts", glyph: "keyboard" },

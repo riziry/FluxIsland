@@ -30,6 +30,10 @@ pub enum LaunchAction {
     OpenFile(String),
     /// Run one of the user's commands (config file: `commands { name = … }`) by name.
     RunCommand(String),
+    /// Put this on the calendar (read like the Calendar page reads it: "dentist tomorrow 3pm").
+    AddEvent(String),
+    /// Add this to the to-do list (a day or time at its end is its due date).
+    AddTodo(String),
 }
 
 #[derive(Clone, Debug)]
@@ -204,6 +208,10 @@ impl AppIndex {
             });
         }
 
+        // The schedule: "schedule dentist tomorrow 3pm", "remind me to call mom at 6", "todo pay
+        // rent friday"; and a line ending in a day or time ("dentist tomorrow 3pm") as a suggestion
+        schedule_results(q, s, &mut res);
+
         // Your own commands (config file), by name: the exact name first of all
         for (name, line) in &s.commands {
             let n = name.to_lowercase();
@@ -301,6 +309,8 @@ impl AppIndex {
             ("AI chat", "\u{E8BD}", "ai chat claude gemini gpt", LaunchAction::OpenPage("ai")),
             ("Timer", "\u{E916}", "timer", LaunchAction::OpenPage("timer")),
             ("To-do", "\u{E762}", "todo", LaunchAction::OpenPage("todo")),
+            ("Calendar", "\u{E787}", "calendar schedule agenda jadwal kalender", LaunchAction::OpenPage("calendar")),
+            ("Notifications", "\u{EA8F}", "notifications alerts inbox notifikasi", LaunchAction::OpenPage("notifications")),
             ("System monitor", "\u{E9D9}", "system cpu ram", LaunchAction::OpenPage("system")),
         ];
         for (title, glyph, kw, act) in actions {
@@ -417,3 +427,109 @@ pub(super) unsafe fn read_shell_name(
     s
 }
 
+/// Launcher rows for the schedule: an explicit `schedule …` / `remind …` / `todo …` line first of
+/// all, or (no prefix) a suggestion when the line ends in a day or time.
+fn schedule_results(q: &str, s: &AppSettings, res: &mut Vec<LaunchResult>) {
+    use crate::when;
+    let now = chrono::Local::now().naive_local();
+    let today = now.date();
+    let lower = q.to_lowercase();
+    let strip = |prefixes: &[&str]| -> Option<String> {
+        prefixes
+            .iter()
+            .find_map(|p| (lower.starts_with(p) && q.is_char_boundary(p.len())).then(|| q[p.len()..].trim().to_string()))
+    };
+    let event_prefixes = ["schedule ", "event ", "remind me to ", "remind me ", "remind ", "jadwal ", "ingatkan "];
+    let todo_prefixes = ["todo ", "to-do ", "task ", "tugas "];
+
+    let event_row = |text: &str, score: f64| -> Option<LaunchResult> {
+        let (title, sub) = match when::extract(text, now) {
+            Some((title, w)) => (title, when::describe(&w, today, s.clock_24h)),
+            None if when::parse(text, now).is_some() || text.trim().is_empty() => return None,
+            None => (text.trim().to_string(), "Today · all day".to_string()),
+        };
+        Some(LaunchResult {
+            kind: "action",
+            title: format!("Schedule \u{201C}{}\u{201D}", title),
+            sub: format!("Calendar  ·  {}", sub),
+            glyph: "\u{E787}",
+            key: format!("schedule:{}", text),
+            icon: None,
+            copy_text: None,
+            action: LaunchAction::AddEvent(text.to_string()),
+            score,
+        })
+    };
+    let todo_row = |text: &str, score: f64| -> Option<LaunchResult> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let (title, sub) = match when::extract(text, now) {
+            Some((title, w)) if w.repeat == when::Repeat::None => {
+                (title, format!("To-do  ·  due {}", when::describe(&w, today, s.clock_24h)))
+            }
+            _ => (text.to_string(), "To-do".to_string()),
+        };
+        Some(LaunchResult {
+            kind: "action",
+            title: format!("Add to-do \u{201C}{}\u{201D}", title),
+            sub,
+            glyph: "\u{E762}",
+            key: format!("todo:{}", text),
+            icon: None,
+            copy_text: None,
+            action: LaunchAction::AddTodo(text.to_string()),
+            score,
+        })
+    };
+
+    if let Some(rest) = strip(&event_prefixes) {
+        res.extend(event_row(&rest, 1000.0));
+        return;
+    }
+    if let Some(rest) = strip(&todo_prefixes) {
+        res.extend(todo_row(&rest, 1000.0));
+        return;
+    }
+    // no prefix: only when the line ends in a day or time, below a matching app
+    if when::extract(q, now).is_some() {
+        res.extend(event_row(q, 90.0));
+        res.extend(todo_row(q, 85.0));
+    }
+}
+
+
+#[cfg(test)]
+mod schedule_tests {
+    use super::*;
+
+    fn rows(q: &str) -> Vec<(String, String, f64)> {
+        let mut res = Vec::new();
+        schedule_results(q, &AppSettings::default(), &mut res);
+        res.into_iter().map(|r| (r.title, r.sub, r.score)).collect()
+    }
+
+    #[test]
+    fn schedule_lines_in_the_launcher() {
+        let r = rows("schedule dentist tomorrow 3pm");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].0, "Schedule \u{201C}dentist\u{201D}");
+        assert!(r[0].1.starts_with("Calendar  ·  Tomorrow 3:00 PM") || r[0].1.starts_with("Calendar  ·  Tomorrow 15:00"), "{}", r[0].1);
+        assert_eq!(r[0].2, 1000.0);
+        // no day or time: today, the whole day
+        assert_eq!(rows("remind me to call mom")[0].1, "Calendar  ·  Today · all day");
+        // only a time: nothing to call it
+        assert!(rows("schedule 3pm").is_empty());
+        let t = rows("todo pay rent friday");
+        assert_eq!(t[0].0, "Add to-do \u{201C}pay rent\u{201D}");
+        assert!(t[0].1.starts_with("To-do  ·  due "), "{}", t[0].1);
+        // no prefix: both, as suggestions below a matching app
+        let s = rows("dentist tomorrow 3pm");
+        assert_eq!(s.len(), 2);
+        assert!(s[0].2 < 100.0 && s[1].2 < s[0].2);
+        // plain words: nothing
+        assert!(rows("spotify").is_empty());
+        assert!(rows("buy sun cream").is_empty());
+    }
+}

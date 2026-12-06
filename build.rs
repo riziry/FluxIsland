@@ -421,7 +421,65 @@ fn build_qt_bridge(manifest_dir: &Path, out_dir: &Path, version: &str) {
     }
 
     let dst_dll = profile_dir.join("flux_qt_bridge.dll");
-    let _ = fs::copy(&dll_path, &dst_dll);
+    install_bridge(&dll_path, &dst_dll, &target_root.join("qt_cache").join("replaced"));
+    prune_qt_cache(&target_root.join("qt_cache"), &bridge_id, 10);
+}
+
+/// Puts this build's bridge in the profile folder (target\release), where the exe loads it from.
+/// A running island holds the old one open, and Windows won't overwrite a DLL in use: it does let
+/// one be moved, so the old file is moved aside (into qt_cache\replaced, deleted on a later build)
+/// and the new one copied in. This used to be `let _ = fs::copy(..)`: a failed copy left the old
+/// bridge next to the new exe, and it stopped with "its files don't belong together".
+fn install_bridge(src: &Path, dst: &Path, aside_dir: &Path) {
+    // what earlier builds moved aside (still in use: left for next time)
+    if let Ok(rd) = fs::read_dir(aside_dir) {
+        for e in rd.flatten() {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+    let same = match (fs::read(src), fs::read(dst)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if same || fs::copy(src, dst).is_ok() {
+        return;
+    }
+    let _ = fs::create_dir_all(aside_dir);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let aside = aside_dir.join(format!("flux_qt_bridge-{}.dll", stamp));
+    if fs::rename(dst, &aside).is_ok() && fs::copy(src, dst).is_ok() {
+        println!(
+            "cargo:warning=flux_qt_bridge.dll was in use (a running island?): the old one was moved aside, the new one is in {}",
+            dst.display()
+        );
+        return;
+    }
+    println!(
+        "cargo:warning=could not update {} (in use?): close Flux Island and build again. The exe still finds its own bridge in target\\qt_cache.",
+        dst.display()
+    );
+}
+
+/// The bridge cache keeps one folder per build; only the newest `keep` (and this one) stay. The
+/// exe looks for its own bridge there when target\release has another build's.
+fn prune_qt_cache(cache_root: &Path, current: &str, keep: usize) {
+    let Ok(rd) = fs::read_dir(cache_root) else { return };
+    let mut dirs: Vec<(std::time::SystemTime, PathBuf)> = rd
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            n.len() == 16 && n.chars().all(|c| c.is_ascii_hexdigit()) && n != current
+        })
+        .filter_map(|e| e.metadata().and_then(|m| m.modified()).ok().map(|t| (t, e.path())))
+        .collect();
+    dirs.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, d) in dirs.into_iter().skip(keep) {
+        let _ = fs::remove_dir_all(d);
+    }
 }
 
 fn parse_ver_quad(v: &str) -> [u16; 4] {

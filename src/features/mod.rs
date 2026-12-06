@@ -15,6 +15,8 @@
 //! | power.rs        | the battery reading and its low / critical / charging notes             |
 //! | privacy_dots.rs | which apps use the camera / microphone                                  |
 //! | notifications.rs| app notifications: muting, Do Not Disturb, listener status             |
+//! | notif_center.rs | the notification center: kept notifications (notifications.json), unread|
+//! | calendar.rs     | the Calendar page (month, selected day), reminders, Home's next-up card  |
 //! | toggles.rs      | Caffeine and party mode                                                 |
 //! | ai_chat.rs      | the AI page: service, streaming, models / usage caches, attachments    |
 //! | launcher.rs     | the launcher: query, results, selection, the app index                  |
@@ -28,10 +30,12 @@
 //! | theme.rs        | theme tokens, fonts and the Theme slice                                 |
 
 pub mod ai_chat;
+pub mod calendar;
 pub mod clipboard;
 pub mod launcher;
 pub mod lyrics;
 pub mod media;
+pub mod notif_center;
 pub mod notifications;
 pub mod pages;
 pub mod power;

@@ -127,6 +127,8 @@ Item {
         // Each page in its slot (PageSlot, above): it glides or cross-fades as the carousel moves
         PageSlot { key: "home"; win: expandedStage.win; HomePage { id: homePageItem; anchors.fill: parent } }
         PageSlot { key: "media"; win: expandedStage.win; MediaPage { anchors.fill: parent } }
+        PageSlot { key: "calendar"; win: expandedStage.win; CalendarPage { anchors.fill: parent } }
+        PageSlot { key: "notifications"; win: expandedStage.win; NotificationsPage { anchors.fill: parent } }
         PageSlot { key: "ai"; win: expandedStage.win; AiPage { anchors.fill: parent } }
         PageSlot { key: "timer"; win: expandedStage.win; TimerPage { anchors.fill: parent } }
         PageSlot { key: "todo"; win: expandedStage.win; TodoPage { anchors.fill: parent } }

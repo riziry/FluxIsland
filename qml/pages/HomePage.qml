@@ -438,6 +438,7 @@ Item {
                         color: {
                             if (tileRect.tile.badgeKind === "orange") return Backend.theme.orange || "#ff9f0a"
                             if (tileRect.tile.badgeKind === "green") return Backend.theme.green || "#30d158"
+                            if (tileRect.tile.badgeKind === "red") return Backend.theme.red || "#ff453a"
                             return Backend.theme.accent || "#0a84ff"
                         }
 

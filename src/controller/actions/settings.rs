@@ -270,7 +270,7 @@ impl AppController {
             }
             // … numbers only Settings shows (or reads when the moment comes) …
             "appnotifyms" | "criticalbattery" | "lowbattery" | "hoverdelay" | "osdms" | "systemms"
-            | "trackms" => {
+            | "trackms" | "notifyhistorymax" => {
                 self.sched.save_due = Some(now + Duration::from_millis(500));
                 self.push_settings();
                 return;
@@ -335,6 +335,10 @@ impl AppController {
             self.push_wallpapers();
         }
         self.push_island();
+        // the week's first day, the clock format, history on / off
+        self.push_calendar();
+        self.push_todos();
+        self.push_notifications();
         self.update_topology();
     }
 

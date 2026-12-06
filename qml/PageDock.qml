@@ -151,6 +151,18 @@ Item {
 
                             FluentIcon {
                                 id: tabIcon
+                                // unread (the notification center): a dot on the icon
+                                Rectangle {
+                                    visible: (cell.pg.badge || 0) > 0
+                                    x: parent.width - 3
+                                    y: -2
+                                    width: 6
+                                    height: 6
+                                    radius: 3
+                                    color: Backend.theme.red || "#ff453a"
+                                    border.width: 1
+                                    border.color: Backend.theme.island || "#000000"
+                                }
                                 glyph: cell.pg.glyph || "home"
                                 iconSize: 13
                                 strokeWeight: cell.isActive ? 2.2 : 1.9

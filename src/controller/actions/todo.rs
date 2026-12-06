@@ -6,8 +6,15 @@ use crate::features::todos;
 impl AppController {
     pub(super) fn act_todo(&mut self, action: &str, payload: Value) {
         let list = &mut self.store.todos;
+        let now = chrono::Local::now().naive_local();
         let changed = match action {
-            "todo:add" => todos::add(list, &val_str(&payload), self.store.s.todo_max),
+            "todo:add" => todos::add(list, &val_str(&payload), self.store.s.todo_max, now),
+            // a due date: {idx, when} ("today", "tomorrow", "nextweek", "" or a typed phrase)
+            "todo:schedule" => {
+                let idx = payload.get("idx").and_then(|v| v.as_u64()).unwrap_or(usize::MAX as u64) as usize;
+                let when = payload.get("when").and_then(|v| v.as_str()).unwrap_or("");
+                todos::schedule(list, idx, when, now)
+            }
             "todo:toggle" => todos::toggle(list, val_i64(&payload, -1) as usize),
             "todo:edit" => {
                 let idx = payload.get("idx").and_then(|v| v.as_u64()).unwrap_or(usize::MAX as u64) as usize;
@@ -61,6 +68,8 @@ impl AppController {
         if changed {
             self.store.save_todos();
             self.push_todos();
+            // dated to-dos show on the calendar
+            self.push_calendar();
             self.push_island();
         }
     }

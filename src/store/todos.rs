@@ -11,6 +11,10 @@ pub struct TodoItem {
     pub done: bool,
     #[serde(rename = "Created")]
     pub created: i64,
+    /// When it's due: "2026-12-07" or "2026-12-07 15:00" (empty: no date). It then shows on the
+    /// Calendar page and reminds you (see `schedule::due_of`).
+    #[serde(rename = "Due", deserialize_with = "null_default", skip_serializing_if = "String::is_empty")]
+    pub due: String,
 }
 
 impl Default for TodoItem {
@@ -19,6 +23,7 @@ impl Default for TodoItem {
             text: String::new(),
             done: false,
             created: dotnet_now_ticks(),
+            due: String::new(),
         }
     }
 }
@@ -39,6 +44,7 @@ impl TodoItem {
             text,
             done: false,
             created: dotnet_now_ticks(),
+            due: String::new(),
         }
     }
 

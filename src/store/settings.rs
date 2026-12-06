@@ -113,6 +113,24 @@ pub struct AppSettings {
     /// timer takes the pill)
     #[serde(rename = "TimerBubble")]
     pub timer_bubble: bool,
+
+    /// Calendar: reminders on the island for what's on it
+    #[serde(rename = "CalReminders")]
+    pub cal_reminders: bool,
+    /// minutes ahead of a timed entry (0 = as it starts)
+    #[serde(rename = "CalRemindBefore")]
+    pub cal_remind_before: i32,
+    /// the hour a whole-day entry or a dated to-do reminds you (-1 = never)
+    #[serde(rename = "CalDayReminderHour")]
+    pub cal_day_reminder_hour: i32,
+    /// the week starts on 0 Monday · 1 Sunday
+    #[serde(rename = "CalWeekStart")]
+    pub cal_week_start: i32,
+    /// Notification center: keep app notifications (notifications.json)
+    #[serde(rename = "NotifyHistory")]
+    pub notify_history: bool,
+    #[serde(rename = "NotifyHistoryMax")]
+    pub notify_history_max: i32,
     /// The music pill shows the song and artist between the artwork and the bars (when no lyric
     /// line is there)
     #[serde(rename = "PillTrackInfo")]
@@ -426,6 +444,12 @@ impl Default for AppSettings {
             idle_date: true,
             clock_bubble: true,
             timer_bubble: true,
+            cal_reminders: true,
+            cal_remind_before: 10,
+            cal_day_reminder_hour: 9,
+            cal_week_start: 0,
+            notify_history: true,
+            notify_history_max: 100,
             pill_track_info: true,
             hover_expand: true,
             pause_on_hover: true,
@@ -571,6 +595,10 @@ impl AppSettings {
         self.motion_slow_ms = self.motion_slow_ms.clamp(60, 2000);
         self.motion_emphasis_ms = self.motion_emphasis_ms.clamp(80, 3000);
         self.page_transition = self.page_transition.clamp(0, 1);
+        self.cal_remind_before = self.cal_remind_before.clamp(0, 24 * 60);
+        self.cal_day_reminder_hour = self.cal_day_reminder_hour.clamp(-1, 23);
+        self.cal_week_start = self.cal_week_start.clamp(0, 1);
+        self.notify_history_max = self.notify_history_max.clamp(10, 1000);
         crate::motion::normalize(&mut self.animations);
         self.focus_mins = self.focus_mins.clamp(1, 180);
         self.break_mins = self.break_mins.clamp(1, 60);

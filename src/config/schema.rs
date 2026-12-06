@@ -46,6 +46,7 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("notifications", "App notifications"),
     ("timer", "Timer page and Focus sessions"),
     ("weather", "Weather on Home (Open-Meteo; empty city = off, nothing is fetched)"),
+    ("calendar", "The Calendar page and its reminders"),
     ("pages", "Which pages the island has, in what order"),
     ("shelf", "Shelf page and clipboard history"),
     ("todo", "To-do page"),
@@ -154,6 +155,8 @@ pub const KEYS: &[Key] = &[
     k!("notifications", "show_text", "NotifyShowText", Bool, "Show the message text"),
     k!("notifications", "duration_ms", "AppNotifyMs", Int, "How long a notification shows, in ms"),
     k!("notifications", "muted", "NotifyMuted", List, "Apps whose notifications never show, comma-separated"),
+    k!("notifications", "history", "NotifyHistory", Bool, "Keep app notifications on the Notifications page (saved in notifications.json; muted apps aren't kept)"),
+    k!("notifications", "history_max", "NotifyHistoryMax", Int, "Most notifications kept (10..1000; the oldest go first)"),
     // timer
     k!("timer", "presets", "TimerPresets", Str, "Preset minutes on the Timer page, comma-separated"),
     k!("timer", "sound", "TimerSound", Bool, "Ring when a countdown ends"),
@@ -167,11 +170,16 @@ pub const KEYS: &[Key] = &[
     // weather
     k!("weather", "city", "WeatherCity", Str, "City name (empty = weather off)"),
     k!("weather", "fahrenheit", "WeatherFahrenheit", Bool, "°F instead of °C"),
+    // calendar
+    k!("calendar", "reminders", "CalReminders", Bool, "A note on the island when something on the calendar (or a dated to-do) comes up"),
+    k!("calendar", "remind_before", "CalRemindBefore", Int, "Minutes ahead of a timed entry (0 = as it starts)"),
+    k!("calendar", "day_reminder_hour", "CalDayReminderHour", Int, "Hour of the day a whole-day entry or a dated to-do reminds you, 0..23 (-1 = never)"),
+    k!("calendar", "week_start", "CalWeekStart", Enum(&["monday", "sunday"]), "First day of the week: monday | sunday"),
     // pages
     k!("pages", "open_on", "OpenTo", Enum(&["smart", "home", "last_page"]), "Page the island opens on: smart (what's going on) | home | last_page"),
-    k!("pages", "order", "PageOrder", List, "Page order: home, media, ai, timer, todo, shelf, system, games"),
+    k!("pages", "order", "PageOrder", List, "Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games"),
     k!("pages", "hidden", "HiddenPages", List, "Pages to leave out"),
-    k!("pages", "home_tiles", "HomeTiles", List, "Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, shelf, system, games, media, or one of your commands"),
+    k!("pages", "home_tiles", "HomeTiles", List, "Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands"),
     // shelf
     k!("shelf", "max", "ShelfMax", Int, "Most files the Shelf keeps"),
     k!("shelf", "drag_mode", "ShelfDragMode", Str, "Dragging a file out of the Shelf: copy | move"),

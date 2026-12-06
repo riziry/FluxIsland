@@ -221,6 +221,8 @@ impl AppController {
                 "todo" => 270.0,
                 "shelf" => 218.0,
                 "system" => 252.0,
+                "calendar" => 262.0,
+                "notifications" => 262.0,
                 "games" => self.games.height().max(216.0),
                 _ => 222.0,
             };
@@ -265,13 +267,15 @@ impl AppController {
             .iter()
             .map(|k| {
                 let (lbl, glyph) = label_glyph(k);
-                json!({ "key": k, "label": lbl, "glyph": glyph })
+                // unread notifications: a dot on the dock's bell
+                let badge = if k == "notifications" { self.inbox.unread() } else { 0 };
+                json!({ "key": k, "label": lbl, "glyph": glyph, "badge": badge })
             })
             .collect();
 
         let wants_focus = !self.shell.overlay.is_empty()
             || (self.shell.expanded
-                && (self.shell.pinned || matches!(page, "ai" | "todo" | "games")));
+                && (self.shell.pinned || matches!(page, "ai" | "todo" | "games" | "calendar")));
 
         qt::set_slice(
             SliceId::Island,
@@ -356,8 +360,13 @@ impl AppController {
         } else {
             format!("Good {}, {}", part, s.user_name.trim())
         };
+        let naive_now = dt.naive_local();
+        let soon = crate::features::calendar::now_card(naive_now, &self.store.schedule, &self.store.todos, s, t);
         let now_card = if self.timer.running() {
             self.timer.now_card(t)
+        } else if let Some(card) = soon {
+            // something on the calendar within the hour beats the song
+            card
         } else if let Some(card) = self.media.now_card(now) {
             card
         } else {
@@ -365,6 +374,12 @@ impl AppController {
         };
 
         let open_todos = todos::open_count(&self.store.todos);
+        let unread = self.inbox.unread();
+        let today = dt.date_naive();
+        let on_today = crate::features::calendar::entries_on(today, today, &self.store.schedule, &self.store.todos)
+            .iter()
+            .filter(|e| !e.done)
+            .count();
         let tiles: Vec<Value> = pages::home_shortcuts(s)
             .into_iter()
             .map(|id| {
@@ -382,6 +397,8 @@ impl AppController {
                     "timer" if self.timer.running() => (self.timer.badge(), "orange", true),
                     "todo" if open_todos > 0 => (open_todos.to_string(), "green", false),
                     "shelf" if !s.shelf_items.is_empty() => (s.shelf_items.len().to_string(), "accent", false),
+                    "notifications" if unread > 0 => (unread.min(99).to_string(), "red", false),
+                    "calendar" if on_today > 0 => (on_today.to_string(), "accent", false),
                     _ => (String::new(), "accent", false),
                 };
                 json!({

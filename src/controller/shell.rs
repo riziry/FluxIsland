@@ -150,6 +150,9 @@ impl AppController {
         self.shell.pinned = false;
         self.shell.overlay.clear();
         self.shell.transient_page = None;
+        // the Calendar page opens on today next time
+        self.calendar.go_today(chrono::Local::now().date_naive());
+        self.push_calendar();
         self.svc.watch_outside_clicks(false);
         self.toasts.pop_next(false);
         self.push_active_event();

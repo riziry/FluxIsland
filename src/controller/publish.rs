@@ -37,6 +37,8 @@ impl AppController {
         timed(self, "windows", |c| c.push_windows());
         timed(self, "island", |c| c.push_island());
         timed(self, "lyrics", |c| c.push_lyrics());
+        timed(self, "calendar", |c| c.push_calendar());
+        timed(self, "notifications", |c| c.push_notifications());
         qt::sync_tray(self.store.s.do_not_disturb, self.toggles.caffeine());
     }
 
@@ -58,7 +60,19 @@ impl AppController {
     }
 
     pub fn push_todos(&self) {
-        qt::set_slice(SliceId::Todos, &todos::slice(&self.store.todos, &self.store.s));
+        let now = chrono::Local::now().naive_local();
+        qt::set_slice(SliceId::Todos, &todos::slice(&self.store.todos, &self.store.s, now));
+    }
+
+    pub fn push_calendar(&self) {
+        let now = chrono::Local::now().naive_local();
+        let v = self.calendar.slice(&self.store.schedule, &self.store.todos, &self.store.s, now);
+        qt::set_slice(SliceId::Calendar, &v);
+    }
+
+    pub fn push_notifications(&mut self) {
+        let v = self.inbox.slice(&self.store.s);
+        qt::set_slice(SliceId::Notifications, &v);
     }
 
     /// Rebuilds the Shelf's file list (slow: thumbnails) and sends the slice.

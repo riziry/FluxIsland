@@ -3,7 +3,9 @@
 
 use crate::store::AppSettings;
 
-pub const ALL_PAGES: &[&str] = &["home", "media", "ai", "timer", "todo", "shelf", "system", "games"];
+pub const ALL_PAGES: &[&str] = &[
+    "home", "media", "calendar", "notifications", "ai", "timer", "todo", "shelf", "system", "games",
+];
 
 /// Home's shortcut tiles: (id, glyph, label).
 pub const HOME_SHORTCUT_CATALOG: &[(&str, &str, &str)] = &[
@@ -14,6 +16,8 @@ pub const HOME_SHORTCUT_CATALOG: &[(&str, &str, &str)] = &[
     ("settings", "settings", "Settings"),
     ("ai", "ai", "AI"),
     ("todo", "todo", "To-do"),
+    ("calendar", "calendar", "Calendar"),
+    ("notifications", "bell", "Alerts"),
     ("shelf", "shelf", "Shelf"),
     ("system", "system", "System"),
     ("games", "games", "Games"),
@@ -28,6 +32,8 @@ pub fn label_glyph(page: &str) -> (&'static str, &'static str) {
         "ai" => ("AI", "\u{E8BD}"),
         "timer" => ("Timer", "\u{E916}"),
         "todo" => ("To-do", "\u{E9D5}"),
+        "calendar" => ("Calendar", "\u{E787}"),
+        "notifications" => ("Notifications", "\u{EA8F}"),
         "shelf" => ("Shelf", "\u{E8B7}"),
         "system" => ("System", "\u{E9D9}"),
         "games" => ("Games", "\u{E7FC}"),

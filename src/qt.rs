@@ -34,6 +34,8 @@ pub enum SliceId {
     Wallpapers = 12,
     Windows = 13,
     Lyrics = 14,
+    Calendar = 15,
+    Notifications = 16,
 }
 
 type FluxImageWriteFn = unsafe extern "C" fn(
@@ -95,12 +97,26 @@ unsafe impl Sync for BridgeApi {}
 
 static BRIDGE: OnceLock<BridgeApi> = OnceLock::new();
 
-fn resolve_runtime_dir() -> PathBuf {
-    let exe_dir = env::current_exe()
+/// Set when this exe runs with its own bridge from the build cache while target\release holds a
+/// newer build's: the island then says it's an older build (`running_older_build`).
+static STALE_BUILD: OnceLock<()> = OnceLock::new();
+
+/// This exe is older than the newest build next to it (development only).
+pub fn running_older_build() -> bool {
+    STALE_BUILD.get().is_some()
+}
+
+fn exe_dir() -> PathBuf {
+    env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from("."));
+        .unwrap_or_else(|| PathBuf::from("."))
+}
 
+/// Where the Qt runtime is (Qt6Core.dll, plugins, QML modules): next to the exe when installed; for
+/// the repo's own FluxIsland.exe, the build's target\release (or target\debug).
+fn resolve_runtime_dir() -> PathBuf {
+    let exe_dir = exe_dir();
     let candidates = [
         exe_dir.clone(),
         exe_dir.join("target").join("release"),
@@ -112,11 +128,40 @@ fn resolve_runtime_dir() -> PathBuf {
         }
     }
     for c in &candidates {
-        if c.join("flux_qt_bridge.dll").is_file() {
+        if c.join("Qt6Core.dll").is_file() || c.join("flux_qt_bridge.dll").is_file() {
             return c.clone();
         }
     }
     exe_dir
+}
+
+/// The bridge built together with this exe: the first one whose file carries this build's id.
+/// Installed, it sits next to the exe. In a build tree there are more places to look: build.rs keeps
+/// every bridge it builds in target\qt_cache\<build id>, and puts the newest in target\release
+/// before the exe is done. So a FluxIsland.exe started while a build is still under way, or after
+/// one failed half-way (target\release already holding the next build's bridge), still finds its
+/// own and runs as the build it is, instead of stopping on "files don't belong together".
+fn find_own_bridge(exe_dir: &Path, id: &str) -> Option<PathBuf> {
+    const DLL: &str = "flux_qt_bridge.dll";
+    let mut candidates = vec![
+        exe_dir.join(DLL),
+        exe_dir.join("target").join("release").join(DLL),
+        exe_dir.join("target").join("debug").join(DLL),
+        exe_dir.join("target").join("qt_cache").join(id).join(DLL),
+    ];
+    // the exe in target\release or target\debug: the cache is a folder up
+    if let Some(target) = exe_dir.parent() {
+        candidates.push(target.join("qt_cache").join(id).join(DLL));
+    }
+    candidates.into_iter().find(|p| file_carries_id(p, id))
+}
+
+/// The bridge's build id is in its file as text (`flux_qt_build_id` returns it): found without
+/// loading it (a DLL from another build is never loaded). The bridge is well under a megabyte.
+fn file_carries_id(path: &Path, id: &str) -> bool {
+    let Ok(bytes) = std::fs::read(path) else { return false };
+    let needle = id.as_bytes();
+    !needle.is_empty() && bytes.windows(needle.len()).any(|w| w == needle)
 }
 
 fn configure_qt_paths(rt_dir: &Path) {
@@ -155,7 +200,21 @@ fn ensure_bridge() -> Result<&'static BridgeApi, String> {
     let rt_dir = resolve_runtime_dir();
     configure_qt_paths(&rt_dir);
 
-    let dll_path = rt_dir.join("flux_qt_bridge.dll");
+    let dll_path = find_own_bridge(&exe_dir(), env!("FLUX_BRIDGE_ID"))
+        .unwrap_or_else(|| rt_dir.join("flux_qt_bridge.dll"));
+    if dll_path.parent() != Some(rt_dir.as_path()) {
+        log_write(&format!(
+            "using this build's own bridge {} (the one in {} is from another build)",
+            dll_path.display(),
+            rt_dir.display()
+        ));
+        // that other bridge is newer: this exe is behind the latest build (it wasn't copied, or
+        // the build is still running / failed after the bridge): say so on the island
+        let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        if modified(&rt_dir.join("flux_qt_bridge.dll")) > modified(&dll_path) {
+            let _ = STALE_BUILD.set(());
+        }
+    }
     let wide_dll = to_wide_str(&dll_path.to_string_lossy());
     let h = unsafe {
         LoadLibraryW(PCWSTR(wide_dll.as_ptr()))
@@ -484,7 +543,16 @@ unsafe extern "C" fn tramp_aux_hwnd<H: QtHandler>(
 /// to fix it, instead of the island silently not starting (a --silent start at sign-in included).
 fn tell_broken_install(err: &str) {
     use crate::app_info::{APP_NAME, REPO};
-    let fix = if REPO.is_empty() {
+    // started from a build tree (the repo's FluxIsland.exe, or target\release's): it's a build that
+    // didn't finish, or the exe wasn't copied, not an install to repair
+    let dev = exe_dir().join("target").is_dir()
+        || exe_dir().parent().is_some_and(|t| t.join("qt_cache").is_dir());
+    let fix = if dev {
+        "This exe and the bridge in target\\release come from different builds: the last build \
+         didn't finish, or only the bridge was rebuilt. Run build.bat (it rebuilds both and copies \
+         the exe) and let it finish before starting the island."
+            .to_string()
+    } else if REPO.is_empty() {
         "Install it again.".to_string()
     } else {
         format!("Install it again with the latest setup from github.com/{}/releases.", REPO)
@@ -520,4 +588,31 @@ pub fn run_qt_app<H: QtHandler>(handler: &mut H, renderer_mode: i32) -> i32 {
         user_data: handler as *mut H as *mut c_void,
     };
     unsafe { (api.run)(&cb, renderer_mode) }
+}
+
+#[cfg(test)]
+mod bridge_lookup_tests {
+    use super::*;
+
+    #[test]
+    fn a_build_tree_exe_finds_its_own_bridge() {
+        let root = std::env::temp_dir().join(format!("flux-bridge-lookup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let release = root.join("target").join("release");
+        let cache = root.join("target").join("qt_cache").join("aaaaaaaaaaaaaaaa");
+        std::fs::create_dir_all(&release).unwrap();
+        std::fs::create_dir_all(&cache).unwrap();
+        // target\release already holds the next build's bridge; the cache has this one's
+        std::fs::write(release.join("flux_qt_bridge.dll"), b"MZ..bbbbbbbbbbbbbbbb..").unwrap();
+        std::fs::write(cache.join("flux_qt_bridge.dll"), b"MZ..aaaaaaaaaaaaaaaa..").unwrap();
+
+        // the repo's own FluxIsland.exe
+        assert_eq!(find_own_bridge(&root, "aaaaaaaaaaaaaaaa"), Some(cache.join("flux_qt_bridge.dll")));
+        assert_eq!(find_own_bridge(&root, "bbbbbbbbbbbbbbbb"), Some(release.join("flux_qt_bridge.dll")));
+        // target\release\FluxIsland.exe: the cache is a folder up
+        assert_eq!(find_own_bridge(&release, "aaaaaaaaaaaaaaaa"), Some(cache.join("flux_qt_bridge.dll")));
+        // nobody's: nothing (the caller then reports the mismatch)
+        assert_eq!(find_own_bridge(&root, "cccccccccccccccc"), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

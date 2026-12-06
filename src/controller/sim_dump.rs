@@ -22,7 +22,7 @@ fn dump_slices_for_qml_sims() {
     ctrl.push_all_slices();
     let names = [
         "theme", "settings", "island", "activeEvent", "media", "timer", "todos", "shelf", "stats",
-        "ai", "games", "launcher", "wallpapers", "windows", "lyrics",
+        "ai", "games", "launcher", "wallpapers", "windows", "lyrics", "calendar", "notifications",
     ];
     let _ = fs::create_dir_all(&out);
     let write_all = |suffix: &str| {

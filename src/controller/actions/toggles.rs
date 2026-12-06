@@ -24,7 +24,7 @@ impl AppController {
         self.store.save_settings();
         qt::sync_tray(on, self.toggles.caffeine());
         let accent = self.accent();
-        let toast = self.notes.dnd_toast(on, accent);
+        let toast = self.notes.dnd_toast(on, self.store.s.notify_history, accent);
         self.post_toast(toast);
         self.push_settings();
         self.push_island();

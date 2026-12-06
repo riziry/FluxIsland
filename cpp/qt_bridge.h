@@ -60,6 +60,8 @@ enum FluxSliceId : int32_t {
     SLICE_WALLPAPERS = 12,
     SLICE_WINDOWS = 13,
     SLICE_LYRICS = 14,
+    SLICE_CALENDAR = 15,
+    SLICE_NOTIFICATIONS = 16,
 };
 
 class FluxImageProvider : public QQuickImageProvider {
@@ -89,6 +91,8 @@ class IslandBridge : public QObject {
     Q_PROPERTY(QVariantMap wallpapers READ wallpapers NOTIFY wallpapersChanged)
     Q_PROPERTY(QVariantMap windows READ windows NOTIFY windowsChanged)
     Q_PROPERTY(QVariantMap lyrics READ lyrics NOTIFY lyricsChanged)
+    Q_PROPERTY(QVariantMap calendar READ calendar NOTIFY calendarChanged)
+    Q_PROPERTY(QVariantMap notifications READ notifications NOTIFY notificationsChanged)
     Q_PROPERTY(bool cursorInside READ cursorInside NOTIFY cursorInsideChanged)
     // which bubble beside the pill the cursor is on (0 clock, right · 1 timer, left), or -1
     Q_PROPERTY(int cursorBubble READ cursorBubble NOTIFY cursorBubbleChanged)
@@ -118,6 +122,8 @@ public:
     QVariantMap wallpapers() const { return m_wallpapers; }
     QVariantMap windows() const { return m_windows; }
     QVariantMap lyrics() const { return m_lyrics; }
+    QVariantMap calendar() const { return m_calendar; }
+    QVariantMap notifications() const { return m_notifications; }
     bool cursorInside() const { return m_cursorInside; }
     int cursorBubble() const { return m_cursorBubble; }
     QVariantList vizLevels() const { return m_vizLevels; }
@@ -184,6 +190,8 @@ signals:
     void wallpapersChanged();
     void windowsChanged();
     void lyricsChanged();
+    void calendarChanged();
+    void notificationsChanged();
     void cursorInsideChanged();
     void cursorBubbleChanged();
     void vizChanged();
@@ -213,6 +221,8 @@ private:
     QVariantMap m_wallpapers;
     QVariantMap m_windows;
     QVariantMap m_lyrics;
+    QVariantMap m_calendar;
+    QVariantMap m_notifications;
     QVariantList m_vizLevels;
     bool m_vizLive = false;
     unsigned long long m_lastTopmostMs = 0;

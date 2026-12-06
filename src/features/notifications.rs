@@ -85,8 +85,9 @@ impl Notifications {
         )
     }
 
-    /// Do Not Disturb went on or off: the toast saying so (off: how many were held back).
-    pub fn dnd_toast(&mut self, on: bool, accent: String) -> ToastEvent {
+    /// Do Not Disturb went on or off: the toast saying so (off: how many were held back, and where
+    /// they are: the island's Notifications page when it keeps them, else Windows').
+    pub fn dnd_toast(&mut self, on: bool, kept: bool, accent: String) -> ToastEvent {
         let missed = std::mem::take(&mut self.dnd_missed);
         if on {
             return ToastEvent::system("dnd", PRI_SYSTEM, 2600)
@@ -99,16 +100,22 @@ impl Notifications {
             "Nothing came in".to_string()
         } else {
             format!(
-                "{} notification{} while you were away · they're in the Windows notification centre",
+                "{} notification{} while you were away · {}",
                 missed,
-                if missed == 1 { "" } else { "s" }
+                if missed == 1 { "" } else { "s" },
+                if kept { "click to see them" } else { "they're in the Windows notification centre" }
             )
         };
-        ToastEvent::system("dnd", PRI_SYSTEM, 4000)
+        let toast = ToastEvent::system("dnd", PRI_SYSTEM, 4000)
             .glyph("\u{E708}")
             .accent(accent)
             .title("Do not disturb off")
-            .subtitle(sub)
+            .subtitle(sub);
+        if kept && missed > 0 {
+            toast.on_click(ToastAction::OpenPage("notifications"))
+        } else {
+            toast
+        }
     }
 }
 
@@ -131,7 +138,7 @@ mod tests {
         s.do_not_disturb = true;
         assert!(n.receive(note("Slack"), &s, String::new()).is_none());
         assert!(n.receive(note("Slack"), &s, String::new()).is_none());
-        let off = n.dnd_toast(false, String::new());
+        let off = n.dnd_toast(false, false, String::new());
         assert!(off.subtitle.starts_with("2 notifications"));
     }
 }

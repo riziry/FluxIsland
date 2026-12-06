@@ -80,6 +80,17 @@ impl QtHandler for AppController {
             crate::services::power_sys::set_caffeine_execution_state(true);
         }
         self.start_config();
+        // development: the repo's FluxIsland.exe is behind target\release (the build is still
+        // running, failed half-way, or the exe wasn't copied): it runs, as the build it is, and says so
+        if qt::running_older_build() {
+            let note = crate::features::toasts::ToastEvent::system("older-build", crate::features::toasts::PRI_SYSTEM, 7000)
+                .queueable()
+                .glyph("\u{E946}")
+                .accent(self.accent())
+                .title("This is an older build")
+                .subtitle("target\\release has a newer one: let build.bat finish (it copies the exe), then start again");
+            self.post_toast(note);
+        }
         self.push_all_slices();
         mark("first slices pushed");
     }
@@ -143,6 +154,10 @@ impl QtHandler for AppController {
             self.sched.last_clock = clk_key;
             if self.store.s.clock_seconds || new_minute {
                 self.push_island();
+            }
+            // reminders (the first tick after start counts as a new minute)
+            if new_minute {
+                self.check_reminders();
             }
         }
 

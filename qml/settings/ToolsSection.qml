@@ -2,20 +2,20 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 
-// Settings → Timer, To-do & Shelf. `win` is the Settings window (its settings slice `s`, `setField`, …).
+// Settings → Timer, To-do, Calendar & Shelf. `win` is the Settings window (its settings slice `s`, `setField`, …).
 ColumnLayout {
     required property var win
     readonly property string sectionKey: "tools"
     readonly property var s: win.s
     readonly property bool moveMode: (s.ShelfDragMode || "copy") === "move"
-    visible: win.showSec("tools", "timer presets minutes sound alarm ring focus pomodoro break long rounds next todo to-do list tasks shelf files drag copy move keep clipboard history copied passwords")
+    visible: win.showSec("tools", "timer presets minutes sound alarm ring focus pomodoro break long rounds next todo to-do list tasks due date calendar schedule agenda reminders remind ahead week monday sunday shelf files drag copy move keep clipboard history copied passwords")
     Layout.fillWidth: true
     spacing: 14
 
     function mins(v) { return v + " min" }
 
     SettingsHeader {
-        title: "Timer, To-do & Shelf"
+        title: "Timer, To-do, Calendar & Shelf"
         subtitle: "The tools on the island's pages."
     }
 
@@ -110,6 +110,51 @@ ColumnLayout {
                 width: 160; from: 5; to: 50; stepSize: 1
                 value: s.TodoMax || 20
                 onMoved: function(v) { win.setField("TodoMax", Math.round(v)) }
+            }
+        }
+    }
+
+    SettingCard {
+        header: "CALENDAR"
+        SettingRow {
+            title: "Reminders"
+            desc: "A note on the island when something on the calendar, or a to-do with a date, comes up."
+            ToggleSwitch {
+                checked: s.CalReminders !== false
+                onToggled: function(v) { win.setField("CalReminders", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: s.CalReminders !== false
+            title: "Remind me ahead"
+            desc: "For entries with a time."
+            NumberStepper {
+                value: s.CalRemindBefore !== undefined ? s.CalRemindBefore : 10
+                from: 0; to: 120; step: 5
+                format: function(v) { return v === 0 ? "As it starts" : v + " min" }
+                onChanged: function(v) { win.setField("CalRemindBefore", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: s.CalReminders !== false
+            title: "Whole-day reminders at"
+            desc: "For entries and to-dos with a day but no time."
+            NumberStepper {
+                value: s.CalDayReminderHour !== undefined ? s.CalDayReminderHour : 9
+                from: -1; to: 23; step: 1
+                format: function(v) { return v < 0 ? "Never" : (v < 10 ? "0" : "") + v + ":00" }
+                onChanged: function(v) { win.setField("CalDayReminderHour", v) }
+            }
+        }
+        SettingRow {
+            title: "Week starts on"
+            SegmentedControl {
+                model: ["Monday", "Sunday"]
+                segWidth: 72
+                currentIndex: s.CalWeekStart || 0
+                onSelected: function(i) { win.setField("CalWeekStart", i) }
             }
         }
     }

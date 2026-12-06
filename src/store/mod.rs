@@ -7,16 +7,19 @@
 //! | mod.rs      | `Store`: loading and saving settings, the config file and to-dos           |
 //! | settings.rs | `AppSettings` (every field, its settings.json name, defaults, normalize)   |
 //! | todos.rs    | `TodoItem` (with .NET tick timestamps, as v1 wrote them)                   |
+//! | schedule.rs | `ScheduleItem`: the calendar's own entries (schedule.json), to-dos' due dates |
 //! | files.rs    | reading JSON, atomic writes, wide strings                                  |
 //! | secure.rs   | DPAPI protect / unprotect (v1's format, so saved keys carry over)          |
 //! | startup.rs  | starting with Windows (HKCU Run)                                           |
 
+mod schedule;
 mod settings;
 mod todos;
 mod files;
 mod secure;
 mod startup;
 
+pub(crate) use schedule::*;
 pub(crate) use settings::*;
 pub(crate) use todos::*;
 pub(crate) use files::*;
@@ -48,6 +51,8 @@ use windows::Win32::System::Registry::{
 pub struct Store {
     pub s: AppSettings,
     pub todos: Vec<TodoItem>,
+    /// the calendar's entries and the reminders already shown (schedule.json)
+    pub schedule: ScheduleFile,
     pub first_run: bool,
     pub exe_path: PathBuf,
     /// The hand-editable config file (fluxisland.conf), laid over settings.json.
@@ -86,12 +91,15 @@ impl Store {
             Vec::new()
         };
 
+        let schedule = read_json::<ScheduleFile>(&dir.join("schedule.json")).unwrap_or_default();
+
         let exe_path = env::current_exe().unwrap_or_else(|_| PathBuf::from("FluxIsland.exe"));
 
         let _ = chrono::Local::now().hour(); // warm up local tz
         Self {
             s,
             todos,
+            schedule,
             first_run,
             exe_path,
             conf,
@@ -109,6 +117,12 @@ impl Store {
     pub fn save_settings_json(&self) {
         if let Ok(json) = serde_json::to_string_pretty(&self.s) {
             write_atomic(&data_dir().join("settings.json"), json.as_bytes());
+        }
+    }
+
+    pub fn save_schedule(&self) {
+        if let Ok(json) = serde_json::to_string_pretty(&self.schedule) {
+            write_atomic(&data_dir().join("schedule.json"), json.as_bytes());
         }
     }
 

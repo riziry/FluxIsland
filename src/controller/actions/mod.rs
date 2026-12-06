@@ -22,6 +22,7 @@
 //! `--ipc` commands are in ipc.rs; Caffeine / Do Not Disturb in toggles.rs.
 
 mod ai;
+mod calendar;
 mod games;
 mod ipc;
 mod island;
@@ -89,6 +90,8 @@ impl AppController {
             "media" | "lyrics" => self.act_media(action, payload, now),
             "timer" => self.act_timer(action, payload),
             "todo" => self.act_todo(action, payload),
+            "cal" => self.act_calendar(action, payload),
+            "notif" => self.act_notifications(action, payload),
             "shelf" | "clip" => self.act_shelf(action, payload, now),
             "ai" => self.act_ai(action, payload),
             "game" => self.act_games(action, payload, now),

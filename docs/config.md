@@ -518,6 +518,8 @@ App notifications.
 | `show_text` | `true` · `false` | `true` | Show the message text |
 | `duration_ms` | whole number | `5000` | How long a notification shows, in ms |
 | `muted` | comma-separated list | *(empty)* | Apps whose notifications never show, comma-separated |
+| `history` | `true` · `false` | `true` | Keep app notifications on the Notifications page (saved in notifications.json; muted apps aren't kept) |
+| `history_max` | whole number | `100` | Most notifications kept (10..1000; the oldest go first) |
 
 ### `timer`
 
@@ -544,6 +546,17 @@ Weather on Home (Open-Meteo; empty city = off, nothing is fetched).
 | `city` | text | *(empty)* | City name (empty = weather off) |
 | `fahrenheit` | `true` · `false` | `false` | °F instead of °C |
 
+### `calendar`
+
+The Calendar page and its reminders.
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `reminders` | `true` · `false` | `true` | A note on the island when something on the calendar (or a dated to-do) comes up |
+| `remind_before` | whole number | `10` | Minutes ahead of a timed entry (0 = as it starts) |
+| `day_reminder_hour` | whole number | `9` | Hour of the day a whole-day entry or a dated to-do reminds you, 0..23 (-1 = never) |
+| `week_start` | `monday` · `sunday` | `monday` | First day of the week: monday \| sunday |
+
 ### `pages`
 
 Which pages the island has, in what order.
@@ -551,9 +564,9 @@ Which pages the island has, in what order.
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `open_on` | `smart` · `home` · `last_page` | `smart` | Page the island opens on: smart (what's going on) \| home \| last_page |
-| `order` | comma-separated list | *(empty)* | Page order: home, media, ai, timer, todo, shelf, system, games |
+| `order` | comma-separated list | *(empty)* | Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games |
 | `hidden` | comma-separated list | *(empty)* | Pages to leave out |
-| `home_tiles` | comma-separated list | *(empty)* | Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, shelf, system, games, media, or one of your commands |
+| `home_tiles` | comma-separated list | *(empty)* | Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands |
 
 ### `shelf`
 

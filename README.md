@@ -98,9 +98,11 @@ The island floats just below the top of the screen as a pill, or hangs from the 
 |---|---|
 | **Home** | Greeting, clock, battery, the weather (type a city in Settings → Pages & Home; from Open-Meteo, no account needed), a "Now" card (running timer, playing song or next to-do, with live progress) and up to 5 shortcuts you choose. |
 | **Media** | Artwork, title, artist, the source app, a seek bar that previews the time while you drag, play/pause/skip, a volume slider (click the speaker to mute), blurred ambient artwork, and equalizer bars that follow the actual audio. **Lyrics** (the Lyrics button turns them on and off, here and on the closed island; from LRCLIB, no account needed): the words scroll with the song and the line being sung lights up; drag or wheel to read ahead, click a line to jump there, and nudge a song's timing with − / + if its lyrics run early or late. The line also shows on the closed island while music plays. Works with any app that shows media controls in Windows. |
+| **Calendar** | The month, with a dot under days that have something on them, and the picked day's list: your own entries and to-dos with that date (overdue ones on today, in red). Add in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `rapat besok jam 3 sore`. Click an entry to change it. Reminders show on the island 10 minutes ahead (or on the morning of a whole-day one). Everything stays on your PC: nothing is synced with Google or Outlook. |
+| **Notifications** | The notification center: app notifications the island received (also while Do Not Disturb held them back) and calendar reminders, newest first, with a dot on the dock while some are unread. Click one to bring its app to the front, × to remove it, or Clear all. Saved on your PC (`notifications.json`); muted apps aren't kept, and with "Show the message" off only the app's name is. |
 | **AI chat** | Claude, Gemini or GPT. Sign in through the official CLIs in your browser, or use an API key. Markdown replies (tables, code blocks with copy, task lists…), with the model name under every answer. |
 | **Timer** | Presets, ± and scroll to adjust, the "ends at" time, pause/resume, +1 min, and a ring countdown. **Focus** mode runs focus and break rounds back to back (25 / 5 min, four rounds and a long break by default; all adjustable), with the whole session drawn to scale, Skip, and a chime and a note on the island at each change. Breaks show in green. |
-| **To-do** | Add, edit in place, tick off (done items glide to the bottom), with a progress bar. Pop it out into a floating window (see below). |
+| **To-do** | Add, edit in place, tick off (done items glide to the bottom), with a progress bar. Give a task a date: end it with one as you add it (`pay rent friday`, `call bank tomorrow 9am`), or use the calendar button on a row (Today, Tomorrow, Next week, or a day and time in words). Dated tasks show on the Calendar and remind you. Pop it out into a floating window (see below). |
 | **Shelf** | Drop files on the island to park them, and drag them out later. Choose Copy or Move; see thumbnails, type badges and sizes. The **Clipboard** tab keeps your last 40 text copies: click one to copy it again and paste it wherever you like, drag it out as a .txt, or pin it to the Shelf. Passwords (copies a password manager marks as private) stay hidden behind dots, in the list and in the "Copied" note, until you press the eye. Kept in memory only, never saved. |
 | **System** | CPU, memory and disk gauges that change colour under load, a CPU history chart, uptime and process count. |
 | **Games** | Blocks (falling-block puzzle), Sudoku (unique-solution puzzles, three levels), Mines and Merge (slide tiles, equal numbers merge, one-step undo). Best scores are kept. |
@@ -140,6 +142,8 @@ You choose which pages appear and in what order (Settings → Pages & Home). A h
 ### Launcher
 
 Press **Alt+Space** to search installed apps and your files, calculate (`12*7`), start a timer (`5 min`, `1h30`, `90s`, `1:50`, or `5 menit`; Enter starts it), open websites, or search the web with `?term`.
+
+- **Your schedule**: `schedule dentist tomorrow 3pm` (or `remind me to call mom at 6`, `jadwal rapat besok jam 3 sore`) puts it on the calendar, and `todo pay rent friday` adds a to-do with that date. The result spells out the day and time before you press Enter. A line that simply ends in a day or time (`dentist tomorrow 3pm`) offers both as suggestions.
 
 - **Files and folders** show under the apps that match, found by name (every word you type, in any order). Type `/` first to search only files, with Windows' own search one click away for words inside files. The launcher keeps its own list of the names in your Desktop, Documents, Downloads, Pictures, Music, Videos and OneDrive (or the folders you choose in Settings → Launcher & wallpapers), built in the background and refreshed as you use it. Hidden folders and ones like `.git` and `node_modules` are skipped; nothing leaves your PC.
 - **Your own commands** from the [config file](#config-file) show up here too: type the name and press Enter.
@@ -559,7 +563,9 @@ Inside the core, each subsystem (toasts, media, lyrics, timer, weather, AI chat,
 `%APPDATA%\FluxIsland\` (up to 2.6, and in v1, `%APPDATA%\DynamicIsland\`: the first start of 2.7 moves it here):
 - `fluxisland.conf`: the [config file](#config-file), the settings you can edit by hand.
 - `settings.json`: all settings. API keys are DPAPI-encrypted.
-- `todos.json`: your to-dos.
+- `todos.json`: your to-dos (with their due dates).
+- `schedule.json`: your calendar entries, and which reminders were shown.
+- `notifications.json` and the `notify-icons` folder: the notification center's list and the apps' icons. Settings → Notifications → Clear empties it.
 - `ai-chat.json`: the current AI conversation.
 - `error.log`: errors, plus debug logs when `FLUX_DEBUG=1`.
 

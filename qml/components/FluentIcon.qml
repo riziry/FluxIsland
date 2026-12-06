@@ -147,6 +147,8 @@ Item {
             return { d: "M3 4.5H21A1.5 1.5 0 0 1 22.5 6V15.5A1.5 1.5 0 0 1 21 17H3A1.5 1.5 0 0 1 1.5 15.5V6A1.5 1.5 0 0 1 3 4.5ZM8 20.5H16M12 17V20.5", filled: false }
         case "\uEA8F": case "\uE7E7": case "bell":
             return { d: "M18 9A6 6 0 0 0 6 9C6 15 3.5 16.8 3.5 16.8H20.5C20.5 16.8 18 15 18 9ZM10 20A2.2 2.2 0 0 0 14 20", filled: false }
+        case "\uE787": case "\uE163": case "calendar":
+            return { d: "M5 5H19A2 2 0 0 1 21 7V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V7A2 2 0 0 1 5 5ZM3 10H21M8 3V7M16 3V7M7.5 14H8.5M11.5 14H12.5M15.5 14H16.5M7.5 17.5H8.5M11.5 17.5H12.5", filled: false }
 
         // Chevrons, Arrows & Window Sizing
         case "\uE76B": case "chevron-left":

@@ -25,6 +25,7 @@ mod store;
 mod theme;
 mod updater;
 mod weather;
+mod when;
 mod win_msg;
 
 use controller::AppController;

@@ -42,6 +42,8 @@ mod util;
 pub(crate) use util::*;
 
 use crate::features::ai_chat::AiChat;
+use crate::features::calendar::Calendar;
+use crate::features::notif_center::NotifCenter;
 use crate::features::clipboard::Clipboard;
 use crate::features::launcher::Launcher;
 use crate::features::lyrics::LyricsState;
@@ -92,6 +94,10 @@ pub struct AppController {
     power: PowerState,
     privacy: PrivacyDots,
     notes: Notifications,
+    /// the notification center (notifications.json)
+    inbox: NotifCenter,
+    /// the Calendar page's month and selected day
+    calendar: Calendar,
     toggles: Toggles,
     ai: AiChat,
     launcher: Launcher,
@@ -126,6 +132,8 @@ impl AppController {
             power: PowerState::new(query_battery()),
             privacy: PrivacyDots::new(),
             notes: Notifications::new(),
+            inbox: NotifCenter::load(),
+            calendar: Calendar::new(chrono::Local::now().date_naive()),
             toggles: Toggles::new(),
             ai: AiChat::new(now),
             launcher: Launcher::new(now),

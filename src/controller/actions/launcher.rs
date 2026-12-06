@@ -76,6 +76,16 @@ impl AppController {
             }
             LaunchAction::OpenWallpaper => self.open_overlay("wallpaper"),
             LaunchAction::OpenPage(p) => self.expand(Some(p), true),
+            LaunchAction::AddEvent(text) => self.add_schedule_entry(&text),
+            LaunchAction::AddTodo(text) => {
+                let now = chrono::Local::now().naive_local();
+                if crate::features::todos::add(&mut self.store.todos, &text, self.store.s.todo_max, now) {
+                    self.store.save_todos();
+                    self.push_todos();
+                    self.push_calendar();
+                    self.expand(Some("todo"), true);
+                }
+            }
             LaunchAction::StartTimerSecs(secs) => {
                 self.start_timer_secs(secs as f64);
                 self.expand(Some("timer"), true);

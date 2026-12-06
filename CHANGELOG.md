@@ -9,6 +9,12 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Added
 
+- **A Calendar page.** The month, with a dot under days that have something on them, and the picked day's list beside it: your own entries and your to-dos that have that date (ones past their day show on today, in red). Add to a day in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `rapat besok jam 3 sore`, `arisan lusa pukul 19.00`. Entries can repeat (every day, weekdays, weekly, monthly, yearly). Click one to change it; empty it to remove it. Everything stays on your PC (`schedule.json`); nothing is synced with Google or Outlook.
+  - **Reminders** on the island: 10 minutes before an entry with a time, and in the morning (9:00) for one without. Click the note to open the Calendar. Settings → Timer, To-do & Calendar, or `calendar { reminders, remind_before, day_reminder_hour, week_start }`.
+  - **Home** shows what starts within the hour, ahead of the song.
+- **To-dos with a date.** End a task with one as you add it (`pay rent friday`, `call bank tomorrow 9am`), or use the calendar button on a row: Today, Tomorrow, Next week, or a day and time in words. The date shows beside the task (red once it's past) and on the Calendar, and it reminds you like an entry does.
+- **Your schedule from the launcher**: `schedule dentist tomorrow 3pm`, `remind me to call mom at 6` or `jadwal rapat besok jam 3 sore` puts it on the calendar; `todo pay rent friday` adds a dated to-do. The result shows the day and time it read before you press Enter. A line that just ends in a day or time offers both.
+- **A notification center.** The new Notifications page keeps the app notifications the island received, also the ones Do Not Disturb held back, and your calendar reminders, newest first. A dot on the dock's bell (and a count on its Home shortcut) shows what's unread. Click one to bring its app to the front, × removes it, Clear all empties it. Kept across restarts in `notifications.json` (up to 100; Settings → Notifications → Notification center, or `notifications { history, history_max }`). Muted apps aren't kept, and with *Show the message* off only the app's name is. When Do Not Disturb goes off, its note opens this page.
 - **Every animation on its own, like Hyprland.** The things the island animates that you notice (the nudge when a notification arrives, the shine as it opens, the tab stretching over fullscreen apps, page changes, rolling digits, the bubbles, confetti …) can each be switched off, and in the config file given their own pace, curve and style:
   ```ini
   animations {
@@ -34,6 +40,7 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Fixed
 
+- For contributors: starting the repository's `FluxIsland.exe` during a build, or after one that failed half-way, no longer stops with "its files don't belong together" and asks you to reinstall. The exe finds the bridge from its own build in `target\qt_cache` and runs, with a note on the island that it's an older build. A bridge held open by a running island is moved aside instead of silently left in place, and `target\qt_cache` keeps only the last 10 builds (it had grown to 185 MB).
 - **The clock bubble going into the tab looked broken.** When the island tucked into the small tab (Smart or Auto-hide, or a fullscreen app), the bubble stayed full size and turned into a square block hanging off the thin tab, then vanished. It now shrinks with the pill and is drawn back into it as a drop. Coming back, the pill takes its shape first, then the bubble splits off.
 - **Text cut short in wide fonts (JetBrains Mono, custom fonts):**
   - Home's greeting line cut the date mid-word when the weather sat beside it. It now uses a shorter date (*Sun, Dec 6*) when the long one doesn't fit, or only the greeting.

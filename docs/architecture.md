@@ -67,6 +67,8 @@ The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on s
 | 12 | `wallpapers` | `features/wallpapers.rs` | Local and online pictures, filters |
 | 13 | `windows` | `features/windows.rs` | Which windows are open, installer and updater state |
 | 14 | `lyrics` | `features/lyrics.rs` | The song's lyrics (the Media page works out the current line itself) |
+| 15 | `calendar` | `features/calendar.rs` | The Calendar page: the month's 42 cells, the picked day's entries, what's next |
+| 16 | `notifications` | `features/notif_center.rs` | The notification center: kept notifications, unread count |
 
 Publishing costs a JSON round trip and re-evaluates every binding on that property, so big slices (island, timer, media) are pushed when something visible changed, not on every tick.
 
@@ -78,7 +80,9 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `page:` `home:` `tray:` | `pages.rs` | go, index, step · tile · open, launcher, wallpapers, settings, wizard, dnd, caffeine, quit |
 | `media:` `lyrics:` | `media.rs` | playPause, prev, next, seek, nextSession, setVolume, toggleMute · nudge, nudgeReset |
 | `timer:` | `timer.rs` | adjust, preset, start, pauseToggle, addMin, cancel, mode, focusAdjust, focusStart, skip |
-| `todo:` | `todo.rs` | add, toggle, edit, delete, clearDone, float, floatGeom, tuck, untuck |
+| `todo:` | `todo.rs` | add, toggle, edit, delete, clearDone, schedule, float, floatGeom, tuck, untuck |
+| `cal:` | `calendar.rs` | select, month, today, add, edit, delete |
+| `notif:` | `calendar.rs` | open, dismiss, dismissApp, clear, seen |
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
 | `ai:` | `ai.rs` | send, cancel, newChat, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, removeImage, toggleBig, openUrl |
 | `game:` | `games.rs` | action, key |
@@ -121,7 +125,9 @@ Each file is one part of the island, with its state in a struct whose fields are
 | `windows.rs` | Settings / setup wizard / floating To-do windows |
 | `system.rs` | The System page's stats |
 | `pages.rs` | Page order, hidden pages, Home's shortcuts |
-| `todos.rs` | To-do edits and the To-do slice |
+| `todos.rs` | To-do edits (due dates too) and the To-do slice |
+| `calendar.rs` | The Calendar page's month and picked day, what's on each day, reminders, Home's next-up card |
+| `notif_center.rs` | The notification center: the kept list (notifications.json, icons in notify-icons), unread |
 | `theme.rs` | Theme tokens, fonts and the Theme slice |
 
 How a subsystem talks to the rest:
@@ -131,7 +137,7 @@ How a subsystem talks to the rest:
 - **It builds its own slice** (`fn slice(&self, …) -> Value`), so what QML sees of it is in the same file as the state.
 - **It has its own unit tests**, which need nothing but the struct.
 
-Long-running services (`src/services/`) and libraries (`src/lyrics.rs`, `src/weather.rs`, `src/ai/`, `src/launcher/` with its app index, file index, calculator and timer lengths, `src/games/`) stay separate from the subsystems that use them: `features/lyrics.rs` decides *when* to look lyrics up and what to do with them; `src/lyrics.rs` knows *how* to ask LRCLIB.
+Long-running services (`src/services/`) and libraries (`src/lyrics.rs`, `src/weather.rs`, `src/when.rs` (dates and times typed in words), `src/ai/`, `src/launcher/` with its app index, file index, calculator and timer lengths, `src/games/`) stay separate from the subsystems that use them: `features/lyrics.rs` decides *when* to look lyrics up and what to do with them; `src/lyrics.rs` knows *how* to ask LRCLIB.
 
 ### The coordinator (`src/controller/`)
 
@@ -205,7 +211,7 @@ Conventions worth knowing before touching a page:
 
 ## Storage
 
-`src/store/` reads and writes `%APPDATA%\FluxIsland\` in v1's formats (so v1 data carries over): `settings.json` (every setting; API keys DPAPI-encrypted by `store/secure.rs`), `todos.json`, `ai-chat.json`. `src/config/` lays the hand-editable `fluxisland.conf` over the settings and writes changes back into it; see [config.md](config.md). Settings are saved on change; sliders and other rapid changes are debounced (`Schedule::save_due`).
+`src/store/` reads and writes `%APPDATA%\FluxIsland\` in v1's formats (so v1 data carries over): `settings.json` (every setting; API keys DPAPI-encrypted by `store/secure.rs`), `todos.json`, `schedule.json` (the calendar's entries), `ai-chat.json`; the notification center keeps its own `notifications.json`. `src/config/` lays the hand-editable `fluxisland.conf` over the settings and writes changes back into it; see [config.md](config.md). Settings are saved on change; sliders and other rapid changes are debounced (`Schedule::save_due`).
 
 ## Adding things
 

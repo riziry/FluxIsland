@@ -9,6 +9,8 @@ Item {
     readonly property var td: Backend.todos || ({})
     readonly property var items: td.items || []
     property string editingKey: ""
+    // the row whose due date is being picked (it opens a line of choices under it)
+    property string schedulingKey: ""
     // true inside the popped-out TodoFloatWindow: the island's focus plumbing doesn't apply there
     property bool floating: false
     // false for the copy the hand-off morph carries: it must match the real list from its first
@@ -297,9 +299,21 @@ Item {
                     id: rowRect
                     readonly property bool isDone: model.done || false
                     readonly property bool editing: todoPage.editingKey === model.key
+                    readonly property bool scheduling: todoPage.schedulingKey === model.key
+                    // (inside the choices' Repeater, `model` is the Repeater's own)
+                    readonly property int todoIdx: model.idx
 
                     width: listView.width
-                    height: 38
+                    height: scheduling ? 72 : 38
+                    clip: true
+                    Behavior on height { NumberAnimation { duration: Motion.normal; easing.type: Motion.settle } }
+                    // opened on the last rows: scrolled so the choices under it show (once it has grown)
+                    onSchedulingChanged: if (scheduling) revealTimer.restart()
+                    Timer {
+                        id: revealTimer
+                        interval: Motion.normal + 30
+                        onTriggered: listView.positionViewAtIndex(index, ListView.Contain)
+                    }
                     radius: 11
                     color: rowHover.hovered ? "#16ffffff" : "#08ffffff"
                     border.width: 1
@@ -315,7 +329,10 @@ Item {
                     }
 
                     RowLayout {
-                        anchors.fill: parent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: 38
                         anchors.leftMargin: 10
                         anchors.rightMargin: 6
                         spacing: 10
@@ -432,9 +449,50 @@ Item {
                             }
                         }
 
-                        // Age, or the delete button on hover
+                        // When it's due: red once it's past, the accent today; a click picks another day
+                        Rectangle {
+                            id: dueChip
+                            visible: (model.due || "").length > 0 && !rowRect.editing
+                            Layout.preferredHeight: 20
+                            Layout.preferredWidth: dueRow.implicitWidth + 12
+                            Layout.maximumWidth: 120
+                            radius: 10
+                            clip: true
+                            readonly property color tint: model.dueState === "overdue" ? (Backend.theme.red || "#ff453a")
+                                : model.dueState === "today" ? (Backend.theme.accent || "#0a84ff")
+                                : (Backend.theme.text2 || "#aaf5f5f7")
+                            color: Qt.rgba(tint.r, tint.g, tint.b, dueMa.containsMouse ? 0.22 : 0.13)
+                            Row {
+                                id: dueRow
+                                anchors.centerIn: parent
+                                spacing: 4
+                                FluentIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    glyph: "calendar"
+                                    iconSize: 10
+                                    iconColor: dueChip.tint
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: model.due || ""
+                                    font.family: Backend.theme.fontFamily || "Segoe UI"
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                    color: dueChip.tint
+                                }
+                            }
+                            MouseArea {
+                                id: dueMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: todoPage.schedulingKey = rowRect.scheduling ? "" : model.key
+                            }
+                        }
+
+                        // Age, or (on hover) a due date and delete
                         Item {
-                            Layout.preferredWidth: 32
+                            Layout.preferredWidth: rowHover.hovered ? 56 : 32
                             Layout.preferredHeight: 28
 
                             Text {
@@ -448,7 +506,24 @@ Item {
                             }
 
                             IconButton {
-                                anchors.centerIn: parent
+                                anchors.right: parent.right
+                                anchors.rightMargin: 28
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: opacity > 0.01
+                                opacity: rowHover.hovered ? 1.0 : 0.0
+                                Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+                                size: 26
+                                glyph: "calendar"
+                                iconSize: 12
+                                onClicked: {
+                                    todoPage.grabKeyboard()
+                                    todoPage.schedulingKey = rowRect.scheduling ? "" : model.key
+                                }
+                            }
+
+                            IconButton {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
                                 visible: opacity > 0.01
                                 opacity: rowHover.hovered ? 1.0 : 0.0
                                 scale: rowHover.hovered ? 1.0 : 0.7
@@ -460,6 +535,72 @@ Item {
                                 hoverBg: Backend.theme.redSoft || "#2eff453a"
                                 hoverIconColor: Backend.theme.red || "#ff453a"
                                 onClicked: Backend.dispatch("todo:delete", model.idx)
+                            }
+                        }
+                    }
+
+                    // picking a due date: a few choices, or a day / time in words ("fri 3pm")
+                    Row {
+                        visible: rowRect.scheduling
+                        x: 40
+                        y: 40
+                        spacing: 5
+                        Repeater {
+                            model: [["Today", "today"], ["Tomorrow", "tomorrow"], ["Next week", "nextweek"]]
+                            delegate: PillButton {
+                                pillHeight: 24
+                                fontSize: 10
+                                hPad: 8
+                                text: modelData[0]
+                                onClicked: {
+                                    Backend.dispatch("todo:schedule", { idx: rowRect.todoIdx, when: modelData[1] })
+                                    todoPage.schedulingKey = ""
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 92
+                            height: 24
+                            radius: 12
+                            color: whenBox.activeFocus ? "#16ffffff" : "#0cffffff"
+                            border.width: 1
+                            border.color: whenBox.activeFocus ? (Backend.theme.accent || "#0a84ff") : "#16ffffff"
+                            TextInput {
+                                id: whenBox
+                                anchors.fill: parent
+                                anchors.leftMargin: 9
+                                anchors.rightMargin: 6
+                                verticalAlignment: TextInput.AlignVCenter
+                                clip: true
+                                font.family: Backend.theme.fontFamily || "Segoe UI"
+                                font.pixelSize: 10
+                                color: Backend.theme.text || "#f5f5f7"
+                                selectionColor: Backend.theme.accent || "#0a84ff"
+                                onAccepted: {
+                                    Backend.dispatch("todo:schedule", { idx: rowRect.todoIdx, when: text })
+                                    text = ""
+                                    todoPage.schedulingKey = ""
+                                }
+                                Keys.onEscapePressed: todoPage.schedulingKey = ""
+                                Text {
+                                    visible: whenBox.text.length === 0
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "fri 3pm…"
+                                    font: whenBox.font
+                                    color: Backend.theme.text3 || "#66f5f5f7"
+                                }
+                            }
+                        }
+                        PillButton {
+                            visible: (model.due || "").length > 0
+                            pillHeight: 24
+                            fontSize: 10
+                            hPad: 8
+                            glyph: "close"
+                            text: "Clear"
+                            onClicked: {
+                                Backend.dispatch("todo:schedule", { idx: rowRect.todoIdx, when: "" })
+                                todoPage.schedulingKey = ""
                             }
                         }
                     }

@@ -255,6 +255,14 @@ void IslandBridge::updateSlice(int32_t sliceId, const QByteArray& jsonUtf8) {
             m_lyrics = std::move(map);
             emit lyricsChanged();
             break;
+        case SLICE_CALENDAR:
+            m_calendar = std::move(map);
+            emit calendarChanged();
+            break;
+        case SLICE_NOTIFICATIONS:
+            m_notifications = std::move(map);
+            emit notificationsChanged();
+            break;
         default:
             break;
     }
