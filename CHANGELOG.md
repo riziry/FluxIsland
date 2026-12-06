@@ -7,6 +7,8 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-07
+
 ### Added
 
 - **A Calendar page**, in two views (*Week* | *Month*, remembered; `calendar:view`):
@@ -350,7 +352,9 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.8.0
+[2.7.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.7.0
 [2.6.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.6.0
 [2.5.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.5.0
 [2.4.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.4.0
