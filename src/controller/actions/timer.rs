@@ -11,6 +11,16 @@ impl AppController {
                 self.store.save_settings();
                 self.push_timer();
             }
+            "timer:set" => {
+                // the dial, dragged: every minute it passes (saved once it rests)
+                let mins = val_i64(&payload, 5).clamp(1, 600) as i32;
+                if mins != self.timer.setup_mins() {
+                    self.timer.set_setup(mins);
+                    self.store.s.timer_last_minutes = mins;
+                    self.save_soon(600);
+                    self.push_timer();
+                }
+            }
             "timer:preset" => {
                 let mins = val_i64(&payload, 5).clamp(1, 600) as i32;
                 self.timer.set_setup(mins);

@@ -304,7 +304,7 @@ impl Timer {
             .format("Ends at %H:%M")
             .to_string();
         let run_ends = if self.paused {
-            "Tap resume to continue".to_string()
+            "Resume when you're ready".to_string()
         } else {
             self.ends_at().format("Ends at %H:%M").to_string()
         };

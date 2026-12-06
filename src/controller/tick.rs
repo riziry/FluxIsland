@@ -159,6 +159,10 @@ impl QtHandler for AppController {
             // reminders (the first tick after start counts as a new minute)
             if new_minute {
                 self.check_reminders();
+                // the Timer setup's "Ends at" is worked out from the time now
+                if self.shell.showing("timer") && !self.timer.running() {
+                    self.push_timer();
+                }
             }
         }
 

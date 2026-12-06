@@ -79,7 +79,7 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `island:` `clipboard:` `event:` `osd:` | `island.rs` | hover, hoverOpen, leaveCollapse, click, middleClick, wheelVolume, pin, openPage, collapse, escape, spaceKey, dragEnter, dragLeave, dropFiles, rect · suppressSelf · dismiss · drag |
 | `page:` `home:` `tray:` | `pages.rs` | go, index, step · tile · open, launcher, wallpapers, settings, wizard, dnd, caffeine, quit |
 | `media:` `lyrics:` | `media.rs` | playPause, prev, next, seek, nextSession, setVolume, toggleMute · nudge, nudgeReset |
-| `timer:` | `timer.rs` | adjust, preset, start, pauseToggle, addMin, cancel, mode, focusAdjust, focusStart, skip |
+| `timer:` | `timer.rs` | adjust, set (the dial), preset, start, pauseToggle, addMin, cancel, mode, focusAdjust, focusStart, skip |
 | `todo:` | `todo.rs` | add, toggle, edit, delete, clearDone, schedule, float, floatGeom, tuck, untuck |
 | `cal:` | `calendar.rs` | select, pick (a day, in the week view), step (a week / a month), view, month, today, preview, add, edit, delete |
 | `notif:` | `calendar.rs` | open, dismiss, dismissApp, clear, seen |

@@ -47,6 +47,13 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Changed
 
+- **A redesigned Timer page.** The ring is now the page's centre in every state, and the controls sit beside it:
+  - **Set a timer on the ring**, like a kitchen timer: drag its knob round (one turn is an hour; keep going round for longer), scroll over it, or use − / +. While you set it, the ring says when the timer would end.
+  - **Quick starts** are labelled as such: a click starts that timer at once.
+  - **Focus mode draws the whole session round the ring**, a segment per phase (focus orange, breaks green), with its length in the middle. Point at a setting (Focus, Break, Long break, Rounds) and its phases light up; change it and the segments make room, or a new round grows in.
+  - **Start keeps the ring where it is**: the arc winds back and fills as the time runs, while the controls beside it fade through to Pause, +1 min (or Skip) and Reset. A Focus phase that moves on gives the ring a small beat.
+  - **When a timer runs out** with the page open, the ring stays full and turns green ("done") for a moment, then winds back to the dial.
+  - The setup's *Ends at* time stays current while you look at it (it was worked out when the page opened). A paused countdown says *Resume when you're ready* instead of *Tap resume to continue*.
 - **A faster start.** The island used to build every page, the launcher and the wallpaper picker as it started, so it came on screen about 0.35 s later than it needed to. Now it builds the closed island and Home only, and the rest when it's needed:
   - A page is built the first time you open it (at once, so it's there on the first frame) or move next to it. It comes in with its usual entrance.
   - A few seconds after start, the pages you haven't visited are built in the background, one at a time in dock order, so even a first visit is instant. AI chat and Games wait until you open them. Settings → Advanced → *Get pages ready ahead* turns this off, for less memory (a page then takes a moment to build the first time). In the config file: `pages:preload`.
