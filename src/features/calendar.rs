@@ -274,6 +274,14 @@ pub struct Calendar {
     selected: NaiveDate,
     /// the day it was when the selection was last moved (a new day moves a selection on today along)
     today: NaiveDate,
+    /// what's being typed in the page's add field, read back as a preview ("→ Tomorrow 3:00 PM")
+    preview: String,
+}
+
+/// The first day of the week holding `d` (Monday, or Sunday with `sunday_first`).
+fn week_start(d: NaiveDate, sunday_first: bool) -> NaiveDate {
+    let back = if sunday_first { d.weekday().num_days_from_sunday() } else { d.weekday().num_days_from_monday() };
+    d - Duration::days(back as i64)
 }
 
 fn first_of_month(d: NaiveDate) -> NaiveDate {
@@ -282,7 +290,25 @@ fn first_of_month(d: NaiveDate) -> NaiveDate {
 
 impl Calendar {
     pub fn new(today: NaiveDate) -> Self {
-        Self { month: first_of_month(today), selected: today, today }
+        Self { month: first_of_month(today), selected: today, today, preview: String::new() }
+    }
+
+    /// ‹ / ›: a week in the week view (the selection moves with it), a month in the month view.
+    pub fn step(&mut self, delta: i32, month_view: bool) {
+        if month_view {
+            self.step_month(delta);
+        } else {
+            self.select(self.selected + Duration::days(7 * delta as i64));
+        }
+    }
+
+    /// The add field's text changed (its preview follows). False when it's the same.
+    pub fn set_preview(&mut self, text: &str) -> bool {
+        if self.preview == text {
+            return false;
+        }
+        self.preview = text.to_string();
+        true
     }
 
     pub fn selected(&self) -> NaiveDate {
@@ -354,8 +380,36 @@ impl Calendar {
         } else {
             vec!["M", "T", "W", "T", "F", "S", "S"]
         };
+        // the week view's strip: the week holding the selected day
+        let wk = week_start(self.selected, sunday_first);
+        let week: Vec<Value> = (0..7)
+            .map(|k| {
+                let day = wk + Duration::days(k);
+                let open = entries_on(day, today, sched, todos).iter().filter(|e| !e.done && !e.overdue).count();
+                json!({
+                    "date": day.format("%Y-%m-%d").to_string(),
+                    "day": day.day(),
+                    "weekday": day.format("%a").to_string(),
+                    "today": day == today,
+                    "selected": day == self.selected,
+                    "weekend": day.weekday().num_days_from_monday() >= 5,
+                    "count": open,
+                })
+            })
+            .collect();
 
-        let agenda: Vec<Value> = entries_on(self.selected, today, sched, todos)
+        let entries = entries_on(self.selected, today, sched, todos);
+        // Today: where the "now" line goes in the list (before the first entry still to come; after
+        // the last when all have started). Not on other days, nor without entries that have a time.
+        let now_at: i64 = if self.selected == today && entries.iter().any(|e| e.time.is_some() && !e.overdue) {
+            entries
+                .iter()
+                .position(|e| !e.overdue && e.time.is_some_and(|t| today.and_time(t) > now))
+                .unwrap_or(entries.len()) as i64
+        } else {
+            -1
+        };
+        let agenda: Vec<Value> = entries
             .iter()
             .map(|e| {
                 let past = e.time.is_some_and(|t| e.date.and_time(t) < now) || (e.time.is_none() && e.date < today && !e.overdue);
@@ -410,8 +464,39 @@ impl Calendar {
             format!("{}{} {} {}", rel, d.format("%A"), d.day(), month_short(d.month()))
         };
 
+        // the add field read back: what it would add, and when
+        let preview = if self.preview.trim().is_empty() {
+            Value::Null
+        } else if when::parse(self.preview.trim(), now).is_some() {
+            json!({ "title": "", "when": "Add a name too, e.g. Lunch" })
+        } else {
+            match typed(&self.preview, self.selected, now) {
+                Some((title, w)) => {
+                    let mut when = when::describe(&w, today, s.clock_24h);
+                    if w.time.is_none() && w.repeat == Repeat::None {
+                        when.push_str(" · all day");
+                    }
+                    json!({ "title": title, "when": when })
+                }
+                None => Value::Null,
+            }
+        };
+
+        let month_view = s.cal_view == 1;
+        // the header names the month on screen: the grid's in the month view, the picked day's in
+        // the week view
+        let label_month = if month_view { self.month } else { first_of_month(self.selected) };
+
         json!({
-            "monthLabel": format!("{} {}", self.month.format("%B"), self.month.year()),
+            "view": if month_view { "month" } else { "week" },
+            "monthLabel": format!("{} {}", label_month.format("%B"), label_month.year()),
+            // months counted from year 0, so QML can tell which way a change went (slide direction)
+            "monthSeq": label_month.year() * 12 + label_month.month0() as i32,
+            "week": week,
+            "weekSeq": (wk - NaiveDate::from_ymd_opt(2000, 1, 3).unwrap_or(wk)).num_days() / 7,
+            "nowAt": now_at,
+            "nowLabel": fmt_time(now.time(), s.clock_24h),
+            "preview": preview,
             "weekdays": weekdays,
             "cells": cells,
             "selected": self.selected.format("%Y-%m-%d").to_string(),
@@ -424,29 +509,42 @@ impl Calendar {
     }
 }
 
-/// Home's card when something on the calendar starts within the hour (or just started).
-pub fn now_card(now: NaiveDateTime, sched: &ScheduleFile, todos: &[TodoItem], s: &AppSettings, t: &ThemeTokens) -> Option<Value> {
+/// Home's card for the calendar: the next entry today with a time (not done, not more than 15
+/// minutes under way), and whether it's soon (within the hour: it then comes before the song).
+/// A soon one fills a bar as it gets closer; a later one says how long until it.
+pub fn now_card(now: NaiveDateTime, sched: &ScheduleFile, todos: &[TodoItem], s: &AppSettings, t: &ThemeTokens) -> Option<(Value, bool)> {
     let today = now.date();
     let e = entries_on(today, today, sched, todos).into_iter().find(|e| {
-        !e.done
-            && e.time.is_some_and(|tm| {
-                let start = today.and_time(tm);
-                start > now - Duration::minutes(15) && start <= now + Duration::minutes(60)
-            })
+        !e.done && e.time.is_some_and(|tm| today.and_time(tm) > now - Duration::minutes(15))
     })?;
-    Some(json!({
-        "kind": "event",
-        "page": "calendar",
-        "glyph": "\u{E787}",
-        "title": e.title,
-        "sub": lead_text(&e, now, s.clock_24h),
-        "progress": 0.0,
-        "showProgress": false,
-        "artUrl": "",
-        "barColor": t.accent.to_qml(),
-        "quickAction": "",
-        "quickGlyph": "chevron-right",
-    }))
+    let start = today.and_time(e.time?);
+    let mins = (start - now).num_minutes();
+    let soon = mins <= 60;
+    let sub = if soon {
+        lead_text(&e, now, s.clock_24h)
+    } else {
+        let h = mins / 60;
+        let m = mins % 60;
+        let wait = if m == 0 { format!("in {} h", h) } else { format!("in {} h {} min", h, m) };
+        format!("Next today · {} · {}", fmt_time(e.time?, s.clock_24h), wait)
+    };
+    Some((
+        json!({
+            "kind": "event",
+            "page": "calendar",
+            "glyph": "\u{E787}",
+            "title": e.title,
+            "sub": sub,
+            // the last hour before it fills the bar
+            "progress": if soon { (1.0 - mins.max(0) as f64 / 60.0).clamp(0.0, 1.0) } else { 0.0 },
+            "showProgress": soon,
+            "artUrl": "",
+            "barColor": t.accent.to_qml(),
+            "quickAction": "",
+            "quickGlyph": "chevron-right",
+        }),
+        soon,
+    ))
 }
 
 #[cfg(test)]
@@ -539,9 +637,71 @@ mod tests {
     }
 
     #[test]
+    fn the_week_view_now_line_and_preview() {
+        let mut s = ScheduleFile::default();
+        let set = AppSettings::default();
+        let made = at(12, 6, 8, 0);
+        add_typed(&mut s, "standup 9:30", d(12, 6), made);
+        add_typed(&mut s, "lunch 12:30", d(12, 6), made);
+        add_typed(&mut s, "holiday", d(12, 6), made);
+        let mut c = Calendar::new(d(12, 6));
+        // 10:00: the line goes between standup (started) and lunch (to come), after the whole day
+        let v = c.slice(&s, &[], &set, at(12, 6, 10, 0));
+        assert_eq!(v["view"], "week");
+        let week = v["week"].as_array().unwrap();
+        assert_eq!(week.len(), 7);
+        // Monday first: Sun 6 Dec is the last day of the week of Mon 30 Nov
+        assert_eq!(week[0]["date"], "2026-11-30");
+        assert_eq!(week[6]["selected"], true);
+        let titles: Vec<&str> = v["agenda"].as_array().unwrap().iter().map(|a| a["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["holiday", "standup", "lunch"]);
+        assert_eq!(v["nowAt"], 2);
+        // after everything: at the end; another day: none
+        assert_eq!(c.slice(&s, &[], &set, at(12, 6, 13, 0))["nowAt"], 3);
+        c.step(1, false);
+        assert_eq!(c.selected(), d(12, 13), "a week on");
+        assert_eq!(c.slice(&s, &[], &set, at(12, 6, 10, 0))["nowAt"], -1);
+        c.step(-1, false);
+
+        // the add field read back
+        assert!(c.set_preview("dentist tomorrow 3pm"));
+        assert!(!c.set_preview("dentist tomorrow 3pm"));
+        let p = &c.slice(&s, &[], &set, at(12, 6, 10, 0))["preview"];
+        assert_eq!(p["title"], "dentist");
+        assert!(p["when"].as_str().unwrap().starts_with("Tomorrow"), "{p}");
+        c.set_preview("Mom's birthday");
+        assert_eq!(c.slice(&s, &[], &set, at(12, 6, 10, 0))["preview"]["when"], "Today · all day");
+        c.set_preview("3pm");
+        assert_eq!(c.slice(&s, &[], &set, at(12, 6, 10, 0))["preview"]["title"], "");
+        c.set_preview("");
+        assert!(c.slice(&s, &[], &set, at(12, 6, 10, 0))["preview"].is_null());
+    }
+
+    #[test]
+    fn homes_card_soon_and_later() {
+        let mut s = ScheduleFile::default();
+        let set = AppSettings::default();
+        let t = crate::features::theme::tokens(&set, crate::theme::Color::default());
+        add_typed(&mut s, "lunch 12:30", d(12, 6), at(12, 6, 8, 0));
+        // three hours ahead: later today, no bar
+        let (card, soon) = now_card(at(12, 6, 9, 30), &s, &[], &set, &t).unwrap();
+        assert!(!soon);
+        assert_eq!(card["showProgress"], false);
+        assert!(card["sub"].as_str().unwrap().contains("in 3 h"), "{card}");
+        // 15 minutes ahead: soon, the bar three quarters full
+        let (card, soon) = now_card(at(12, 6, 12, 15), &s, &[], &set, &t).unwrap();
+        assert!(soon);
+        assert_eq!(card["progress"], 0.75);
+        // long started: nothing
+        assert!(now_card(at(12, 6, 13, 0), &s, &[], &set, &t).is_none());
+    }
+
+    #[test]
     fn the_month_grid() {
         let s = ScheduleFile::default();
-        let set = AppSettings::default();
+        // the month view: the header follows the grid's month
+        let mut set = AppSettings::default();
+        set.cal_view = 1;
         let mut c = Calendar::new(d(12, 6));
         let v = c.slice(&s, &[], &set, at(12, 6, 10, 0));
         assert_eq!(v["monthLabel"], "December 2026");

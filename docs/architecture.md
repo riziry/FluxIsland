@@ -81,12 +81,12 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `media:` `lyrics:` | `media.rs` | playPause, prev, next, seek, nextSession, setVolume, toggleMute · nudge, nudgeReset |
 | `timer:` | `timer.rs` | adjust, preset, start, pauseToggle, addMin, cancel, mode, focusAdjust, focusStart, skip |
 | `todo:` | `todo.rs` | add, toggle, edit, delete, clearDone, schedule, float, floatGeom, tuck, untuck |
-| `cal:` | `calendar.rs` | select, month, today, add, edit, delete |
+| `cal:` | `calendar.rs` | select, pick (a day, in the week view), step (a week / a month), view, month, today, preview, add, edit, delete |
 | `notif:` | `calendar.rs` | open, dismiss, dismissApp, clear, seen |
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
 | `ai:` | `ai.rs` | send, cancel, newChat, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, removeImage, toggleBig, openUrl |
 | `game:` | `games.rs` | action, key |
-| `launcher:` | `launcher.rs` | query, moveSel, setSel, exec, openApp |
+| `launcher:` | `launcher.rs` | query, moveSel, setSel, exec (-1: nothing picked), openApp, browseAll |
 | `wall:` | `wallpaper.rs` | setTab, setProvider, setSort, search, toggleCat, togglePurity, loadMore, retryOnline, downloadOnline, applyLocal, shuffleLocal, cycleFit, openFolder, browseFolder, openPage |
 | `settings:` | `settings.rs` | set, open, close, section, and the Settings window's buttons (reset…, toggle…, movePage, setHotkey, setMoment, resetMoments, …) |
 | `wizard:` `updater:` | `setup.rs` | open, setStep, install, finish · check, install |

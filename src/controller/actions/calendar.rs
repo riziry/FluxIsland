@@ -17,11 +17,43 @@ impl AppController {
             }
             // the month before / after: -1 / 1
             "cal:month" => self.calendar.step_month(val_i64(&payload, 0).clamp(-24, 24) as i32),
+            // ‹ / ›: a week in the week view, a month in the month view
+            "cal:step" => {
+                let month_view = self.store.s.cal_view == 1;
+                self.calendar.step(val_i64(&payload, 0).clamp(-52, 52) as i32, month_view);
+            }
+            // "week" | "month" (remembered, like a setting)
+            "cal:view" => {
+                let v = if val_str(&payload) == "month" { 1 } else { 0 };
+                if v != self.store.s.cal_view {
+                    self.store.s.cal_view = v;
+                    self.store.save_settings();
+                    self.push_settings();
+                }
+            }
+            // a day picked in the month view: that day, in the week view
+            "cal:pick" => {
+                if let Ok(d) = NaiveDate::parse_from_str(&val_str(&payload), "%Y-%m-%d") {
+                    self.calendar.select(d);
+                }
+                if self.store.s.cal_view != 0 {
+                    self.store.s.cal_view = 0;
+                    self.store.save_settings();
+                    self.push_settings();
+                }
+            }
+            // the add field's text, for its read-back
+            "cal:preview" => {
+                if !self.calendar.set_preview(&val_str(&payload)) {
+                    return;
+                }
+            }
             "cal:today" => self.calendar.go_today(now.date()),
             // typed on the page: "lunch 12:30" on the selected day (a typed day wins)
             "cal:add" => {
                 let text = val_str(&payload);
                 let day = self.calendar.selected();
+                self.calendar.set_preview("");
                 match calendar::add_typed(&mut self.store.schedule, &text, day, now) {
                     Some(item) => {
                         if let Some(d) = item.start() {

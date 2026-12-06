@@ -10,7 +10,18 @@ Item {
     readonly property var tiles: home.tiles || []
     // the island flies this into the closed pill's clock when it collapses from Home
     readonly property Item heroClock: heroClockText
-    CascadeBeats { id: beats; pageKey: "home"; count: 3 }
+    // the header, the Now card, then the shortcut tiles one by one
+    CascadeBeats { id: beats; pageKey: "home"; count: 2 + Math.max(1, homePage.tiles.length); stagger: 40 }
+
+    // The Now card's content changes (a song starts, a timer ends, an entry comes up): the new one
+    // slides in from the right instead of replacing the old in place.
+    readonly property string cardKey: (nowCard.kind || "") + "|" + (nowCard.title || "")
+    property real cardIn: 1
+    // (not while the page itself is coming in: the card arrives with it)
+    onCardKeyChanged: if (Motion.enabled("cascade") && homePage.visible && beats.beat(1) >= 1) cardSwap.restart()
+    NumberAnimation { id: cardSwap; target: homePage; property: "cardIn"; from: 0; to: 1; duration: Motion.dur("cascade", 420); easing: Motion.curve("cascade", Easing.OutQuint) }
+    // what the card is about, in its colour: the album's, the timer's, the accent
+    readonly property color cardTint: nowCard.barColor || Backend.theme.accent || "#0a84ff"
 
     ColumnLayout {
         anchors.fill: parent
@@ -51,7 +62,16 @@ Item {
                     font.family: Backend.theme.fontFamily || "Segoe UI"
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
-                    color: Backend.theme.text2 || "#a0f5f5f7"
+                    color: dateMa.containsMouse ? (Backend.theme.accent || "#0a84ff") : (Backend.theme.text2 || "#a0f5f5f7")
+                    Behavior on color { ColorAnimation { duration: Motion.fast } }
+                    // the date opens the Calendar
+                    MouseArea {
+                        id: dateMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Backend.dispatch("page:go", "calendar")
+                    }
                 }
 
                 Row {
@@ -218,7 +238,22 @@ Item {
             opacity: beats.beat(1)
             color: nowMa.containsMouse ? "#1affffff" : "#10ffffff"
             border.width: 1
-            border.color: nowMa.containsMouse ? "#2affffff" : "#16ffffff"
+            border.color: nowMa.containsMouse
+                ? Qt.rgba(homePage.cardTint.r, homePage.cardTint.g, homePage.cardTint.b, 0.45)
+                : "#16ffffff"
+            clip: true
+            // a wash of the card's colour from its left edge
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                opacity: nowMa.containsMouse ? 0.24 : 0.16
+                Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: homePage.cardTint }
+                    GradientStop { position: 0.55; color: "transparent" }
+                }
+            }
             scale: nowMa.pressed ? 0.985 : 1.0
             transform: Translate { y: beats.lift(1) }
 
@@ -240,6 +275,8 @@ Item {
                 anchors.rightMargin: 10
                 spacing: 11
                 z: 2
+                opacity: 0.2 + 0.8 * homePage.cardIn
+                transform: Translate { x: 14 * (1 - homePage.cardIn) }
 
                 Rectangle {
                     width: 36
@@ -248,14 +285,9 @@ Item {
                     clip: true
                     border.width: 1
                     border.color: "#1affffff"
-                    color: {
-                        if (homePage.nowCard.kind === "timer") {
-                            // orange while counting / focusing, green on a Focus break
-                            const c = Qt.color(homePage.nowCard.barColor || Backend.theme.orange || "#ff9f0a")
-                            return Qt.rgba(c.r, c.g, c.b, 0.18)
-                        }
-                        return Backend.theme.accentSoft || "#2e0a84ff"
-                    }
+                    // the card's colour, soft (a timer: orange while counting, green on a break)
+                    color: Qt.rgba(homePage.cardTint.r, homePage.cardTint.g, homePage.cardTint.b, 0.2)
+                    Behavior on color { ColorAnimation { duration: Motion.normal } }
 
                     RoundedImage {
                         anchors.fill: parent
@@ -279,9 +311,7 @@ Item {
                         visible: (homePage.nowCard.artUrl || "").length === 0
                         glyph: homePage.nowCard.glyph || "check"
                         iconSize: 16
-                        iconColor: homePage.nowCard.kind === "timer"
-                            ? (homePage.nowCard.barColor || Backend.theme.orange || "#ff9f0a")
-                            : (Backend.theme.accent || "#0a84ff")
+                        iconColor: homePage.cardTint
                     }
                 }
 
@@ -361,12 +391,10 @@ Item {
             }
         }
 
-        // Beat 3: Bento Quick-Action Dock Tiles (1..5 squircle cards)
+        // Beat 3: Bento Quick-Action Dock Tiles (1..5 squircle cards), each on its own beat
         RowLayout {
             Layout.fillWidth: true
             spacing: 7
-            opacity: beats.beat(2)
-            transform: Translate { y: beats.lift(2) }
 
             Repeater {
                 // Count model + lookup by index so tiles survive the frequent island pushes (no hover flicker)
@@ -377,11 +405,11 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 58
                     radius: 15
+                    opacity: beats.beat(2 + index)
                     scale: tileMa.pressed ? 0.93 : 1.0
-                    transform: Translate {
-                        y: (!tileMa.pressed && tileMa.containsMouse) ? -2.0 : 0.0
-                        Behavior on y { NumberAnimation { duration: Motion.fast; easing.type: Motion.enter } }
-                    }
+                    property real hoverLift: (!tileMa.pressed && tileMa.containsMouse) ? -2.0 : 0.0
+                    Behavior on hoverLift { NumberAnimation { duration: Motion.fast; easing.type: Motion.enter } }
+                    transform: Translate { y: tileRect.hoverLift + beats.lift(2 + index) }
                     color: {
                         if (tileRect.tile.active) return Backend.theme.orangeSoft || "#34ff9f0a"
                         return tileMa.containsMouse ? "#1cffffff" : "#0effffff"

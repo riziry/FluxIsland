@@ -221,7 +221,7 @@ impl AppController {
                 "todo" => 270.0,
                 "shelf" => 218.0,
                 "system" => 252.0,
-                "calendar" => 262.0,
+                "calendar" => 286.0,
                 "notifications" => 262.0,
                 "games" => self.games.height().max(216.0),
                 _ => 222.0,
@@ -364,10 +364,13 @@ impl AppController {
         let soon = crate::features::calendar::now_card(naive_now, &self.store.schedule, &self.store.todos, s, t);
         let now_card = if self.timer.running() {
             self.timer.now_card(t)
-        } else if let Some(card) = soon {
+        } else if let Some((card, true)) = soon {
             // something on the calendar within the hour beats the song
             card
         } else if let Some(card) = self.media.now_card(now) {
+            card
+        } else if let Some((card, false)) = soon {
+            // later today: the day's next entry before the first to-do
             card
         } else {
             todos::now_card(&self.store.todos, t)

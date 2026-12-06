@@ -556,6 +556,7 @@ The Calendar page and its reminders.
 | `remind_before` | whole number | `10` | Minutes ahead of a timed entry (0 = as it starts) |
 | `day_reminder_hour` | whole number | `9` | Hour of the day a whole-day entry or a dated to-do reminds you, 0..23 (-1 = never) |
 | `week_start` | `monday` · `sunday` | `monday` | First day of the week: monday \| sunday |
+| `view` | `week` · `month` | `week` | The Calendar page shows: week (a strip of the week and the day's list) \| month |
 
 ### `pages`
 

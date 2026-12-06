@@ -16,19 +16,32 @@ impl AppController {
                     self.push_launcher();
                 }
             }
+            // the empty launcher's "All apps" (payload true / false; none toggles): the island
+            // grows to the whole list or back to the compact start
+            "launcher:browseAll" => {
+                let on = match payload {
+                    Value::Bool(b) => b,
+                    _ => !self.launcher.browse_all(),
+                };
+                if self.launcher.set_browse_all(on) {
+                    self.push_launcher();
+                    self.push_island();
+                }
+            }
             "launcher:setSel" => {
                 if self.launcher.set_sel(val_i64(&payload, 0) as usize) {
                     self.push_launcher();
                 }
             }
+            // Enter (the selected row) or a click (that row); -1 / nothing selected: nothing
             "launcher:exec" => {
-                let sel = self.launcher.selected();
+                let sel = self.launcher.selected().map_or(-1, |i| i as i64);
                 let idx = if payload.is_null() || payload == Value::Object(Default::default()) {
                     sel
                 } else {
-                    val_i64(&payload, sel as i64) as usize
+                    val_i64(&payload, sel)
                 };
-                if let Some(res) = self.launcher.result(idx) {
+                if let Some(res) = usize::try_from(idx).ok().and_then(|i| self.launcher.result(i)) {
                     self.execute_launch_action(res.action);
                 }
             }

@@ -126,6 +126,9 @@ pub struct AppSettings {
     /// the week starts on 0 Monday · 1 Sunday
     #[serde(rename = "CalWeekStart")]
     pub cal_week_start: i32,
+    /// the Calendar page shows 0 a week strip and the day's list · 1 the month
+    #[serde(rename = "CalView")]
+    pub cal_view: i32,
     /// Notification center: keep app notifications (notifications.json)
     #[serde(rename = "NotifyHistory")]
     pub notify_history: bool,
@@ -448,6 +451,7 @@ impl Default for AppSettings {
             cal_remind_before: 10,
             cal_day_reminder_hour: 9,
             cal_week_start: 0,
+            cal_view: 0,
             notify_history: true,
             notify_history_max: 100,
             pill_track_info: true,
@@ -598,6 +602,7 @@ impl AppSettings {
         self.cal_remind_before = self.cal_remind_before.clamp(0, 24 * 60);
         self.cal_day_reminder_hour = self.cal_day_reminder_hour.clamp(-1, 23);
         self.cal_week_start = self.cal_week_start.clamp(0, 1);
+        self.cal_view = self.cal_view.clamp(0, 1);
         self.notify_history_max = self.notify_history_max.clamp(10, 1000);
         crate::motion::normalize(&mut self.animations);
         self.focus_mins = self.focus_mins.clamp(1, 180);

@@ -175,6 +175,7 @@ pub const KEYS: &[Key] = &[
     k!("calendar", "remind_before", "CalRemindBefore", Int, "Minutes ahead of a timed entry (0 = as it starts)"),
     k!("calendar", "day_reminder_hour", "CalDayReminderHour", Int, "Hour of the day a whole-day entry or a dated to-do reminds you, 0..23 (-1 = never)"),
     k!("calendar", "week_start", "CalWeekStart", Enum(&["monday", "sunday"]), "First day of the week: monday | sunday"),
+    k!("calendar", "view", "CalView", Enum(&["week", "month"]), "The Calendar page shows: week (a strip of the week and the day's list) | month"),
     // pages
     k!("pages", "open_on", "OpenTo", Enum(&["smart", "home", "last_page"]), "Page the island opens on: smart (what's going on) | home | last_page"),
     k!("pages", "order", "PageOrder", List, "Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games"),

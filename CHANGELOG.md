@@ -9,9 +9,13 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Added
 
-- **A Calendar page.** The month, with a dot under days that have something on them, and the picked day's list beside it: your own entries and your to-dos that have that date (ones past their day show on today, in red). Add to a day in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `rapat besok jam 3 sore`, `arisan lusa pukul 19.00`. Entries can repeat (every day, weekdays, weekly, monthly, yearly). Click one to change it; empty it to remove it. Everything stays on your PC (`schedule.json`); nothing is synced with Google or Outlook.
+- **A Calendar page**, in two views (*Week* | *Month*, remembered; `calendar:view`):
+  - **Week**: a strip of the week, with a dot for each thing on a day, and the picked day's list at full width: your own entries and your to-dos that have that date (ones past their day show on today, as *Late*, in red), each with its time, and on today a *Now* line between what has started and what's to come.
+  - **Month**: the month as a grid with the same dots; pick a day to see it in the week view.
+  - ‹ › and the mouse wheel go a week or a month at a time; *Today* comes back. The week slides the way you went, the picked day's pill glides to it, and its list rises in.
+  - Add to a day in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `rapat besok jam 3 sore`, `arisan lusa pukul 19.00`. Entries can repeat (every day, weekdays, weekly, monthly, yearly). As you type, the field reads back where it will land (*→ Wednesday 3:00 PM*). Click an entry to change it; empty it to remove it. Everything stays on your PC (`schedule.json`); nothing is synced with Google or Outlook.
   - **Reminders** on the island: 10 minutes before an entry with a time, and in the morning (9:00) for one without. Click the note to open the Calendar. Settings → Timer, To-do & Calendar, or `calendar { reminders, remind_before, day_reminder_hour, week_start }`.
-  - **Home** shows what starts within the hour, ahead of the song.
+  - **Home**'s Now card shows what starts within the hour (ahead of the song), filling its bar as it gets close, and otherwise today's next entry before the first to-do.
 - **To-dos with a date.** End a task with one as you add it (`pay rent friday`, `call bank tomorrow 9am`), or use the calendar button on a row: Today, Tomorrow, Next week, or a day and time in words. The date shows beside the task (red once it's past) and on the Calendar, and it reminds you like an entry does.
 - **Your schedule from the launcher**: `schedule dentist tomorrow 3pm`, `remind me to call mom at 6` or `jadwal rapat besok jam 3 sore` puts it on the calendar; `todo pay rent friday` adds a dated to-do. The result shows the day and time it read before you press Enter. A line that just ends in a day or time offers both.
 - **A notification center.** The new Notifications page keeps the app notifications the island received, also the ones Do Not Disturb held back, and your calendar reminders, newest first. A dot on the dock's bell (and a count on its Home shortcut) shows what's unread. Click one to bring its app to the front, × removes it, Clear all empties it. Kept across restarts in `notifications.json` (up to 100; Settings → Notifications → Notification center, or `notifications { history, history_max }`). Muted apps aren't kept, and with *Show the message* off only the app's name is. When Do Not Disturb goes off, its note opens this page.
@@ -36,6 +40,13 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Changed
 
+- **A redesigned launcher (Alt+Space).**
+  - **It opens small**: a row of hints that teach what it understands (`/` files, `?` web, `>` run, a `5m` timer, Schedule, To-do; click one to start typing it), your most used apps, and *All apps* for the whole list. It used to open as a tall grid of every app.
+  - **The arrow keys pick a frequent app** and Enter opens it, before you type anything. Nothing is picked until you press an arrow, so a stray Enter starts nothing.
+  - **Results come in groups**, with a heading when there's more than one: what you asked for outright first (a sum, a timer, a command), then Apps, Schedule, the island's own pages, Files, other apps, and web search.
+  - The letters you typed are lit in each title, icons sit on plates coloured by kind, and the selected row says what Enter will do: *Open*, *Copy*, *Start*, *Add*, *Run*, *Search*.
+  - **Motion**: the search bar settles in first, then the rest; rows that stay while you type stay put, new ones slide in, and the selection glides from row to row.
+  - A footer shows the keys (↑↓, ↵, Esc), how many results there are, and *Indexing files…* while the file list is still being built.
 - **One set of curves.** Over a hundred animations that picked their own easing now take it from the same few named curves as the rest, so things that arrive, leave and move together ease the same way (nothing looks different by default).
 
 ### Fixed
