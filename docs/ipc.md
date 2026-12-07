@@ -28,7 +28,7 @@ FluxIsland.exe --ipc <command> [arguments]
 - [Other flags](#other-flags)
 - [Examples](#examples)
 
-Pages are named `home`, `media`, `ai`, `timer`, `todo`, `shelf`, `system` and `games`.
+Pages are named `home`, `media`, `calendar`, `notifications`, `ai`, `timer`, `todo`, `shelf`, `system` and `games`.
 
 ## Opening and closing
 
@@ -62,6 +62,16 @@ Pages are named `home`, `media`, `ai`, `timer`, `todo`, `shelf`, `system` and `g
 | `timer focus` | Start a Focus session (lengths and rounds from Settings or the [config file](config.md#timer)) |
 | `timer skip` | Focus session: go to the next phase now, quietly |
 | `timer next` | Focus session: end this phase now, as if its time had run out (chime and note) |
+
+## Media
+
+| Command | Does |
+|---|---|
+| `media playpause` | Play or pause what's playing (`media toggle` too) |
+| `media next` | The next song |
+| `media prev` | The previous song (`media previous` too) |
+
+They act on the player the Media page shows, like its buttons. In demo mode (`FLUX_DEBUG=1` and `FLUX_DEMO_MEDIA`) they switch between the two made-up songs.
 
 ## To-do and Shelf
 

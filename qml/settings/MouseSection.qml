@@ -12,7 +12,7 @@ ColumnLayout {
     readonly property int speed: s.AnimMode !== undefined ? s.AnimMode : 2
     // each animation moment as it plays now (src/motion.rs resolves the file's lines and parents)
     readonly property var moments: (Backend.theme.motion && Backend.theme.motion.moments) || ({})
-    visible: win.showSec("mouse", "mouse pointer cursor hover point open delay pause scroll wheel volume touchpad swipe reverse direction loop pages animation animations motion speed fast slow off springy bounce transition page slide fade length duration config try sample moments what moves nudge bump blip blink bounce notification note arrive ping flash tab fullscreen shine shake lift bubbles rolling digits cascade confetti extras curve bezier hyprland pace song track artwork title media skip")
+    visible: win.showSec("mouse", "mouse pointer cursor hover point open delay pause scroll wheel volume touchpad swipe reverse direction loop pages animation animations motion speed fast slow off springy bounce transition page slide fade length duration config try sample moments what moves nudge bump blip blink bounce notification note arrive ping flash tab fullscreen shine shake lift bubbles rolling digits cascade confetti extras curve bezier hyprland pace song track artwork title media skip glow play pause")
 
     // One animation moment's switch. Off keeps its pace, curve and style in the config file.
     component MomentRow: SettingRow {
@@ -217,9 +217,9 @@ ColumnLayout {
         }
         MomentRow {
             moment: "track"; moments: sec.moments; animOn: sec.speed !== 0
-            title: "A new song slides in"
-            descOn: "On the Media page, the next song's artwork and title slide in the way you skipped, its color blends in, and a long title glides to show its end."
-            descOff: "Off: the next song is simply there, and a long title ends in …"
+            title: "The song moves with the music"
+            descOn: "On the Media page, the next song's artwork and title slide in the way you skipped, its color blends in, and a long title glides to show its end. On Home, the song's glow fades in as it plays and out as it pauses."
+            descOff: "Off: the next song is simply there, a long title ends in …, and the glow on Home switches on and off with the music."
         }
         MomentRow {
             moment: "cascade"; moments: sec.moments; animOn: sec.speed !== 0

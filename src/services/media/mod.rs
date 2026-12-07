@@ -11,6 +11,7 @@ mod resume;
 
 use clock::*;
 use demo::*;
+pub(crate) use demo::demo_lrc;
 pub use resume::*;
 
 use crate::gfx::BgraImage;
@@ -94,9 +95,10 @@ impl MediaService {
 
         thread::spawn(move || {
             if demo_media_enabled() {
-                // README screenshots: a made-up track instead of whatever this PC is playing
+                // README screenshots: made-up songs instead of whatever this PC is playing (the
+                // controls work on them)
                 avail_c.store(true, std::sync::atomic::Ordering::SeqCst);
-                run_demo_media(&sink);
+                run_demo_media(&sink, cmd_rx);
                 return;
             }
             unsafe {

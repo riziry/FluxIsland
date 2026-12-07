@@ -14,8 +14,10 @@ Item {
     CascadeBeats { id: beats; pageKey: "home"; count: 2 + Math.max(1, homePage.tiles.length); stagger: 40 }
 
     // The Now card's content changes (a song starts, a timer ends, an entry comes up): the new one
-    // slides in from the right instead of replacing the old in place.
-    readonly property string cardKey: (nowCard.kind || "") + "|" + (nowCard.title || "")
+    // slides in from the right instead of replacing the old in place. A timer's title is its time
+    // left ("12:34 left"): that is the same card ticking, not a new one (keyed by its title, the
+    // card slid in again every second while a timer ran).
+    readonly property string cardKey: (nowCard.kind || "") + "|" + (nowCard.kind === "timer" ? "" : (nowCard.title || ""))
     property real cardIn: 1
     // (not while the page itself is coming in: the card arrives with it)
     onCardKeyChanged: if (Motion.enabled("cascade") && homePage.visible && beats.beat(1) >= 1) cardSwap.restart()
@@ -330,12 +332,17 @@ Item {
                     }
 
                     Text {
+                        id: nowSub
                         text: homePage.nowCard.sub || ""
                         font.family: Backend.theme.fontFamily || "Segoe UI"
                         font.pixelSize: 11
                         color: Backend.theme.text2 || "#99f5f5f7"
                         elide: Text.ElideRight
                         Layout.fillWidth: true
+                        // "Now playing" ↔ "Paused" (new words on the same card): they fade in
+                        // rather than snapping over
+                        onTextChanged: if (homePage.visible && beats.animScale > 0.01) subFade.restart()
+                        NumberAnimation { id: subFade; target: nowSub; property: "opacity"; from: 0.15; to: 1; duration: Motion.normal; easing.type: Motion.enter }
                     }
 
                     Rectangle {
@@ -371,12 +378,20 @@ Item {
                     Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Motion.pop } }
 
                     FluentIcon {
+                        id: quickIcon
                         anchors.centerIn: parent
                         glyph: homePage.nowCard.quickGlyph || "chevron-right"
                         iconSize: parent.hasQuick ? 13 : 12
                         iconColor: parent.hasQuick
                             ? (Backend.theme.text || "#f5f5f7")
                             : (Backend.theme.text3 || "#77f5f5f7")
+                        // play ↔ pause: the new glyph pops in, as on the Media page's button
+                        onGlyphChanged: if (homePage.visible && beats.animScale > 0.01) quickPop.restart()
+                        SequentialAnimation {
+                            id: quickPop
+                            NumberAnimation { target: quickIcon; property: "scale"; to: 0.55; duration: Motion.instant; easing.type: Motion.exit }
+                            NumberAnimation { target: quickIcon; property: "scale"; to: 1.0; duration: Motion.slow; easing.type: Motion.pop }
+                        }
                     }
 
                     MouseArea {

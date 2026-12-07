@@ -1,8 +1,11 @@
 # Generates FluxIsland.ico (16-256 px, PNG-compressed entries); build.rs embeds it in the exe and the
 # setup, and the Qt bridge uses it for the windows and the tray.
-# The mark is the one in the README banner and the video (tools/media/stills.html, compose.html): a
-# black pill with a violet → pink → cyan rim, a pink square on the left and a cyan dot on the right.
-# At 24 px and below the pill is a little taller (2:1 instead of 2.5:1), so the two dots stay visible.
+# The mark is the one in the README banner and the video (tools/media/stills.html, compose.html) and
+# in Settings (qml/components/BrandMark.qml): a light screen, its top holding the island (a black
+# pill) and the island's bubble. All in units of the icon's side s:
+#     screen  inset 0.02, radius 0.225, white -> #e4e4e9 top to bottom, a #c9c9d1 edge
+#     island  0.5 x 0.18 at y 0.12, its bubble (radius 0.068) 0.035 to its right, the pair centred
+# At 32 px and below the shapes snap to whole pixels (and the island grows a little) to stay crisp.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-icon.ps1 [-Preview <png>]
 param([string] $Preview)
 Add-Type -AssemblyName System.Drawing
@@ -24,28 +27,28 @@ function Draw([int]$s) {
     $bmp = New-Object Drawing.Bitmap $s, $s, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'; $g.CompositingQuality = 'HighQuality'
-    $small = $s -le 24
-    $ratio = if ($small) { 2.0 } else { 2.5 }
-    # the pill fills the width, centred, with room for half the rim. No shadow: GDI+ can't blur, and
-    # the clean mark reads on light and dark taskbars alike.
-    $pad = [Math]::Max(0.75, $s * 0.03)
-    $w = $s - 2 * $pad; $h = $w / $ratio
-    $rim = [Math]::Max(1.0, $h * 0.06)
-    $x = $pad; $y = ($s - $h) / 2
-    $pill = RoundRect $x $y $w $h ($h / 2)
-
-    $g.FillPath((New-Object Drawing.SolidBrush ([Drawing.Color]::Black)), $pill)
-    # the rim: a diagonal violet → pink → cyan gradient, like the canvas one (corner to corner)
-    $lg = New-Object Drawing.Drawing2D.LinearGradientBrush ([Drawing.PointF]::new($x, $y)), ([Drawing.PointF]::new($x + $w, $y + $h)), (Hex '#a78bfa'), (Hex '#22d3ee')
-    $blend = New-Object Drawing.Drawing2D.ColorBlend 3
-    $blend.Colors = @((Hex '#a78bfa'), (Hex '#f472b6'), (Hex '#22d3ee')); $blend.Positions = @([single]0, [single]0.5, [single]1)
-    $lg.InterpolationColors = $blend; $lg.WrapMode = [Drawing.Drawing2D.WrapMode]::TileFlipXY
-    $g.DrawPath((New-Object Drawing.Pen $lg, $rim), $pill)
-    # pink square (an album cover) on the left, cyan live dot on the right
-    $q = RoundRect ($x + $h * 0.38) ($y + $h * 0.3) ($h * 0.4) ($h * 0.4) ($h * 0.1)
-    $g.FillPath((New-Object Drawing.SolidBrush (Hex '#f472b6')), $q)
-    $r = $h * 0.16
-    $g.FillEllipse((New-Object Drawing.SolidBrush (Hex '#22d3ee')), ($x + $w - $h * 0.5 - $r), ($y + $h / 2 - $r), 2 * $r, 2 * $r)
+    $small = $s -le 32
+    # the screen: its 1 px edge on half pixels at small sizes, so it's one crisp line
+    $edgeW = [Math]::Max(1.0, $s * 0.012)
+    $inset = if ($small) { 0.5 } else { $s * 0.02 + $edgeW / 2 }
+    $side = $s - 2 * $inset
+    $screen = RoundRect $inset $inset $side $side ($s * 0.225)
+    $sky = New-Object Drawing.Drawing2D.LinearGradientBrush ([Drawing.PointF]::new(0, $inset)), ([Drawing.PointF]::new(0, $inset + $side)), (Hex '#ffffff'), (Hex '#e4e4e9')
+    $g.FillPath($sky, $screen)
+    $g.DrawPath((New-Object Drawing.Pen (Hex $(if ($small) { '#b9b9c2' } else { '#c9c9d1' })), $edgeW), $screen)
+    # the island and its bubble, centred as a pair near the top
+    if ($small) {
+        $pw = [Math]::Round($s * 0.5); $ph = [Math]::Max(3, [Math]::Round($s * 0.2))
+        $bd = [Math]::Max(2, [Math]::Round($s * 0.15)); $gap = [Math]::Max(1, [Math]::Round($s * 0.04))
+        $py = [Math]::Max(2, [Math]::Round($s * 0.14))
+        $px = [Math]::Floor(($s - ($pw + $gap + $bd)) / 2)
+    } else {
+        $pw = $s * 0.5; $ph = $s * 0.18; $bd = $s * 0.136; $gap = $s * 0.035; $py = $s * 0.12
+        $px = ($s - ($pw + $gap + $bd)) / 2
+    }
+    $ink = New-Object Drawing.SolidBrush (Hex '#0b0b0d')
+    $g.FillPath($ink, (RoundRect $px $py $pw $ph ($ph / 2)))
+    $g.FillEllipse($ink, ($px + $pw + $gap), ($py + $ph / 2 - $bd / 2), $bd, $bd)
     $g.Dispose(); return $bmp
 }
 
@@ -66,7 +69,7 @@ $w.Close()
 "wrote $out"
 
 if ($Preview) {
-    # every size side by side at 1:1 on a dark and a light strip, then the 256 px one alone
+    # every size side by side at 1:1 on a dark and a light strip
     $W = [int](($sizes | Measure-Object -Sum).Sum + 12 * ($sizes.Count + 1)); $H = [int](2 * (256 + 24))
     $sheet = New-Object Drawing.Bitmap ([int]$W), ([int]$H)
     $sg = [Drawing.Graphics]::FromImage($sheet)

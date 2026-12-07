@@ -9,14 +9,22 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Added
 
-- **A new song comes in on the Media page.** Its artwork turns in over the old one, and its title and artist slide in the way you skipped: from the right after ⏭ (or when a song ends), from the left after ⏮. The song's color blends into the bars, the seek and volume bars and the glow under the artwork, and the island's background glow cross-fades to the new song instead of switching all at once. Some players report no song for a moment while they switch. The island now keeps the last song up through that gap, so it no longer flashes "Untitled". A sharper picture of the same song (players often send one a moment later) just cross-fades in. Settings → Mouse & animation → *A new song slides in*, or `animations { track = … }`. The `fade` style makes the new song only cross-fade in.
+- **A new song comes in on the Media page.** Its artwork turns in over the old one, and its title and artist slide in the way you skipped: from the right after ⏭ (or when a song ends), from the left after ⏮. The song's color blends into the bars, the seek and volume bars and the glow under the artwork, and the island's background glow cross-fades to the new song instead of switching all at once. Some players report no song for a moment while they switch. The island now keeps the last song up through that gap, so it no longer flashes "Untitled". A sharper picture of the same song (players often send one a moment later) just cross-fades in. Settings → Mouse & animation → *The song moves with the music*, or `animations { track = … }`. The `fade` style makes the new song only cross-fade in.
+- **Home moves with the music too.** The song's glow behind Home fades in as the song plays and fades out as it pauses, where it used to switch on and off at once. On the Now card, the play / pause button pops to its new symbol, and "Now playing" / "Paused" fades in instead of snapping over.
 - **Long titles glide.** A title or artist too long for the Media page glides once to show its end after the song has settled in, and again when you point at it, instead of only ending in "…".
 - **The time under the pointer.** Hovering over the Media page's seek bar shows, in a small bubble, the time a click would take the song to. While you drag, the bubble rides the knob.
 - The skip buttons kick their arrow the way they go.
+- `--ipc media playpause | next | prev`: the player's controls from a script.
+
+### Changed
+
+- **A new logo**, in black and white instead of the violet, pink and cyan pill: a light screen with the island and its bubble along its top. It's the app icon (taskbar, tray, Start, the installer), the mark in Settings, and the README's banner and video, which now sit on a calm graphite background too.
+- **The README shows everything.** New pictures and a new video cover the Calendar (week and month), the notification center, the Media page with synced lyrics and the next song sliding in, Focus sessions, the Shelf, dated to-dos and the launcher's `schedule …`. The demo they're recorded from plays two made-up songs with their own lyrics, so nothing from a real PC (or the network) gets in.
 
 ### Fixed
 
 - **The page dock's highlight no longer stops halfway.** Going to a page with a long name, like Notifications or Calendar, left the highlight standing still for a moment while the tab widened, then sent it after. Meanwhile the label was drawn over the tabs beside it. Now the highlight sets off at once, its front end leading and its back end following, and lands on the tab as the label opens out of the tab's icon.
+- **Home's Now card no longer slides in again every second while a timer runs.** The card took its time left ("12:34 left") as a sign of new content, so it came in afresh with each tick.
 
 ## [2.8.0] - 2026-12-07
 

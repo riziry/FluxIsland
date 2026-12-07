@@ -241,15 +241,15 @@ Window {
                         // the app's mark (as in the icon); taps tint it through the rainbow
                         BrandMark {
                             id: brandPill
-                            height: 12
+                            height: 22
                             fill: {
                                 if (settingsWin.logoTaps > 0) {
                                     var rcols = Backend.theme.rainbow || ["#ff5f6d", "#ffa74f", "#ffe066", "#7ae582", "#5ac8fa", "#a78bfa", "#f472b6"]
                                     return rcols[Math.min(settingsWin.logoTaps - 1, rcols.length - 1)]
                                 }
-                                return "#000000"
+                                return "#0b0b0d"
                             }
-                            rim: (settingsWin.s.EasterEgg || false) ? 2 : 1.5
+                            rim: (settingsWin.s.EasterEgg || false) ? 1.5 : 1
 
                             Behavior on fill { ColorAnimation { duration: Motion.normal } }
 

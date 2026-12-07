@@ -13,7 +13,7 @@
 
 <br>
 
-<img src="docs/media/demo.webp" width="840" alt="Flux Island in motion: music on the island with its clock and timer bubbles, a message arriving, the Home, Media, Timer, To-do and System pages, and the switch to notch style">
+<img src="docs/media/demo.webp" width="840" alt="Flux Island in motion: a song on the island with its lyrics, the clock and timer bubbles splitting off, a message arriving, the Home and Media pages, the next song sliding in, the Calendar and Notifications pages, and the switch to notch style">
 
 </div>
 
@@ -65,7 +65,7 @@ Going deeper: the [documentation](docs/README.md) has the full [config file refe
 <p align="center">
   <img src="docs/screenshots/pill-idle.png" width="201" alt="Closed and idle: the date and time">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/pill-music-timer.png" width="358" alt="Music with a timer running: the timer in a bubble on the left, the clock in a bubble on the right">
+  <img src="docs/screenshots/pill-music-timer.png" width="358" alt="Music with a timer running: the line being sung on the island, the timer in a bubble on the left, the clock in a bubble on the right">
 </p>
 
 - **Live activities**: the playing song (artwork, and bars that move with the music), a running timer, or both at once. When nothing is going on, an idle clock and date.
@@ -90,14 +90,14 @@ Going deeper: the [documentation](docs/README.md) has the full [config file refe
 
 The island floats just below the top of the screen as a pill, or hangs from the screen edge as a notch, its bubbles hanging beside it as small notches of their own. Switching morphs one into the other: the island rises to the edge, squares its top corners and grows its shoulders.
 
-<p align="center"><img src="docs/screenshots/pill-notch.png" width="413" alt="Notch style: the island and its two bubbles hanging from the top edge of the screen"></p>
+<p align="center"><img src="docs/screenshots/pill-notch.png" width="413" alt="Notch style: the island, singing along, and its two bubbles hanging from the top edge of the screen"></p>
 
 ### Pages (hover or click the island to open)
 
 | Page | What it does |
 |---|---|
 | **Home** | Greeting, clock, battery, the weather (type a city in Settings → Pages & Home; from Open-Meteo, no account needed), a "Now" card (running timer, what's on the calendar within the hour, playing song, today's next entry or next to-do, with live progress, in the colour of what it shows) and up to 5 shortcuts you choose. Click the date for the Calendar. |
-| **Media** | Artwork, title, artist, the source app, a seek bar that previews the time while you drag, play/pause/skip, a volume slider (click the speaker to mute), blurred ambient artwork, and equalizer bars that follow the actual audio. **Lyrics** (the Lyrics button turns them on and off, here and on the closed island; from LRCLIB, no account needed): the words scroll with the song and the line being sung lights up; drag or wheel to read ahead, click a line to jump there, and nudge a song's timing with − / + if its lyrics run early or late. The line also shows on the closed island while music plays. Works with any app that shows media controls in Windows. |
+| **Media** | Artwork, title, artist, the source app, a seek bar that shows the time under the pointer before you click, play/pause/skip, a volume slider (click the speaker to mute), blurred ambient artwork, and equalizer bars that follow the actual audio. The next song's artwork and title slide in the way you skipped, and a title too long for the page glides to show its end. **Lyrics** (the Lyrics button turns them on and off, here and on the closed island; from LRCLIB, no account needed): the words scroll with the song and the line being sung lights up; drag or wheel to read ahead, click a line to jump there, and nudge a song's timing with − / + if its lyrics run early or late. The line also shows on the closed island while music plays. Works with any app that shows media controls in Windows. |
 | **Calendar** | Two views: **Week**, a strip of the week and the picked day's list at full width, with each entry's time and a *Now* line on today; and **Month**, the month as a grid (pick a day to open it in the week). Dots show what's on each day; your own entries and to-dos with that date are listed (overdue ones on today, in red). Add in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `rapat besok jam 3 sore`; the field reads back where it will land as you type. Click an entry to change it. Reminders show on the island 10 minutes ahead (or on the morning of a whole-day one). Everything stays on your PC: nothing is synced with Google or Outlook. |
 | **Notifications** | The notification center: app notifications the island received (also while Do Not Disturb held them back) and calendar reminders, newest first, with a dot on the dock while some are unread. Click one to bring its app to the front, × to remove it, or Clear all. Saved on your PC (`notifications.json`); muted apps aren't kept, and with "Show the message" off only the app's name is. |
 | **AI chat** | Claude, Gemini or GPT. Sign in through the official CLIs in your browser, or use an API key. Markdown replies (tables, code blocks with copy, task lists…), with the model name under every answer. |
@@ -111,12 +111,24 @@ You choose which pages appear and in what order (Settings → Pages & Home). A h
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/home.png" width="400" alt="Home page: greeting, clock, battery, a running timer and five shortcuts"><br><sub>Home</sub></td>
+    <td align="center"><img src="docs/screenshots/home.png" width="400" alt="Home page: greeting, clock, battery, a running timer in the Now card and five shortcuts"><br><sub>Home</sub></td>
     <td align="center"><img src="docs/screenshots/media.png" width="400" alt="Media page: artwork, title, artist, seek bar, controls and volume over blurred artwork"><br><sub>Media</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/timer.png" width="400" alt="Timer page counting down with a ring"><br><sub>Timer</sub></td>
-    <td align="center"><img src="docs/screenshots/todo.png" width="400" alt="To-do page with open and completed tasks"><br><sub>To-do</sub></td>
+    <td align="center"><img src="docs/screenshots/media-lyrics.png" width="400" alt="Media page with lyrics: the line being sung lit up between the lines before and after it"><br><sub>Media, with synced lyrics</sub></td>
+    <td align="center"><img src="docs/screenshots/calendar.png" width="400" alt="Calendar page, week view: the week as a strip with dots, and today's list with a to-do, a repeating stand-up, the Now line and a design review"><br><sub>Calendar (week)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/calendar-month.png" width="400" alt="Calendar page, month view: the month as a grid with a dot under each day that has something on it"><br><sub>Calendar (month)</sub></td>
+    <td align="center"><img src="docs/screenshots/notifications.png" width="400" alt="Notifications page: messages and a calendar reminder, newest first, with Clear all"><br><sub>Notifications</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/timer.png" width="400" alt="Timer page counting down with a ring, Pause, +1 min and Reset"><br><sub>Timer</sub></td>
+    <td align="center"><img src="docs/screenshots/focus.png" width="400" alt="Timer page in a Focus session: round 1 of 4, the session's plan along the top, Pause, Skip and End"><br><sub>Focus session</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/todo.png" width="400" alt="To-do page: open tasks, some with a date (Today, Tomorrow, Thu), and a progress bar"><br><sub>To-do</sub></td>
+    <td align="center"><img src="docs/screenshots/shelf.png" width="400" alt="Shelf page: two pictures and a text file parked on the island, with Copy or Move"><br><sub>Shelf</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/ai.png" width="400" alt="AI chat page with provider tabs, model picker and suggestions"><br><sub>AI chat</sub></td>
@@ -150,7 +162,11 @@ It opens small: hints for what it understands (click one to start typing it), yo
 - **Files and folders** show under the apps that match, found by name (every word you type, in any order). Type `/` first to search only files, with Windows' own search one click away for words inside files. The launcher keeps its own list of the names in your Desktop, Documents, Downloads, Pictures, Music, Videos and OneDrive (or the folders you choose in Settings → Launcher & wallpapers), built in the background and refreshed as you use it. Hidden folders and ones like `.git` and `node_modules` are skipped; nothing leaves your PC.
 - **Your own commands** from the [config file](#config-file) show up here too: type the name and press Enter.
 
-<p align="center"><img src="docs/screenshots/launcher.png" width="627" alt="The launcher answering 12*7 = 84"></p>
+<p align="center">
+  <img src="docs/screenshots/launcher.png" width="627" alt="The launcher answering 12*7 = 84">
+  <br>
+  <img src="docs/screenshots/launcher-schedule.png" width="627" alt="The launcher reading schedule dentist tomorrow 3pm as a calendar entry for tomorrow at 15:00">
+</p>
 
 ### Wallpaper picker
 
@@ -380,10 +396,11 @@ Handy ones:
 | Command | Does |
 |---|---|
 | `toggle` · `expand [page]` · `collapse` | Open / close |
-| `page <home\|media\|ai\|timer\|todo\|shelf\|system\|games>` | Show a page |
+| `page <home\|media\|calendar\|notifications\|ai\|timer\|todo\|shelf\|system\|games>` | Show a page |
 | `launcher [text]` · `wallpaper [local\|online]` · `wallsearch <words>` | Launcher / wallpaper picker |
 | `settings [section]` · `settings-search <words>` · `closesettings` | Settings |
 | `timer <seconds\|toggle\|cancel>` · `todo <text>` · `todotoggle <n>` · `todoclear` · `shelf <path…\|clear>` | Tools (`todoclear` removes completed to-dos) |
+| `media <playpause\|next\|prev>` | The player's controls, as on the Media page |
 | `ai send <text>` · `ai new` | AI chat |
 | `game [blocks\|sudoku\|mines\|merge\|menu]` · `gameact <action> [right]` | Open a game · run a game action as the UI would (`blocks:drop`, `merge:move:1`, `mines:cell:40`, `sd:pad:5`, …) |
 | `caffeine [on\|off]` · `theme <palette>` · `dismiss` | Misc |

@@ -318,6 +318,10 @@ fn choose(records: &[&Value], duration: f64) -> Option<(Lyrics, String)> {
 
 /// Looks the song up. `Ok(None)` = LRCLIB has nothing for it.
 pub fn fetch(title: &str, artist: &str, duration: f64) -> Result<Option<Lyrics>, String> {
+    // demo mode (README media): the made-up songs bring their own words, no network
+    if let Some(src) = crate::services::media::demo_lrc(title, artist) {
+        return Ok(Some(Lyrics::Synced(parse_lrc(src))));
+    }
     let mut last_err = None;
     let mut queries: Vec<(String, String, String)> = candidates(title, artist)
         .into_iter()

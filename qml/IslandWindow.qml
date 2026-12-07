@@ -939,12 +939,25 @@ Window {
                 // whole island switching color at once.
                 Item {
                     id: ambient
+                    // On Home the song's glow shows only while it plays: it fades in as the song
+                    // starts and out as it pauses (it used to switch on and off at once).
+                    property real playGlow: (Backend.media.playing || false) ? 1.0 : 0.0
+                    Behavior on playGlow {
+                        id: playGlowFade
+                        enabled: Motion.enabled("track")
+                        // in like a light warming up, out a little quicker (keyed on where it's
+                        // going, not on `playing`: binding order)
+                        NumberAnimation {
+                            duration: playGlowFade.targetValue > 0.5 ? Motion.dur("track", 900) : Motion.dur("track", 650)
+                            easing.type: Motion.move
+                        }
+                    }
                     readonly property real mediaProx: {
                         if (!islandWin.isExpanded || islandWin.overlayMode !== "") return 0.0
                         var dMedia = Math.abs(islandWin.pageRelativeOffset("media"))
                         var dHome = Math.abs(islandWin.pageRelativeOffset("home"))
                         var mWeight = Math.max(0.0, 1.0 - dMedia)
-                        var hWeight = (Backend.media.playing || false) ? Math.max(0.0, 1.0 - dHome) * 0.42 : 0.0
+                        var hWeight = playGlow * Math.max(0.0, 1.0 - dHome) * 0.42
                         return Math.max(mWeight, hWeight)
                     }
                     readonly property string src: Backend.media.ambientUrl || ""

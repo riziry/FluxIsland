@@ -87,6 +87,13 @@ impl AppController {
                     }
                 }
             },
+            // `media <playpause|next|prev>`: the player's controls, as the Media page's buttons
+            "media" => match arg1 {
+                "playpause" | "toggle" => self.dispatch_qml_action("media:playPause", Value::Null),
+                "next" => self.dispatch_qml_action("media:next", Value::Null),
+                "prev" | "previous" => self.dispatch_qml_action("media:prev", Value::Null),
+                _ => {}
+            },
             "todo" => {
                 if !rest.trim().is_empty() {
                     self.dispatch_qml_action("todo:add", Value::String(rest));

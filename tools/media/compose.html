@@ -2,6 +2,7 @@
 // Composites the frames of a recorded take into the promo video (H.264, muxed to MP4 by mux.mjs) or
 // the README loop (animated WebP). Laid out in 1920x1080 "design" units, scaled to the job. Run by
 // render.mjs; the job (jobs.mjs) names the take, the edit, the camera, the captions and the cards.
+import { drawBackdrop, drawWordmark } from '/t/brand.mjs';
 const post = (url, body) => fetch(url, { method: 'POST', body });
 const log = (s) => post('/log', String(s));
 const P = new URLSearchParams(location.search);
@@ -58,25 +59,11 @@ async function run() {
   // ---------- backdrop (design units), drawn once
   const bd = new OffscreenCanvas(W, H); const b = bd.getContext('2d');
   b.setTransform(S, 0, 0, S, -crop.x * S, -crop.y * S);
-  b.fillStyle = '#05060a'; b.fillRect(0, 0, 1920, 1080);
-  if (job.mockup) { const g = b.createRadialGradient(960, 300, 100, 960, 300, 1100); g.addColorStop(0, 'rgba(99,102,241,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0, 0, 1920, 1080); }
+  b.fillStyle = '#070708'; b.fillRect(0, 0, 1920, 1080);
+  if (job.mockup) { const g = b.createRadialGradient(960, 300, 100, 960, 300, 1100); g.addColorStop(0, 'rgba(255,255,255,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0, 0, 1920, 1080); }
   const roundRect = (ctx, r) => { ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, [r.r, r.r, 0, 0]); };
   b.save(); roundRect(b, screen); b.clip();
-  { // wallpaper: deep indigo base, soft colour fields, grain
-    const g = b.createLinearGradient(0, screen.y, 0, screen.y + 1080); g.addColorStop(0, '#272a63'); g.addColorStop(0.55, '#171537'); g.addColorStop(1, '#0b0a1c');
-    b.fillStyle = g; b.fillRect(screen.x, screen.y, screen.w, screen.h);
-    const blobs = new OffscreenCanvas(1920 / 4, 1080 / 4); const q = blobs.getContext('2d');
-    const blob = (x, y, r, c) => { const rg = q.createRadialGradient(x / 4, y / 4, 0, x / 4, y / 4, r / 4); rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = rg; q.fillRect(0, 0, 480, 270); };
-    blob(560, 260, 720, 'rgba(124,58,237,0.55)');
-    blob(1420, 330, 620, 'rgba(236,72,153,0.34)');
-    blob(1150, 1060, 820, 'rgba(34,211,238,0.22)');
-    blob(260, 980, 600, 'rgba(59,130,246,0.25)');
-    blob(960, 40, 520, 'rgba(165,180,252,0.30)');
-    b.drawImage(blobs, 0, 0, 1920, 1080);
-    const n = new OffscreenCanvas(256, 256); const nc = n.getContext('2d'); const id = nc.createImageData(256, 256);
-    for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 10; }
-    nc.putImageData(id, 0, 0); b.fillStyle = b.createPattern(n, 'repeat'); b.fillRect(screen.x, screen.y, screen.w, screen.h);
-  }
+  drawBackdrop(b, screen.x, screen.y, screen.w, screen.h, { grain: 10 });   // the wallpaper
   b.restore();
   if (job.mockup) { b.save(); roundRect(b, screen); b.strokeStyle = 'rgba(255,255,255,0.10)'; b.lineWidth = 2; b.stroke(); b.restore(); }
 
@@ -87,25 +74,9 @@ async function run() {
     if (shadow) { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 4; }
     ctx.fillText(s, x, y); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   };
-  const logo = (ctx, x, y, h) => { // a little island: black pill, flowing rim, a live dot
-    const w = h * 2.5;
-    ctx.save();
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2);
-    ctx.fillStyle = '#000'; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = h * 0.5; ctx.shadowOffsetY = h * 0.08; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#a78bfa'); g.addColorStop(0.5, '#f472b6'); g.addColorStop(1, '#22d3ee');
-    ctx.lineWidth = Math.max(1.5, h * 0.06); ctx.strokeStyle = g; ctx.stroke();
-    ctx.beginPath(); ctx.arc(x + w - h * 0.5, y + h / 2, h * 0.16, 0, Math.PI * 2); ctx.fillStyle = '#22d3ee'; ctx.fill();
-    ctx.beginPath(); ctx.roundRect(x + h * 0.38, y + h * 0.3, h * 0.4, h * 0.4, h * 0.1); ctx.fillStyle = '#f472b6'; ctx.fill();
-    ctx.restore();
-    return w;
-  };
-  const wordmark = (ctx, y, size, alpha) => { // logo + "Flux Island", centred on cx
+  const wordmark = (ctx, y, size, alpha) => { // the mark + "Flux Island", centred on cx
     ctx.save(); ctx.globalAlpha = alpha;
-    ctx.font = `700 ${size}px Inter`; const tw = ctx.measureText('Flux Island').width;
-    const lh = size * 0.62, lw = lh * 2.5, gap = size * 0.32, x0 = cx - (lw + gap + tw) / 2;
-    logo(ctx, x0, y - size * 0.36 - lh / 2, lh);
-    text(ctx, 'Flux Island', x0 + lw + gap, y, `700 ${size}px Inter`, '#fff', 'left');
+    drawWordmark(ctx, cx, y, size);
     ctx.restore();
   };
   const card = (ctx, c, t, alpha) => { // title / end card

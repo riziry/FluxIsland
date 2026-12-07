@@ -71,7 +71,7 @@ pub const MOMENTS: &[Moment] = &[
     m!("content", Some("global"), true, Styles::None, "What's inside the island (animation:content_motion is its switch)"),
     m!("cascade", Some("content"), true, Styles::None, "A page's parts arriving one after another as it opens"),
     m!("text", Some("content"), true, Styles::None, "Digits and words rolling as they change, and the line being sung on the pill"),
-    m!("track", Some("content"), true, Words(&["slide", "fade"]), "A new song on the Media page: its artwork, title and color coming in the way you skipped (fade: they only cross-fade), and a long title gliding to show its end"),
+    m!("track", Some("content"), true, Words(&["slide", "fade"]), "The song in the open island: a new one's artwork, title and color coming in the way you skipped (fade: they only cross-fade), a long title gliding to show its end, and the song's glow behind Home fading in and out as it plays and pauses"),
     m!("pill", Some("content"), true, Styles::None, "The closed island's content gliding in from its ends when what it shows changes"),
     m!("fly", Some("content"), false, Styles::None, "Home's clock shrinking into the closed pill's clock as the island closes"),
     m!("notifications", Some("content"), true, Words(&["slide", "fade"]), "A note's or event's content coming in, and its counter popping when another message stacks on it"),
