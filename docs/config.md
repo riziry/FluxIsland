@@ -427,6 +427,7 @@ Nothing set at first: every moment plays as designed. Each line is `name = on|of
 | `content` | `global` | yes | — | What's inside the island (animation:content_motion is its switch) |
 | `cascade` | `content` | yes | — | A page's parts arriving one after another as it opens |
 | `text` | `content` | yes | — | Digits and words rolling as they change, and the line being sung on the pill |
+| `track` | `content` | yes | `slide` · `fade` | A new song on the Media page: its artwork, title and color coming in the way you skipped (fade: they only cross-fade), and a long title gliding to show its end |
 | `pill` | `content` | yes | — | The closed island's content gliding in from its ends when what it shows changes |
 | `fly` | `content` | — | — | Home's clock shrinking into the closed pill's clock as the island closes |
 | `notifications` | `content` | yes | `slide` · `fade` | A note's or event's content coming in, and its counter popping when another message stacks on it |

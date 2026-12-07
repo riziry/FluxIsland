@@ -86,14 +86,34 @@ Item {
             // them made the track lag its contents.
 
             // Liquid-Glass Sliding Active Pill Indicator
+            //
+            // Its two ends travel on their own from where they are drawn to the active tab's ends,
+            // each on one animation per page change: the front end leads and the back end follows, so
+            // the pill stretches as it goes and draws together as it lands. The goal is read live, so
+            // the pill lands on the tab even while that tab is still widening for its label.
+            // (It used to have Behaviors on x/width bound to the tab's geometry: the tab widens every
+            // frame, each change restarted the Behavior from zero, and the pill stood still until the
+            // tab was done, then set off late, so a long label like "Notifications" sat outside it.)
             Rectangle {
                 id: slidingPill
                 readonly property Item activeItem: (dock.activeIndex >= 0 && dock.activeIndex < pagesRepeater.count)
                     ? pagesRepeater.itemAt(dock.activeIndex)
                     : null
-                visible: activeItem !== null
-                x: activeItem ? (itemsRow.x + activeItem.x) : 4
-                width: activeItem ? activeItem.width : 58
+                // the tab it is heading for (set in retarget(), after the ends' start is read)
+                property Item goal: null
+                // where each end set off from (track coordinates) and how far along it is (0 → 1, eased)
+                property real fromL: 0
+                property real fromR: 0
+                property real pL: 1
+                property real pR: 1
+                readonly property real goalL: goal ? itemsRow.x + goal.x : fromL
+                readonly property real goalR: goal ? itemsRow.x + goal.x + goal.width : fromR
+                readonly property real edgeL: fromL + (goalL - fromL) * pL
+                readonly property real edgeR: fromR + (goalR - fromR) * pR
+
+                visible: goal !== null
+                x: edgeL
+                width: Math.max(height, edgeR - edgeL)
                 height: 24
                 anchors.verticalCenter: parent.verticalCenter
                 radius: 12
@@ -101,10 +121,45 @@ Item {
                 border.width: 1
                 border.color: Backend.theme.accentEdge || "#660a84ff"
 
-                // a whisper of overshoot so the pill lands like it has mass
-                // (snaps while the dock is hidden, so opening the island never shows it sailing over)
-                Behavior on x { enabled: dock.visible && dock.motionOn; NumberAnimation { duration: Motion.slow; easing.type: Motion.pop; easing.overshoot: 0.7 } }
-                Behavior on width { enabled: dock.visible && dock.motionOn; NumberAnimation { duration: Motion.slow; easing.type: Motion.pop; easing.overshoot: 0.6 } }
+                onActiveItemChanged: retarget()
+                Component.onCompleted: retarget()
+
+                function retarget() {
+                    var to = activeItem
+                    // where its ends are drawn right now (still measured to the old goal)
+                    var l = edgeL, r = edgeR
+                    ends.stop()
+                    // snaps while the dock is hidden (opening the island never shows it sailing over),
+                    // on the first tab, and with page motion off
+                    var animate = to !== null && goal !== null && dock.visible && Motion.enabled("pages")
+                    goal = to
+                    if (!animate) {
+                        pL = 1
+                        pR = 1
+                        return
+                    }
+                    fromL = l
+                    fromR = r
+                    pL = 0
+                    pR = 0
+                    var right = itemsRow.x + to.x > l
+                    lead.property = right ? "pR" : "pL"
+                    trail.property = right ? "pL" : "pR"
+                    // a page's own curve (config `animations { pages = …, <curve> }`) replaces the
+                    // overshoot; the back end lands a beat later either way
+                    var own = Motion.curveSet("pages")
+                    lead.easing = own ? Motion.curve("pages") : { type: Motion.pop, overshoot: 1.1 }
+                    trail.easing = own ? Motion.curve("pages") : { type: Motion.pop, overshoot: 0.6 }
+                    lead.duration = Motion.dur("pages", 300, 120)
+                    trail.duration = Motion.dur("pages", 440, 160)
+                    ends.start()
+                }
+
+                ParallelAnimation {
+                    id: ends
+                    NumberAnimation { id: lead; target: slidingPill; from: 0; to: 1 }
+                    NumberAnimation { id: trail; target: slidingPill; from: 0; to: 1 }
+                }
             }
 
             Row {
@@ -128,58 +183,83 @@ Item {
                         onIsActiveChanged: if (isActive && dock.motionOn) iconPop.restart()
 
                         height: 24
-                        width: isActive ? (tabRow.implicitWidth + 18) : 30
+                        // the icon keeps its place (where it sits in a closed tab) and the label
+                        // follows it, so a tab opens from its icon outwards
+                        width: isActive ? (27 + Math.ceil(tabLabel.implicitWidth) + 9) : 30
                         anchors.verticalCenter: parent.verticalCenter
 
-                        Behavior on width { enabled: dock.visible; NumberAnimation { duration: Motion.normal; easing.type: Motion.settle } }
+                        Behavior on width { enabled: dock.visible; NumberAnimation { duration: Motion.slow; easing.type: Motion.settle } }
 
                         // Subtle hover highlight on inactive tabs
                         Rectangle {
                             anchors.fill: parent
                             radius: 12
-                            visible: !cell.isActive && cell.isHovered
+                            opacity: !cell.isActive && cell.isHovered ? 1 : 0
                             color: "#16ffffff"
+                            Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.enter } }
                         }
 
-                        Row {
-                            id: tabRow
-                            anchors.centerIn: parent
-                            spacing: 5
-                            scale: cellMa.pressed ? 0.88 : (!cell.isActive && cell.isHovered ? 1.08 : 1.0)
+                        // clipped: a label is revealed as its tab widens (and hidden as it closes),
+                        // never drawn over the tabs beside it
+                        Item {
+                            anchors.fill: parent
+                            clip: true
 
-                            Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Motion.pop } }
+                            Item {
+                                id: tabRow
+                                anchors.fill: parent
+                                scale: cellMa.pressed ? 0.88 : (!cell.isActive && cell.isHovered ? 1.08 : 1.0)
 
-                            FluentIcon {
-                                id: tabIcon
-                                // unread (the notification center): a dot on the icon
-                                Rectangle {
-                                    visible: (cell.pg.badge || 0) > 0
-                                    x: parent.width - 3
-                                    y: -2
-                                    width: 6
-                                    height: 6
-                                    radius: 3
-                                    color: Backend.theme.red || "#ff453a"
-                                    border.width: 1
-                                    border.color: Backend.theme.island || "#000000"
+                                Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Motion.pop } }
+
+                                FluentIcon {
+                                    id: tabIcon
+                                    x: 9
+                                    // unread (the notification center): a dot on the icon
+                                    Rectangle {
+                                        visible: (cell.pg.badge || 0) > 0
+                                        x: parent.width - 3
+                                        y: -2
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        color: Backend.theme.red || "#ff453a"
+                                        border.width: 1
+                                        border.color: Backend.theme.island || "#000000"
+                                    }
+                                    glyph: cell.pg.glyph || "home"
+                                    iconSize: 13
+                                    strokeWeight: cell.isActive ? 2.2 : 1.9
+                                    iconColor: cell.isActive
+                                        ? (Backend.theme.accent || "#0a84ff")
+                                        : (cell.isHovered ? (Backend.theme.text || "#f5f5f7") : (Backend.theme.text2 || "#99f5f5f7"))
+                                    anchors.verticalCenter: parent.verticalCenter
                                 }
-                                glyph: cell.pg.glyph || "home"
-                                iconSize: 13
-                                strokeWeight: cell.isActive ? 2.2 : 1.9
-                                iconColor: cell.isActive
-                                    ? (Backend.theme.accent || "#0a84ff")
-                                    : (cell.isHovered ? (Backend.theme.text || "#f5f5f7") : (Backend.theme.text2 || "#99f5f5f7"))
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
 
-                            Text {
-                                visible: cell.isActive
-                                text: cell.pg.label || ""
-                                font.family: Backend.theme.fontFamily || "Segoe UI"
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                                color: Backend.theme.text || "#f5f5f7"
-                                anchors.verticalCenter: parent.verticalCenter
+                                // kept (not hidden) when the tab closes: it fades as the tab narrows
+                                // over it, and a tab opening fades it in as it slides out of the icon
+                                Text {
+                                    id: tabLabel
+                                    x: cell.isActive ? 27 : 21
+                                    opacity: cell.isActive ? 1 : 0
+                                    text: cell.pg.label || ""
+                                    font.family: Backend.theme.fontFamily || "Segoe UI"
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    color: Backend.theme.text || "#f5f5f7"
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    Behavior on x { enabled: dock.visible; NumberAnimation { duration: Motion.slow; easing.type: Motion.settle } }
+                                    // keyed on where it's going, not on isActive (binding order)
+                                    Behavior on opacity {
+                                        id: labelFade
+                                        enabled: dock.visible
+                                        NumberAnimation {
+                                            duration: labelFade.targetValue > 0.5 ? Motion.normal : Motion.fast
+                                            easing.type: labelFade.targetValue > 0.5 ? Motion.enter : Motion.exit
+                                        }
+                                    }
+                                }
                             }
                         }
 

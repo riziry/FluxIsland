@@ -935,7 +935,10 @@ Window {
                 }
 
                 // Ambient Blurred Album Art (smoothly weighted on Media + subtle aurora on Home!)
-                Image {
+                // A new song's glow fades in over the old one (the `track` moment) instead of the
+                // whole island switching color at once.
+                Item {
+                    id: ambient
                     readonly property real mediaProx: {
                         if (!islandWin.isExpanded || islandWin.overlayMode !== "") return 0.0
                         var dMedia = Math.abs(islandWin.pageRelativeOffset("media"))
@@ -944,15 +947,107 @@ Window {
                         var hWeight = (Backend.media.playing || false) ? Math.max(0.0, 1.0 - dHome) * 0.42 : 0.0
                         return Math.max(mWeight, hWeight)
                     }
-                    visible: (Backend.theme.ambientMedia !== false)
-                        && mediaProx > 0.01
-                        && (Backend.media.ambientUrl || "").length > 0
+                    readonly property string src: Backend.media.ambientUrl || ""
+                    readonly property bool wanted: (Backend.theme.ambientMedia !== false) && mediaProx > 0.01
+                    property Image front: ambA
+                    property Image back: ambB
+                    visible: wanted && (front.opacity > 0.01 || back.opacity > 0.01)
                     anchors.fill: parent
                     anchors.margins: -32
-                    source: Backend.media.ambientUrl || ""
-                    fillMode: Image.PreserveAspectCrop
                     opacity: 0.42 * mediaProx * expandedStage.opacity
-                    cache: false
+                    // Faded as one picture while two are stacked: without the layer the 0.42 would
+                    // apply to each on its own, the old glow would show through the new one, and
+                    // vanish with a jump when it's cleared.
+                    layer.enabled: ambFade.running
+
+                    onSrcChanged: swap()
+                    Component.onCompleted: swap()
+                    // A fade already going finishes first and the newest glow follows it, so
+                    // skipping quickly through songs never makes the glow jump.
+                    property bool swapPending: false
+                    // A moment with no song (players switching songs can report nothing in
+                    // between) keeps the last glow up a little while, as the Media page keeps the
+                    // last song's title and artwork.
+                    property double blankSince: 0
+                    Timer {
+                        id: ambBlankHold
+                        onTriggered: ambient.swap()
+                    }
+                    function swap() {
+                        if (ambFade.running) {
+                            swapPending = true
+                            return
+                        }
+                        var show = src.length > 0
+                        var had = front.opacity > 0.01 && front.source.toString().length > 0
+                        if (show) {
+                            blankSince = 0
+                            ambBlankHold.stop()
+                        }
+                        if (front.source.toString() === src && (show ? front.opacity > 0.99 : !had))
+                            return
+                        if (!show && had && wanted && !(Backend.media.hasMedia || false)) {
+                            if (blankSince === 0)
+                                blankSince = Date.now()
+                            var left = 700 - (Date.now() - blankSince)
+                            if (left > 0) {
+                                ambBlankHold.interval = left
+                                ambBlankHold.restart()
+                                return
+                            }
+                        }
+                        blankSince = 0
+                        ambBlankHold.stop()
+                        if (wanted && Motion.enabled("track") && (had || show)) {
+                            // the new glow fades in on top of the old one, which goes once it's
+                            // covered (two half-faded layers would dim the island in between);
+                            // no new glow: the old one fades out
+                            var incoming = back
+                            var outgoing = front
+                            incoming.source = src
+                            incoming.opacity = 0
+                            incoming.z = 1
+                            outgoing.z = 0
+                            front = incoming
+                            back = outgoing
+                            ambIn.to = show ? 1 : 0
+                            ambOut.to = show ? outgoing.opacity : 0
+                            ambFade.start()
+                        } else {
+                            front.source = src
+                            front.opacity = show ? 1 : 0
+                            back.opacity = 0
+                            back.source = ""
+                        }
+                    }
+                    ParallelAnimation {
+                        id: ambFade
+                        NumberAnimation { id: ambIn; target: ambient.front; property: "opacity"; duration: Motion.dur("track", 700); easing.type: Motion.move }
+                        NumberAnimation { id: ambOut; target: ambient.back; property: "opacity"; duration: Motion.dur("track", 700); easing.type: Motion.move }
+                        onFinished: {
+                            ambient.back.opacity = 0
+                            ambient.back.source = ""
+                            if (ambient.swapPending) {
+                                ambient.swapPending = false
+                                ambient.swap()
+                            }
+                        }
+                    }
+
+                    Image {
+                        id: ambA
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectCrop
+                        cache: false
+                        opacity: 0
+                    }
+                    Image {
+                        id: ambB
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectCrop
+                        cache: false
+                        opacity: 0
+                    }
                 }
 
                 // Subtle Top Ambient Aurora Sheen Inside Expanded Island

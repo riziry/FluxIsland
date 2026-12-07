@@ -11,6 +11,8 @@ Rectangle {
     property color iconColor: Backend.theme.text2 || "#99f5f5f7"
     property color hoverIconColor: Backend.theme.text || "#f5f5f7"
     property string tooltipText: ""
+    // moves the glyph sideways inside the button (a skip button kicks its arrow the way it goes)
+    property real glyphShift: 0
     signal clicked()
 
     width: size
@@ -25,6 +27,7 @@ Rectangle {
 
     FluentIcon {
         anchors.centerIn: parent
+        anchors.horizontalCenterOffset: btn.glyphShift
         glyph: btn.glyph
         iconSize: btn.iconSize
         iconColor: ma.containsMouse && btn.enabled ? btn.hoverIconColor : btn.iconColor

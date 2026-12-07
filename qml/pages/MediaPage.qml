@@ -10,7 +10,39 @@ Item {
     property real previewFrac: 0.0
     CascadeBeats { id: beats; pageKey: "media"; count: 4 }
 
-    readonly property color artTint: m.artColor || (Backend.theme.accent || "#0a84ff")
+    // The song's color. `artTint` eases from one song's to the next, and what's tinted by it (the
+    // bars, the seek and volume fills, the glow under the artwork) follows. Things that ease their
+    // own color (icons, buttons) take `songColor`: an animation chasing another one restarts every
+    // frame and stalls until the first is done.
+    // A moment with no song (players switching songs can report nothing in between) keeps the
+    // last song's color, as the title and artwork do.
+    property color songColor: Backend.theme.accent || "#0a84ff"
+    Binding {
+        target: mediaPage
+        property: "songColor"
+        when: mediaPage.m.hasMedia || false
+        value: mediaPage.m.artColor || (Backend.theme.accent || "#0a84ff")
+        restoreMode: Binding.RestoreNone
+    }
+    property color artTint: songColor
+    Behavior on artTint {
+        enabled: beats.openHere
+        ColorAnimation { duration: Motion.dur("track", 600) }
+    }
+
+    // Which way a new song comes in: +1 (next, or the song ran out), −1 just after ‹ was clicked
+    // here (the artwork and title slide in from the left then).
+    property int songDir: 1
+    Timer {
+        id: songDirReset
+        interval: 4000
+        onTriggered: mediaPage.songDir = 1
+    }
+    function skip(dir) {
+        songDir = dir
+        songDirReset.restart()
+        Backend.dispatch(dir > 0 ? "media:next" : "media:prev")
+    }
 
     // ---- Lyrics ----------------------------------------------------------------------------
     readonly property var ly: Backend.lyrics || ({})
@@ -120,7 +152,7 @@ Item {
                     shadowEnabled: true
                     shadowBlur: 0.85
                     shadowVerticalOffset: 4
-                    shadowColor: mediaPage.m.artColor || "#800a84ff"
+                    shadowColor: mediaPage.artTint
                     opacity: (mediaPage.m.playing || false) ? 0.65 : 0.25
                     Behavior on opacity { NumberAnimation { duration: Motion.slow } }
                 }
@@ -132,18 +164,21 @@ Item {
                     color: Backend.theme.raised || "#17171b"
                     border.width: 1
                     border.color: "#28ffffff"
-                    clip: true
+                    // (no clip: the artwork rounds itself, and a new song's picture turns in a
+                    // touch from the side, which a square clip would cut off at the corners)
                     scale: artMa.pressed ? 0.90 : ((mediaPage.m.playing || false) ? 1.0 : 0.93)
 
                     Behavior on scale { NumberAnimation { duration: Motion.slow; easing.type: Motion.pop } }
 
-                    RoundedImage {
+                    TrackArt {
                         anchors.fill: parent
                         radius: 16
+                        iconSize: 26
                         source: mediaPage.m.artUrl || ""
-                        fillMode: Image.PreserveAspectCrop
-                        visible: (mediaPage.m.artUrl || "").length > 0
-                        cache: false
+                        song: (mediaPage.m.title || "") + "\u0001" + (mediaPage.m.artist || "")
+                        direction: mediaPage.songDir
+                        live: beats.openHere
+                        blank: !(mediaPage.m.hasMedia || false)
                     }
                     // hairline on top of the artwork so it sits crisply on the dark island
                     Rectangle {
@@ -152,14 +187,6 @@ Item {
                         color: "transparent"
                         border.width: 1
                         border.color: "#1fffffff"
-                    }
-
-                    FluentIcon {
-                        anchors.centerIn: parent
-                        visible: (mediaPage.m.artUrl || "").length === 0
-                        glyph: "music"
-                        iconSize: 26
-                        iconColor: Backend.theme.text2 || "#99f5f5f7"
                     }
 
                     MouseArea {
@@ -200,7 +227,7 @@ Item {
                             FluentIcon {
                                 glyph: "music"
                                 iconSize: 10
-                                iconColor: mediaPage.m.artColor || (Backend.theme.accent || "#0a84ff")
+                                iconColor: mediaPage.songColor
                                 anchors.verticalCenter: parent.verticalCenter
                             }
 
@@ -279,8 +306,8 @@ Item {
                         size: 22
                         iconSize: 12
                         glyph: "lyrics"
-                        normalBg: mediaPage.showLyrics ? Qt.rgba(mediaPage.artTint.r, mediaPage.artTint.g, mediaPage.artTint.b, 0.28) : "#14ffffff"
-                        hoverBg: mediaPage.showLyrics ? Qt.rgba(mediaPage.artTint.r, mediaPage.artTint.g, mediaPage.artTint.b, 0.4) : "#28ffffff"
+                        normalBg: mediaPage.showLyrics ? Qt.rgba(mediaPage.songColor.r, mediaPage.songColor.g, mediaPage.songColor.b, 0.28) : "#14ffffff"
+                        hoverBg: mediaPage.showLyrics ? Qt.rgba(mediaPage.songColor.r, mediaPage.songColor.g, mediaPage.songColor.b, 0.4) : "#28ffffff"
                         iconColor: mediaPage.showLyrics ? (Backend.theme.text || "#f5f5f7") : (Backend.theme.text2 || "#99f5f5f7")
                         onClicked: Backend.dispatch("settings:set", { key: "Lyrics", value: !mediaPage.showLyrics })
                     }
@@ -289,29 +316,22 @@ Item {
                         barCount: 5
                         barWidth: 3
                         maxBarHeight: 18
-                        barColor: mediaPage.m.artColor || "#ffffff"
+                        barColor: mediaPage.artTint
                         playing: mediaPage.m.playing || false
                         mode: mediaPage.m.waveformMode !== undefined ? mediaPage.m.waveformMode : 1
                     }
                 }
 
-                Text {
-                    text: mediaPage.m.title || "Nothing playing"
-                    font.family: Backend.theme.fontFamily || "Segoe UI"
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
-                    color: Backend.theme.text || "#f5f5f7"
-                    elide: Text.ElideRight
+                // a new song slides in the way you skipped; a long title glides to show its end
+                TrackTitle {
                     Layout.fillWidth: true
-                }
-
-                Text {
-                    text: (mediaPage.m.artist || "").length > 0 ? mediaPage.m.artist : "Start playback in Spotify, browser, or any media app"
-                    font.family: Backend.theme.fontFamily || "Segoe UI"
-                    font.pixelSize: 12
-                    color: Backend.theme.text2 || "#99f5f5f7"
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
+                    title: mediaPage.m.title || "Nothing playing"
+                    artist: (mediaPage.m.artist || "").length > 0 ? mediaPage.m.artist : "Start playback in Spotify, browser, or any media app"
+                    direction: mediaPage.songDir
+                    live: beats.openHere
+                    blank: !(mediaPage.m.hasMedia || false)
+                    spacing: 4
                 }
             }
         }
@@ -353,7 +373,7 @@ Item {
                     trackHeight: 5
                     hoverTrackHeight: 8
                     knobSize: 13
-                    fillColor: mediaPage.m.artColor || (Backend.theme.accent || "#0a84ff")
+                    fillColor: mediaPage.artTint
                     onMoved: function(nv) {
                         mediaPage.previewDragging = true
                         mediaPage.previewFrac = nv
@@ -363,7 +383,43 @@ Item {
                         Backend.dispatch("media:seek", fv)
                     }
                 }
-    
+
+                // The time under the pointer, in a bubble over the bar (over the knob while
+                // dragging), so you can see where a click would take the song before you make it.
+                Rectangle {
+                    id: seekTip
+                    readonly property bool shown: seekRow.known && seekSlider.enabled
+                        && (seekSlider.hovered || mediaPage.previewDragging)
+                    readonly property real at: mediaPage.previewDragging ? seekSlider.knobCenter : seekSlider.pointerX
+                    readonly property real frac: mediaPage.previewDragging ? mediaPage.previewFrac : seekSlider.pointerValue
+                    z: 5
+                    width: tipText.implicitWidth + 12
+                    height: 18
+                    radius: 9
+                    // may reach over the times beside the bar, never past them
+                    x: Math.max(-44, Math.min(parent.width + 44 - width, at - width / 2))
+                    y: shown ? -20 : -15
+                    opacity: shown ? 1 : 0
+                    visible: opacity > 0.01
+                    color: Backend.theme.surface || "#121218"
+                    border.width: 1
+                    border.color: "#2effffff"
+
+                    Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.enter } }
+                    Behavior on y { NumberAnimation { duration: Motion.normal; easing.type: Motion.pop } }
+
+                    Text {
+                        id: tipText
+                        anchors.centerIn: parent
+                        text: mediaPage.fmtSecs(seekTip.frac * (mediaPage.m.durationSecs || 0))
+                        font.family: Backend.theme.fontFamily || "Segoe UI"
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                        color: Backend.theme.text || "#f5f5f7"
+                    }
+                }
+
                 // Length not reported (browsers often send no timeline until play / pause / seek):
                 // a calm track with light sweeping through it while playing, instead of a dead bar.
                 Rectangle {
@@ -388,7 +444,7 @@ Item {
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: "transparent" }
-                            GradientStop { position: 0.5; color: mediaPage.m.artColor || (Backend.theme.accent || "#0a84ff") }
+                            GradientStop { position: 0.5; color: mediaPage.artTint }
                             GradientStop { position: 1.0; color: "transparent" }
                         }
                         NumberAnimation on t {
@@ -449,7 +505,9 @@ Item {
                 anchors.centerIn: parent
                 spacing: 14
 
+                // the skip buttons kick their arrow the way they go
                 IconButton {
+                    id: prevBtn
                     size: 36
                     glyph: "prev"
                     iconSize: 15
@@ -457,7 +515,15 @@ Item {
                     hoverBg: "#20ffffff"
                     iconColor: Backend.theme.text || "#f5f5f7"
                     anchors.verticalCenter: parent.verticalCenter
-                    onClicked: Backend.dispatch("media:prev")
+                    onClicked: {
+                        mediaPage.skip(-1)
+                        if (beats.animScale > 0.01) prevKick.restart()
+                    }
+                    SequentialAnimation {
+                        id: prevKick
+                        NumberAnimation { target: prevBtn; property: "glyphShift"; to: -5; duration: Motion.instant; easing.type: Motion.exit }
+                        NumberAnimation { target: prevBtn; property: "glyphShift"; to: 0; duration: Motion.slow; easing.type: Motion.pop }
+                    }
                 }
 
                 Rectangle {
@@ -497,6 +563,7 @@ Item {
                 }
 
                 IconButton {
+                    id: nextBtn
                     size: 36
                     glyph: "next"
                     iconSize: 15
@@ -504,7 +571,15 @@ Item {
                     hoverBg: "#20ffffff"
                     iconColor: Backend.theme.text || "#f5f5f7"
                     anchors.verticalCenter: parent.verticalCenter
-                    onClicked: Backend.dispatch("media:next")
+                    onClicked: {
+                        mediaPage.skip(1)
+                        if (beats.animScale > 0.01) nextKick.restart()
+                    }
+                    SequentialAnimation {
+                        id: nextKick
+                        NumberAnimation { target: nextBtn; property: "glyphShift"; to: 5; duration: Motion.instant; easing.type: Motion.exit }
+                        NumberAnimation { target: nextBtn; property: "glyphShift"; to: 0; duration: Motion.slow; easing.type: Motion.pop }
+                    }
                 }
             }
         }
@@ -546,7 +621,7 @@ Item {
                 trackHeight: 4
                 hoverTrackHeight: 6
                 knobSize: 11
-                fillColor: volRow.muted ? (Backend.theme.text3 || "#66f5f5f7") : (mediaPage.m.artColor || (Backend.theme.accent || "#0a84ff"))
+                fillColor: volRow.muted ? (Backend.theme.text3 || "#66f5f5f7") : mediaPage.artTint
                 onMoved: function(nv) {
                     volRow.dragging = true
                     volRow.dragLevel = nv
@@ -810,7 +885,7 @@ Item {
                     visible: lyricsBox.lstate !== "disabled"
                     glyph: lyricsBox.lstate === "instrumental" ? "music" : "lyrics"
                     iconSize: 16
-                    iconColor: lyricsBox.lstate === "instrumental" ? mediaPage.artTint : (Backend.theme.text3 || "#66f5f5f7")
+                    iconColor: lyricsBox.lstate === "instrumental" ? mediaPage.songColor : (Backend.theme.text3 || "#66f5f5f7")
                 }
                 Text {
                     // narrower than the page so a two-line message splits evenly

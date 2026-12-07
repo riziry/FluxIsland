@@ -13,6 +13,12 @@ Item {
     property color fillColor: Backend.theme.accent || "#0a84ff"
     property color trackColor: Backend.theme.hover || "#222228"
     property bool dragging: dragArea.pressed
+    // the pointer over the bar (for a bubble saying what's there): where it is, and the value there
+    readonly property bool hovered: dragArea.containsMouse
+    readonly property real pointerX: Math.max(0, Math.min(width, dragArea.mouseX))
+    readonly property real pointerValue: from + (width > 0 ? pointerX / width : 0) * (to - from)
+    // where the knob's middle is
+    readonly property real knobCenter: knob.x + knob.width / 2
 
     signal moved(real newValue)
     signal committed(real finalValue)
@@ -52,6 +58,8 @@ Item {
             width: parent.width * slider.norm
             height: parent.height
             radius: parent.radius
+            // (no color animation here: a caller whose color changes eases it itself, and a second
+            // animation chasing that one would restart every frame and stall)
             color: slider.fillColor
             // glide between external updates (volume keys, seeking); follow the finger exactly while dragging
             Behavior on width {
