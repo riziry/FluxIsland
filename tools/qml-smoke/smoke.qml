@@ -1,0 +1,101 @@
+import QtQuick
+import "mock"
+import "qml"
+
+// Drives the whole UI through its states against the stand-in Backend (see run.mjs): the island
+// closed, open on every page, each overlay; the floating To-do and AI windows; every Settings
+// section and a search; every setup step. QML errors land on stderr, where run.mjs looks for them.
+Item {
+    id: root
+    property var app: null
+    property var steps: []
+    property int at: 0
+    // a step that returns false waits for something (a window built across frames) and runs again
+    property int tries: 0
+
+    Component { id: mainC; Main {} }
+
+    function say(s) { console.log("SMOKE " + s) }
+    function patch(name, fields) {
+        var o = Object.assign({}, Backend[name])
+        for (var k in fields) o[k] = fields[k]
+        Backend[name] = o
+    }
+
+    Timer {
+        interval: 220
+        repeat: true
+        running: true
+        onTriggered: {
+            if (root.at >= root.steps.length) {
+                stop()
+                root.say("done")
+                Qt.callLater(Qt.quit)
+                return
+            }
+            if (root.steps[root.at]() === false && ++root.tries < 40)
+                return
+            if (root.tries >= 40) console.error("SMOKE FAIL: step " + root.at + " kept waiting")
+            root.tries = 0
+            root.at++
+        }
+    }
+
+    Component.onCompleted: {
+        app = mainC.createObject(root)
+        var st = []
+        var add = function(f) { st.push(f) }
+
+        // the island: closed, then open on each page, then the overlays
+        var pages = (Backend.islandOpen.pages || []).map(function(p) { return p.key })
+        pages.forEach(function(key) {
+            add(function() { say("page " + key); Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: key }) })
+        })
+        ;["launcher", "wallpapers"].forEach(function(ov) {
+            add(function() { say("overlay " + ov); Backend.island = Object.assign({}, Backend.islandOpen, { overlay: ov }) })
+        })
+        add(function() { say("closed"); Backend.island = Backend.islandClosed })
+
+        // the floating windows
+        add(function() { say("floating To-do and AI"); patch("settings", { TodoFloat: true, AiFloat: true }) })
+        add(function() { patch("settings", { TodoFloat: false, AiFloat: false }) })
+
+        // Settings: every section, then a search
+        add(function() { say("settings"); patch("windows", { settingsOpen: true, settingsSection: "general" }) })
+        add(function() { return app.settingsLoader.item !== null }) // (it's built across frames)
+        var secs = ["general", "look", "size", "visibility", "mouse", "motion", "events", "pages", "media",
+                    "tools", "ai", "launcher", "shortcuts", "advanced", "about"]
+        secs.forEach(function(key) {
+            add(function() {
+                var w = app.settingsLoader.item
+                if (!w) { console.error("SMOKE FAIL: the Settings window wasn't built"); return }
+                say("section " + key)
+                w.currentSection = key
+            })
+        })
+        add(function() { say("search"); app.settingsLoader.item.searchQuery = "anim" })
+        // a word only a row's description has: the section shows, and the row is marked
+        add(function() { app.settingsLoader.item.searchQuery = "accident" })
+        add(function() {
+            var w = app.settingsLoader.item
+            if (!w.sectionShown("mouse"))
+                console.error("SMOKE FAIL: searching \"accident\" doesn't find Mouse & touchpad")
+            var marked = 0
+            var walk = function(it) { if (it.hit === true && it.visible) marked++; for (var i = 0; i < it.children.length; ++i) walk(it.children[i]) }
+            walk(w.contentItem)
+            if (marked !== 1) console.error("SMOKE FAIL: searching \"accident\" marks " + marked + " rows, not 1")
+        })
+        add(function() { app.settingsLoader.item.searchQuery = "zzzz-nothing" })
+        add(function() { app.settingsLoader.item.searchQuery = ""; patch("windows", { settingsOpen: false }) })
+
+        // the setup wizard: every step
+        add(function() { say("wizard"); patch("windows", { wizardOpen: true, wizardStep: 0 }) })
+        for (var i = 1; i <= 7; ++i) {
+            (function(i) { add(function() { say("step " + i); patch("windows", { wizardStep: i }) }) })(i)
+        }
+        add(function() { patch("windows", { installing: true, wizardStep: 1 }) })
+        add(function() { patch("windows", { installing: false, installError: "Access is denied. (os error 5)" }) })
+        add(function() { patch("windows", { wizardOpen: false }) })
+        steps = st
+    }
+}

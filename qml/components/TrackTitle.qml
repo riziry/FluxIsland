@@ -154,7 +154,7 @@ Item {
         id: rollAnim
         NumberAnimation { id: outA; target: tt.old; property: "shift"; duration: Motion.dur("track", 200); easing.type: Motion.exit }
         NumberAnimation { id: outB; target: tt.old; property: "shift2"; duration: Motion.dur("track", 200); easing.type: Motion.exit }
-        NumberAnimation { target: tt.old; property: "opacity"; to: 0; duration: Motion.dur("track", 150); easing.type: Easing.OutQuad }
+        NumberAnimation { target: tt.old; property: "opacity"; to: 0; duration: Motion.dur("track", 150); easing: Motion.curve("track", Easing.OutQuad) }
         SequentialAnimation {
             PauseAnimation { duration: Motion.dur("track", 110) }
             ParallelAnimation {

@@ -116,7 +116,7 @@ impl AppController {
                     self.post_toast(note);
                 }
             }
-            AppEvent::UpdaterRestart => self.restart_app(),
+            AppEvent::UpdaterRestart => self.restart_for_update(),
             AppEvent::InstallFinished(res) => {
                 if let Err(e) = &res {
                     crate::app_info::log_write(&format!("wizard install error: {}", e));

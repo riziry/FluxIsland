@@ -404,6 +404,79 @@ pub fn slice(s: &AppSettings) -> (f64, Value) {
 mod tests {
     use super::*;
 
+    /// Every QML file under qml/, with its path relative to the repository.
+    fn qml_files() -> Vec<(String, String)> {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().map_or(false, |x| x == "qml") {
+                    out.push(p);
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut paths = Vec::new();
+        walk(&root.join("qml"), &mut paths);
+        paths
+            .into_iter()
+            .map(|p| {
+                let rel = p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                (rel, std::fs::read_to_string(&p).unwrap())
+            })
+            .collect()
+    }
+
+    /// Animation in QML goes through `Motion`, so the speed setting, "Off", the config file's
+    /// lengths and each moment's pace and curve reach it: no length in plain numbers, no curve
+    /// picked by hand (Easing.Linear excepted: clocks run at an even pace). A line that has a
+    /// reason to differ says so with `// motion: fixed …`.
+    #[test]
+    fn qml_animations_go_through_motion() {
+        let bare_ms = regex::Regex::new(r"(^|[{;]\s*)duration:\s*\d").unwrap();
+        let bare_curve = regex::Regex::new(r"easing\.type:\s*Easing\.([A-Za-z]+)").unwrap();
+        let mut found = Vec::new();
+        for (path, text) in qml_files() {
+            if path.ends_with("components/Motion.qml") {
+                continue;
+            }
+            for (i, line) in text.lines().enumerate() {
+                if line.contains("motion: fixed") {
+                    continue;
+                }
+                let code = line.trim_start();
+                if bare_ms.is_match(code) {
+                    found.push(format!("{}:{}: a length in plain ms (use Motion.ms / a tier / Motion.dur): {}", path, i + 1, code));
+                }
+                for c in bare_curve.captures_iter(code) {
+                    if &c[1] != "Linear" {
+                        found.push(format!("{}:{}: Easing.{} picked by hand (use a Motion curve): {}", path, i + 1, &c[1], code));
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "\n{}", found.join("\n"));
+    }
+
+    /// A moment QML asks for by name exists: a misspelled one quietly plays with the defaults and
+    /// ignores the user's switch and the config file.
+    #[test]
+    fn qml_asks_only_for_moments_that_exist() {
+        let call = regex::Regex::new(r#"Motion\.(enabled|dur|paced|pace|curve|curveSet|style|strength)\("([^"]+)""#).unwrap();
+        let mut found = Vec::new();
+        for (path, text) in qml_files() {
+            for (i, line) in text.lines().enumerate() {
+                for c in call.captures_iter(line) {
+                    if !MOMENTS.iter().any(|m| m.name == &c[2]) {
+                        found.push(format!("{}:{}: no moment called \"{}\"", path, i + 1, &c[2]));
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "\n{}", found.join("\n"));
+    }
+
     fn with(lines: &[(&str, &str)]) -> AppSettings {
         let mut s = AppSettings::default();
         for (k, v) in lines {

@@ -578,6 +578,8 @@ Inside the core, each subsystem (toasts, media, lyrics, timer, weather, AI chat,
 | A hotkey doesn't work | Another app owns it. Settings → Shortcuts shows it in red; pick another combination. |
 | AI says "not signed in" | Settings → AI chat → Sign in, or *Check now* after signing in. |
 | Wallhaven NSFW shows nothing | Add the API key and allow NSFW in your Wallhaven account. |
+| "Flux Island closed unexpectedly" | It crashed. Windows starts it again by itself (if it had run a minute). What happened is in `error.log`: the `CRASH` or `PANIC` line is what an issue needs. A crash dump is in the `crashes` folder too; it can hold bits of what was on screen (a notification, a song title), so share it only privately. |
+| "The update to v… didn't start" | The new version couldn't start on this PC, so the island put the previous one back. `error.log` says why; About still offers the update, so you can try again. |
 | The build can't find Qt | Set `QT_DIR` and `MINGW_BIN` (see [Prerequisites](#prerequisites)). |
 | Something else | Set `FLUX_DEBUG=1`, reproduce it, and look at `%APPDATA%\FluxIsland\error.log`. For UI problems, also set `FLUX_QML_LOG` to a file path to capture every QML message. |
 
@@ -593,6 +595,7 @@ Inside the core, each subsystem (toasts, media, lyrics, timer, weather, AI chat,
 - `notifications.json` and the `notify-icons` folder: the notification center's list and the apps' icons. Settings → Notifications → Clear empties it.
 - `ai-chat.json`: the current AI conversation.
 - `error.log`: errors, plus debug logs when `FLUX_DEBUG=1`.
+- `crashes`: a small crash dump for each of the last three crashes (`last-crash.txt` is the note the next start shows).
 
 Downloaded wallpapers go to your wallpaper folder (by default `Pictures\Wallpapers`).
 

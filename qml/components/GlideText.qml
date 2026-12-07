@@ -84,7 +84,7 @@ Item {
             target: gt; property: "offset"; from: 0; to: -gt.overflow
             duration: Motion.dur(gt.moment, Math.max(1100, gt.overflow * 28)); easing.type: Motion.wave
         }
-        PauseAnimation { duration: 1500 }
+        PauseAnimation { duration: Motion.dur(gt.moment, 1500) }
         NumberAnimation {
             target: gt; property: "offset"; to: 0
             duration: Motion.dur(gt.moment, Math.max(650, gt.overflow * 12)); easing.type: Motion.wave

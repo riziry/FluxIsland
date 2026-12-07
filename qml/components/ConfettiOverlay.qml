@@ -53,18 +53,18 @@ Item {
                     NumberAnimation {
                         target: piece; property: "x"
                         from: model.sx; to: model.sx + model.dx
-                        duration: model.dur; easing.type: Easing.OutQuad
+                        duration: model.dur; easing.type: Easing.OutQuad // motion: fixed (a throw: the curve is the physics)
                     }
                     SequentialAnimation {
                         NumberAnimation {
                             target: piece; property: "y"
                             from: model.sy; to: model.sy + model.peakY
-                            duration: model.dur * 0.28; easing.type: Easing.OutQuad
+                            duration: model.dur * 0.28; easing.type: Easing.OutQuad // motion: fixed (rising, slowed by gravity)
                         }
                         NumberAnimation {
                             target: piece; property: "y"
                             to: model.sy + model.endY
-                            duration: model.dur * 0.72; easing.type: Easing.InQuad
+                            duration: model.dur * 0.72; easing.type: Easing.InQuad // motion: fixed (falling, sped up by gravity)
                         }
                     }
                     NumberAnimation {

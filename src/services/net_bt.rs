@@ -2,7 +2,6 @@
 use crate::services::{AppEvent, EventSink};
 use regex::Regex;
 use std::collections::HashMap;
-use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -107,15 +106,14 @@ fn probe_network() -> (String, String) {
 }
 
 fn query_wifi_ssid() -> String {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let Ok(out) = Command::new("netsh")
-        .args(["wlan", "show", "interfaces"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-    else {
+    // (netsh answers at once, unless the WLAN service is stuck: then the network watcher would be)
+    let Ok(out) = crate::proc::output_with_timeout(
+        Command::new("netsh").args(["wlan", "show", "interfaces"]),
+        Duration::from_secs(5),
+    ) else {
         return String::new();
     };
-    let text = String::from_utf8_lossy(&out.stdout);
+    let text = out.stdout_text();
     if let Ok(re) = Regex::new(r"(?m)^\s*SSID\s*:\s*(.+)$") {
         if let Some(cap) = re.captures(&text) {
             return cap[1].trim().to_string();

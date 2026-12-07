@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// How long a CLI may stay silent (no line at all) while answering before it's taken as stuck:
+/// they print as they work, so this is far beyond a slow answer.
+const STALL_MS: u64 = 5 * 60 * 1000;
+
 // ============================================================================
 // CLI Streaming (claude / codex / agy)
 // ============================================================================
@@ -242,9 +246,32 @@ pub(super) fn chat_cli(
     let mut got_text = false;
     let mut cli_err: Option<String> = None;
 
+    // A CLI that goes quiet for good (stuck on the network, or waiting on a question it never
+    // shows) is stopped after STALL_MS without a line, and the chat says so, instead of
+    // "thinking" until someone presses Stop.
+    let started = std::time::Instant::now();
+    let last_word = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let stalled = std::sync::Arc::new(AtomicBool::new(false));
+    let reading = std::sync::Arc::new(AtomicBool::new(true));
+    {
+        let (last_word, stalled, reading, pid) = (last_word.clone(), stalled.clone(), reading.clone(), child.id());
+        thread::spawn(move || {
+            while reading.load(Ordering::SeqCst) {
+                thread::sleep(std::time::Duration::from_secs(1));
+                let quiet = started.elapsed().as_millis() as u64 - last_word.load(Ordering::SeqCst);
+                if reading.load(Ordering::SeqCst) && quiet > STALL_MS {
+                    stalled.store(true, Ordering::SeqCst);
+                    crate::proc::kill_tree(pid);
+                    return;
+                }
+            }
+        });
+    }
+
     if let Some(so) = child.stdout.take() {
         let rd = BufReader::new(so);
         for line_res in rd.lines() {
+            last_word.store(started.elapsed().as_millis() as u64, Ordering::SeqCst);
             if cancelled.load(Ordering::SeqCst) {
                 break;
             }
@@ -386,11 +413,22 @@ pub(super) fn chat_cli(
         }
     }
 
+    reading.store(false, Ordering::SeqCst);
     let status = child.wait().ok();
     let code = status.and_then(|s| s.code()).unwrap_or(0);
     let stderr = stderr_handle.join().unwrap_or_default();
 
     if cancelled.load(Ordering::SeqCst) {
+        return;
+    }
+
+    if stalled.load(Ordering::SeqCst) {
+        log_write(&format!("{} went quiet for {} s; stopped", cli_name(p), STALL_MS / 1000));
+        *err = Some(format!(
+            "The {} app stopped answering ({} minutes without a word), so it was stopped. Try again.",
+            cli_name(p),
+            STALL_MS / 60_000
+        ));
         return;
     }
 

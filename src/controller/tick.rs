@@ -91,6 +91,7 @@ impl QtHandler for AppController {
                 .subtitle("target\\release has a newer one: let build.bat finish (it copies the exe), then start again");
             self.post_toast(note);
         }
+        self.tell_about_last_run();
         self.push_all_slices();
         mark("first slices pushed");
     }
@@ -100,6 +101,8 @@ impl QtHandler for AppController {
             self.sched.first_tick_seen = true;
             crate::app_info::note_first_tick();
             mark("first tick (QML loaded, event loop running)");
+            // up: an update that put this build in place stands (and what it set aside can go)
+            crate::updater::confirm_update();
         }
         self.drain_events();
         let now = Instant::now();

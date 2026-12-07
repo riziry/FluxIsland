@@ -221,11 +221,35 @@ Window {
         return false
     }
 
+    // Each section's own words: every row's title and description and every card's header, read
+    // from the sections themselves when a search starts, so a search finds a setting by what it
+    // says and not only by the keywords its section lists. sectionKey → lowercase text.
+    property var sectionText: ({})
+    onSearchingChanged: if (searching) indexSections()
+
+    function indexSections() {
+        var map = {}
+        var collect = function(item, out) {
+            if (typeof item.title === "string") out.push(item.title)
+            if (typeof item.desc === "string") out.push(item.desc)
+            if (typeof item.header === "string") out.push(item.header)
+            for (var i = 0; i < item.children.length; ++i) collect(item.children[i], out)
+        }
+        for (var i = 0; i < contentCol.children.length; ++i) {
+            var sec = contentCol.children[i]
+            if (sec.sectionKey === undefined) continue
+            var words = []
+            collect(sec, words)
+            map[sec.sectionKey] = words.join(" ").toLowerCase()
+        }
+        sectionText = map
+    }
+
     function showSec(secKey, keywords) {
         var q = searchQuery.trim().toLowerCase()
         if (q.length === 0) return currentSection === secKey
         var terms = q.split(/\s+/)
-        var hay = (secKey + " " + keywords).toLowerCase()
+        var hay = (secKey + " " + keywords + " " + (sectionText[secKey] || "")).toLowerCase()
         for (var i = 0; i < terms.length; ++i) {
             if (hay.indexOf(terms[i]) < 0) return false
         }
@@ -273,8 +297,8 @@ Window {
     // way and settles back to the item's size.
     property real hiTop: 0
     property real hiBot: 0
-    NumberAnimation { id: hiTopAnim; target: settingsWin; property: "hiTop"; easing.type: Easing.OutQuint }
-    NumberAnimation { id: hiBotAnim; target: settingsWin; property: "hiBot"; easing.type: Easing.OutQuint }
+    NumberAnimation { id: hiTopAnim; target: settingsWin; property: "hiTop"; easing.type: Motion.settle }
+    NumberAnimation { id: hiBotAnim; target: settingsWin; property: "hiBot"; easing.type: Motion.settle }
 
     function placeHighlight(animate) {
         var d = navRep.itemAt(activeIx)
@@ -416,8 +440,8 @@ Window {
 
                             SequentialAnimation {
                                 id: squishAnim
-                                NumberAnimation { target: brandPill; property: "scale"; from: 1.0; to: 1.3; duration: Motion.fast; easing.type: Easing.OutQuad }
-                                NumberAnimation { target: brandPill; property: "scale"; to: 0.92; duration: Motion.fast; easing.type: Easing.InOutQuad }
+                                NumberAnimation { target: brandPill; property: "scale"; from: 1.0; to: 1.3; duration: Motion.fast; easing.type: Motion.enter }
+                                NumberAnimation { target: brandPill; property: "scale"; to: 0.92; duration: Motion.fast; easing.type: Motion.move }
                                 NumberAnimation { target: brandPill; property: "scale"; to: 1.0; duration: Motion.fast; easing.type: Motion.pop }
                             }
 

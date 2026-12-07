@@ -209,7 +209,7 @@ Rectangle {
         property: "noteT"
         to: 0
         duration: Motion.dur("notifications", 200)
-        easing.type: Easing.InCubic
+        easing.type: Motion.exit
     }
 
     FrameAnimation {

@@ -177,11 +177,11 @@ Item {
                 SequentialAnimation {
                     id: bellSwing
                     PauseAnimation { duration: Motion.fast }
-                    NumberAnimation { target: bellIcon; property: "rotation"; to: -16; duration: Motion.ms(110); easing.type: Easing.OutQuad }
-                    NumberAnimation { target: bellIcon; property: "rotation"; to: 12; duration: Motion.ms(170); easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: bellIcon; property: "rotation"; to: -7; duration: Motion.ms(160); easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: bellIcon; property: "rotation"; to: 3; duration: Motion.ms(140); easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: bellIcon; property: "rotation"; to: 0; duration: Motion.ms(170); easing.type: Easing.OutQuad }
+                    NumberAnimation { target: bellIcon; property: "rotation"; to: -16; duration: Motion.ms(110); easing.type: Motion.enter }
+                    NumberAnimation { target: bellIcon; property: "rotation"; to: 12; duration: Motion.ms(170); easing.type: Motion.wave }
+                    NumberAnimation { target: bellIcon; property: "rotation"; to: -7; duration: Motion.ms(160); easing.type: Motion.wave }
+                    NumberAnimation { target: bellIcon; property: "rotation"; to: 3; duration: Motion.ms(140); easing.type: Motion.wave }
+                    NumberAnimation { target: bellIcon; property: "rotation"; to: 0; duration: Motion.ms(170); easing.type: Motion.enter }
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter

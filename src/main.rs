@@ -5,8 +5,10 @@
 mod ai;
 mod app_info;
 mod clipboard;
+mod compat;
 mod config;
 mod controller;
+mod crash;
 mod dragdrop;
 mod features;
 mod games;
@@ -19,6 +21,7 @@ mod markdown;
 mod migrate;
 mod motion;
 mod physics;
+mod proc;
 mod qt;
 mod services;
 mod store;
@@ -41,6 +44,21 @@ use windows::Win32::System::Threading::CreateMutexW;
 fn main() {
     app_info::mark_process_start();
     let args: Vec<String> = env::args().skip(1).collect();
+
+    // 0. `--check-package <zip> [version]`: release.bat asks whether the updater would take a zip
+    if let Some(pos) = args.iter().position(|a| a.eq_ignore_ascii_case("--check-package")) {
+        let zip = args.get(pos + 1).map(std::path::PathBuf::from).unwrap_or_default();
+        let ver = args.get(pos + 2).cloned().unwrap_or_default();
+        std::process::exit(updater::check_package_cli(&zip, &ver));
+    }
+
+    // what a crash leaves behind is written down (error.log, a minidump, a note for the next start)
+    crash::install();
+    if env::var("FLUX_DEBUG").as_deref() == Ok("1") {
+        if let Some(pos) = args.iter().position(|a| a.eq_ignore_ascii_case("--crash-test")) {
+            crash::crash_test(args.get(pos + 1).map(String::as_str).unwrap_or("panic"));
+        }
+    }
 
     // 1. `--uninstall`
     if args.iter().any(|a| a.eq_ignore_ascii_case("--uninstall")) {
@@ -89,6 +107,11 @@ fn main() {
         }
         let ok = ipc::send(&payload);
         std::process::exit(if ok { 0 } else { 1 });
+    }
+
+    // too old a Windows: say so, rather than fail on the Qt runtime with a misleading message
+    if !compat::supported_or_explain() {
+        std::process::exit(1);
     }
 
     let is_restart = args.iter().any(|a| a.eq_ignore_ascii_case("--restart"));
@@ -141,6 +164,11 @@ fn main() {
                 let _ = CloseHandle(h);
             }
         }
+    }
+    // An update was just swapped in: this process (its windows closed, the single-instance mutex
+    // let go) starts the new build and stays until it's up, to put this one back if it isn't.
+    if ctrl.restarting_for_update() {
+        updater::relaunch_and_watch(Duration::from_secs(90));
     }
     std::process::exit(code);
 }

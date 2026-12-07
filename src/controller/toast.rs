@@ -110,6 +110,32 @@ impl AppController {
     }
 
     /// The welcome toast ("Good evening, Alex"), at start or from Settings' preview.
+    /// At start: the last run ended in a crash, or an update was rolled back because the new build
+    /// couldn't start. Said once; the details are in error.log (Settings → Advanced → data folder).
+    pub fn tell_about_last_run(&mut self) {
+        let app = crate::app_info::APP_NAME;
+        if let Some(v) = crate::updater::take_rolled_back() {
+            let note = ToastEvent::system("update-rolled-back", PRI_SYSTEM, 9000)
+                .queueable()
+                .glyph("\u{E7BA}")
+                .accent(self.accent())
+                .title(format!("The update to v{} didn't start", v))
+                .subtitle(format!("So v{} is back. What happened is in error.log", crate::app_info::VERSION))
+                .on_click(ToastAction::OpenSettings("advanced"));
+            self.post_toast(note);
+        } else if let Some((when, what)) = crate::crash::take_last_crash() {
+            crate::app_info::log_write(&format!("(the last run ended in a crash, {}: {})", when, what));
+            let note = ToastEvent::system("last-crash", PRI_SYSTEM, 8000)
+                .queueable()
+                .glyph("\u{E7BA}")
+                .accent(self.accent())
+                .title(format!("{} closed unexpectedly", app))
+                .subtitle(format!("At {}. What happened is in error.log", crate::crash::friendly_when(&when)))
+                .on_click(ToastAction::OpenSettings("advanced"));
+            self.post_toast(note);
+        }
+    }
+
     pub fn preview_welcome(&mut self) {
         let dt = Local::now();
         let hr = dt.hour();

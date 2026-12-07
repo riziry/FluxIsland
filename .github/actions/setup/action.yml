@@ -1,0 +1,36 @@
+# Everything a build needs on a Windows runner: Qt 6 for MinGW and the matching MinGW (in C:\Qt,
+# where build.rs and build.ps1 look by themselves), and Rust's GNU toolchain (the bridge is built
+# with MinGW, so the Rust side links with the same toolchain).
+name: Set up Qt, MinGW and Rust
+description: Qt 6 (mingw_64) and its MinGW in C:\Qt, Rust stable-x86_64-pc-windows-gnu, caches
+runs:
+  using: composite
+  steps:
+    - name: Qt and MinGW
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ env.QT_VERSION }}
+        host: windows
+        target: desktop
+        arch: win64_mingw
+        dir: 'C:\'
+        tools: ${{ env.QT_MINGW_TOOL }},${{ env.QT_MINGW_VARIANT }}
+        cache: true
+
+    - name: Rust (GNU toolchain)
+      shell: pwsh
+      run: |
+        rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+        rustup override set stable-x86_64-pc-windows-gnu
+        # cargo test needs MinGW's dlltool on PATH
+        "C:\Qt\Tools\$env:QT_MINGW_DIR\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+    - name: Cargo cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'build.rs') }}
+        restore-keys: cargo-${{ runner.os }}-

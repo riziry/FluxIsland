@@ -27,7 +27,7 @@ use windows::Win32::Media::Audio::{
 use windows::Win32::Media::MediaFoundation::{
     IMFSensorActivitiesReport, IMFSensorActivitiesReportCallback,
     IMFSensorActivitiesReportCallback_Impl, IMFSensorActivityMonitor,
-    MFCreateSensorActivityMonitor, MFStartup, MFSTARTUP_LITE, MF_VERSION,
+    MFStartup, MFSTARTUP_LITE, MF_VERSION,
 };
 use windows::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
@@ -242,15 +242,30 @@ impl CameraWatch {
                 wake: Mutex::new(wake),
             }
             .into();
-            MFCreateSensorActivityMonitor(&cb)
-                .ok()
-                .filter(|m| m.Start().is_ok())
+            create_activity_monitor(&cb).filter(|m| m.Start().is_ok())
         };
         if monitor.is_none() {
             crate::app_info::log_trace("privacy: the camera activity monitor isn't available");
         }
         Self { monitor }
     }
+}
+
+/// `MFCreateSensorActivityMonitor`, looked up when it's needed rather than imported: it came late
+/// to Media Foundation, and an import Windows can't resolve stops the whole app from starting,
+/// where without it only the camera dot is missing.
+unsafe fn create_activity_monitor(cb: &IMFSensorActivitiesReportCallback) -> Option<IMFSensorActivityMonitor> {
+    use windows::core::{s, w, HRESULT};
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
+    type Create = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT;
+    let lib = LoadLibraryExW(w!("mfsensorgroup.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+    let create: Create = std::mem::transmute(GetProcAddress(lib, s!("MFCreateSensorActivityMonitor"))?);
+    let mut out: *mut c_void = std::ptr::null_mut();
+    create(cb.as_raw(), &mut out).ok().ok()?;
+    if out.is_null() {
+        return None;
+    }
+    Some(IMFSensorActivityMonitor::from_raw(out))
 }
 
 impl Drop for CameraWatch {

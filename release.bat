@@ -37,6 +37,14 @@ powershell -NoProfile -Command ^
   "Write-Host ('OK: ' + $z + '  (' + [math]::Round((Get-Item $z).Length/1MB,1) + ' MB)')"
 if errorlevel 1 exit /b 1
 
+rem The updater's own check on the zip just made (the same code installed copies run on a
+rem download): FluxIsland.exe, its bridge and the Qt runtime are there, and it says v%VER%.
+powershell -NoProfile -Command ^
+  "$o = Join-Path $env:TEMP 'fluxisland-check.txt';" ^
+  "$p = Start-Process (Join-Path $PWD 'target/release/FluxIsland.exe') -ArgumentList '--check-package', 'dist/FluxIsland-v%VER%.zip', '%VER%' -Wait -PassThru -NoNewWindow -RedirectStandardOutput $o;" ^
+  "Get-Content $o; Remove-Item $o; exit $p.ExitCode"
+if errorlevel 1 (echo The zip would not pass the updater's check. Not releasing. & exit /b 1)
+
 rem The single-file installer: the zip above, built into dist\FluxIsland-Setup-v<version>.exe
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" setup || exit /b 1
 

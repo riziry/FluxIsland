@@ -96,7 +96,7 @@ Rectangle {
                     running: pill.busy && pill.visible && Motion.on
                     from: 0
                     to: 360
-                    duration: 800
+                    duration: Motion.ms(800, 500)
                     loops: Animation.Infinite
                 }
             }

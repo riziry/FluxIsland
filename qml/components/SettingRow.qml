@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 
 // One setting: a title, an optional one-line explanation under it, and its control on the right.
 //
 //   level      > 0 nests it under the row above (an option of that one): indented, with a guide line
 //   available  false dims it and makes it inert (the option it belongs to is off)
 //   valueText  a value shown beside the control, e.g. a slider's "1.6 s"
+//
+// While Settings searches, a row whose title or description holds a searched word is marked.
 Rectangle {
     id: sRow
     property string title: ""
@@ -19,7 +22,19 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: Math.max(level > 0 ? 40 : 44, txtCol.implicitHeight + 16)
     radius: 10
-    color: "transparent"
+
+    readonly property var host: Window.window
+    readonly property bool hit: {
+        if (!host || host.searching !== true) return false
+        var q = (host.searchQuery || "").trim().toLowerCase()
+        var hay = (title + " " + desc).toLowerCase()
+        var terms = q.split(" ")
+        for (var i = 0; i < terms.length; ++i)
+            if (terms[i].length >= 2 && hay.indexOf(terms[i]) >= 0) return true
+        return false
+    }
+    color: hit ? (Backend.theme.accentSoft || "#300a84ff") : "transparent"
+    Behavior on color { ColorAnimation { duration: Motion.fast } }
     enabled: available
     opacity: available ? 1.0 : 0.38
 

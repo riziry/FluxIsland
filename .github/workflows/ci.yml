@@ -1,0 +1,65 @@
+# Every push and pull request: the unit tests, and every Settings section, setup step and island
+# page loaded in Qt with the app's real data shapes (tools/qml-smoke), so a QML mistake fails here
+# instead of on someone's desktop.
+#
+# A version tag (v2.11.0) or a run by hand also makes the release packages with the same
+# release.bat as on a desktop (its zip checked by the updater's own --check-package) and keeps them
+# as this run's artifacts. Nothing is published: making the GitHub release stays a person's job.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Qt and its MinGW must be a pair (the Qt online installer pairs them): change them together.
+  QT_VERSION: '6.12.1'
+  QT_MINGW_TOOL: tools_mingw1510
+  QT_MINGW_VARIANT: qt.tools.win64_mingw1510
+  QT_MINGW_DIR: mingw1510_64
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Unit tests
+        run: cargo test --bin FluxIsland
+
+      - name: QML smoke test
+        run: node tools/qml-smoke/run.mjs
+
+  package:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: The tag is the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([0-9.]+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} but Cargo.toml says $v" }
+
+      - name: Release packages (release.bat)
+        shell: cmd
+        run: call release.bat
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FluxIsland-${{ github.ref_name }}
+          path: |
+            dist/FluxIsland-v*.zip
+            dist/FluxIsland-Setup-v*.exe
+          if-no-files-found: error

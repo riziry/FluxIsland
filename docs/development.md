@@ -14,6 +14,9 @@ Working on Flux Island: the edit–build–test loop, the debug switches, the te
 - [Screenshots and the video](#screenshots-and-the-video)
 - [Traps](#traps)
 - [Releasing](#releasing)
+- [Crashes](#crashes)
+- [CI](#ci)
+- [The QML smoke test](#the-qml-smoke-test)
 
 ---
 
@@ -107,6 +110,8 @@ cargo test --bin FluxIsland timer      # only tests whose name contains "timer"
 ```powershell
 $env:FLUX_WRITE_DOCS = "1"; cargo test --bin FluxIsland config_reference_is_current
 ```
+
+**`qml_animations_go_through_motion`** and **`qml_asks_only_for_moments_that_exist`** (in `src/motion.rs`) read every QML file. The first fails on a length in plain milliseconds or a curve picked by hand (`Easing.Linear` excepted: clocks run at an even pace), which would ignore the speed setting, *Off* and the config file. The second fails on a moment name that `motion::MOMENTS` doesn't have, which would quietly play with the defaults. A line with a reason to differ says so: `// motion: fixed (…)`, like the confetti's gravity curves.
 
 **Live probes** are `#[ignore]`d: they talk to the network, open a device or read what's playing. Run one by name with `-- --ignored --nocapture`:
 
@@ -202,10 +207,54 @@ Don't take Settings → About: it shows the data folder's path, with your Window
 - **Firefox (and other browsers) report the song's timeline loosely**: sometimes blank for minutes, sometimes an old position re-sent. Never read the raw timeline elsewhere; `services/media/clock.rs` (`PlayClock`) is where those reports are judged.
 - **A `color` in QML never equals a string** (`c !== "transparent"` is always true): test `c.a > 0` or use `Qt.colorEqual`.
 - **A Loader's size lags its item's**: positioning a Loader by its own `implicitWidth` causes binding loops; measure `loader.item.implicitWidth`.
+- **A Windows API newer than 1809 can't be imported.** An imported function Windows doesn't have stops the exe before `main`, with a loader error nobody can act on. Look newer ones up when they're needed (`create_activity_monitor` in `services/privacy.rs` does it for the camera monitor), so an older Windows only loses that feature. To see what the exe imports: `objdump -p FluxIsland.exe` (MinGW's). `compat.rs` turns a Windows older than 1809 away with a plain message.
+- **A helper program is waited for with a time limit**: `proc::output_with_timeout`, never `Command::output()`, which waits as long as the program takes. The AI chat's CLI is stopped after five silent minutes.
 
 ## Releasing
 
 1. Bump `version` in `Cargo.toml`: the app, the exe's version resource and the bridge all read it from there.
 2. Move the CHANGELOG's *Unreleased* notes under the new version.
-3. Run `release.bat`. It closes a running island, does a release build, checks the exe reports the new version, and writes `dist\FluxIsland-v<version>.zip` (the portable folder, with `LICENSE.txt` and the third-party notices) and `dist\FluxIsland-Setup-v<version>.exe` (the installer from `setup/`, with that zip built in).
+3. Run `release.bat`. It closes a running island, does a release build, checks the exe reports the new version, and writes `dist\FluxIsland-v<version>.zip` (the portable folder, with `LICENSE.txt` and the third-party notices) and `dist\FluxIsland-Setup-v<version>.exe` (the installer from `setup/`, with that zip built in). Before the installer, it runs the updater's own check on the zip (`FluxIsland.exe --check-package <zip> <version>`: FluxIsland.exe, the bridge and the Qt runtime are there, and the exe says that version) and stops if the zip wouldn't pass, so a release installed copies can't take never goes out. The check prints the zip's SHA-256.
 4. On GitHub, make a release tagged `v<version>` with both files. Installed copies find it through the updater (`REPO` in `src/app_info.rs`), which picks the release's `.zip`.
+
+Pushing the tag also runs CI's `package` job (below), which builds the same two files on a clean Windows runner and keeps them as the run's artifacts: a second build to compare against, or the files to attach when your own PC isn't at hand. CI checks that the tag is the version in `Cargo.toml`. It doesn't publish anything.
+
+### What the updater checks
+
+`src/updater.rs`, from *Install update* to the new version running:
+
+1. **The download.** No limit on how long it takes, only on a stalled connection (30 s without data). Its size must be the size GitHub lists for the asset, and its SHA-256 the `digest` GitHub lists (GitHub has published one for every asset since 2025; an older release without one is checked by size only, and `error.log` says so).
+2. **The package** (`check_package`, the same code as `--check-package`): complete, and stamped with the release's version, which must be newer than the running one.
+3. **The swap** (`swap_in`): every file that differs is replaced; a file in use moves aside to `.old` first. If anything fails half-way, everything moves back. What it did is written to `update-pending.txt` next to the exe.
+4. **The restart, watched.** The old process closes its windows, lets go of the single-instance lock, starts the new build and waits up to 90 s (`relaunch_and_watch`). The new build's first tick (Qt and the QML loaded) removes `update-pending.txt` (`confirm_update`), and only then are the `.old` files deleted. If the new build exits with a failure before that (it crashed, or Windows couldn't load it), the old process puts every file back from `update-pending.txt` and starts the old build again, which says *The update to v… didn't start*. That version isn't announced on the island again (About still offers it).
+
+The watcher's three outcomes (it comes up, it dies first, it quits cleanly) have tests that use real child processes (`a_new_build_that_…`).
+
+## Crashes
+
+`src/crash.rs`, installed first thing in `main`:
+
+- **A panic** (release builds abort on one) writes `PANIC v… in thread '…' at file:line: message` to `error.log`.
+- **A native crash** (an access violation in Qt, the bridge, an injected hook …) writes `CRASH v…: exception 0xC0000005 (access violation) at … in Qt6Quick.dll (+0x…)` and a minidump to `%APPDATA%\FluxIsland\crashes\` (the newest three are kept). Open it in Visual Studio or WinDbg with the matching build's files.
+- Either one leaves `last-crash.txt`: the next start shows *Flux Island closed unexpectedly* once and removes it.
+- Windows starts the island again after a crash (`RegisterApplicationRestart`), but only for a process that had run a minute, so a build that crashes at start can't loop.
+
+To see it work, crash a throwaway run: `FLUX_DEBUG=1` and `APPDATA` pointing at a scratch folder, then `FluxIsland.exe --crash-test native` (an access violation) or `--crash-test panic`. No Windows error dialog appears.
+
+## CI
+
+`.github/workflows/ci.yml`, on every push to `main`, every pull request, version tags and by hand, on `windows-latest`:
+
+- **test:** `cargo test --bin FluxIsland`, then the QML smoke test.
+- **package** (tags and by hand): `release.bat` on a clean runner, the zip checked with `--check-package`, both files kept as artifacts.
+
+The runner gets Qt and its MinGW from `jurplel/install-qt-action` into `C:\Qt`, where `build.rs` and `build.ps1` look anyway (`.github/actions/setup`). The Qt version and the MinGW tool's name are at the top of `ci.yml`: change them together, as a pair the Qt installer offers. The first run after changing them is what proves the names.
+
+## The QML smoke test
+
+`node tools/qml-smoke/run.mjs` loads the real UI (`qml/Main.qml`) in Qt offscreen, with a stand-in `Backend` filled from `dump_slices_for_qml_sims`, and drives it through every island page and overlay, the floating To-do and AI windows, every Settings section (plus a search that has to find a setting by its description), and every setup step. Any QML error fails it, with its file and line: a `TypeError` or `ReferenceError` in a binding, a binding loop, an unknown type or property, a file that doesn't load. It takes about 15 s.
+
+- `--appdata <dir>`: a copy of a data folder instead of a first start's (`<dir>\FluxIsland\settings.json` …). Your own data folder is never read.
+- `--keep`: keep the work folder (the sim and `qml.log`).
+
+A new page, section or window belongs in `tools/qml-smoke/smoke.qml`, and a new Backend invokable in the stand-in in `run.mjs`.

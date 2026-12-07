@@ -113,21 +113,26 @@ pub(super) fn resolve_cli_command(exe: &str, args: &[String]) -> Result<(String,
     }
 }
 
-pub(super) fn run_quick(exe: &str, args: &[&str], _timeout_ms: u64) -> String {
+/// Runs a CLI and returns what it printed ("" when it fails). It gets `timeout_ms`: a CLI waiting
+/// on the network or on a sign-in nobody completes used to hold the status check ("Checking…")
+/// for good.
+pub(super) fn run_quick(exe: &str, args: &[&str], timeout_ms: u64) -> String {
     let owned: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let Ok((bin, full_args)) = resolve_cli_command(exe, &owned) else {
         return String::new();
     };
     let work = ai_work_dir();
     let _ = fs::create_dir_all(&work);
-    Command::new(bin)
-        .args(full_args)
-        .current_dir(work)
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default()
+    match crate::proc::output_with_timeout(
+        Command::new(&bin).args(full_args).current_dir(work),
+        std::time::Duration::from_millis(timeout_ms),
+    ) {
+        Ok(out) => out.stdout_text(),
+        Err(e) => {
+            crate::app_info::log_write(&format!("{} {}: {}", exe, args.join(" "), e));
+            String::new()
+        }
+    }
 }
 
 pub(super) fn cli_signed_in(p: &str, exe: &str) -> bool {

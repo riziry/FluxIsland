@@ -80,6 +80,8 @@ pub struct AppController {
     rx: Receiver<AppEvent>,
     /// started by Windows (no "<name> is on" note)
     silent_start: bool,
+    /// quitting so main can start the build an update just put in place (and watch it come up)
+    update_restart: bool,
 
     svc: Services,
     shell: Shell,
@@ -125,6 +127,7 @@ impl AppController {
             svc: Services::new(),
             shell: Shell::new(),
             sched: Schedule::new(now),
+            update_restart: false,
             presence: Presence::new(),
             toasts: Toasts::new(),
             media: MediaState::new(now),
@@ -215,6 +218,19 @@ impl AppController {
             let _ = std::process::Command::new(exe).args(["--silent", "--restart"]).spawn();
         }
         qt::quit_app();
+    }
+
+    /// An update is in place: save, close, and let `main` start the new build and watch it come up
+    /// (`updater::relaunch_and_watch`), so a build that can't start is rolled back.
+    pub fn restart_for_update(&mut self) {
+        self.store.save_settings();
+        self.store.save_todos();
+        self.update_restart = true;
+        qt::quit_app();
+    }
+
+    pub fn restarting_for_update(&self) -> bool {
+        self.update_restart
     }
 
     fn quit(&mut self) {
