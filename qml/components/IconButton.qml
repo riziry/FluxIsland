@@ -38,6 +38,57 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: btn.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: if (btn.enabled) btn.clicked()
+        onClicked: {
+            tipDelay.stop()
+            btn.tipShown = false
+            if (btn.enabled) btn.clicked()
+        }
+        onContainsMouseChanged: {
+            if (containsMouse && btn.tooltipText.length > 0) {
+                tipDelay.restart()
+            } else {
+                tipDelay.stop()
+                btn.tipShown = false
+            }
+        }
+    }
+
+    // `tooltipText`: a small label under the button after a short rest of the pointer (above it with
+    // `tooltipAbove`), so an icon-only button can say what it does
+    property bool tooltipAbove: false
+    property int tooltipAlign: 0
+    property bool tipShown: false
+    Timer {
+        id: tipDelay
+        interval: 520
+        onTriggered: btn.tipShown = ma.containsMouse
+    }
+    Rectangle {
+        id: tip
+        visible: opacity > 0.01
+        opacity: btn.tipShown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Motion.fast; easing.type: Motion.enter } }
+        z: 100
+        // -1: starts at the button's left edge, 1: ends at its right edge (near a container's side), 0: centred
+        x: btn.tooltipAlign > 0 ? parent.width - width : (btn.tooltipAlign < 0 ? 0 : (parent.width - width) / 2)
+        y: btn.tooltipAbove ? -height - 6 + (btn.tipShown ? 0 : 3) : parent.height + 6 - (btn.tipShown ? 0 : 3)
+        Behavior on y { NumberAnimation { duration: Motion.normal; easing.type: Motion.enter } }
+        // undo the button's own hover scale, so the label stays crisp
+        scale: 1 / Math.max(0.01, btn.scale)
+        width: tipTxt.implicitWidth + 16
+        height: 22
+        radius: 11
+        color: Backend.theme.surface || "#0b0b0d"
+        border.width: 1
+        border.color: Backend.theme.hairline || "#24ffffff"
+        Text {
+            id: tipTxt
+            anchors.centerIn: parent
+            text: btn.tooltipText
+            font.family: Backend.theme.fontFamily || "Segoe UI"
+            font.pixelSize: 11
+            font.weight: Font.Medium
+            color: Backend.theme.text || "#f5f5f7"
+        }
     }
 }

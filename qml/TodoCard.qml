@@ -50,36 +50,28 @@ Item {
             GradientStop { position: 0.0; color: Backend.theme.fillStart || Backend.theme.island || "#08080a" }
             GradientStop { position: 1.0; color: Backend.theme.fillEnd || Backend.theme.island || "#08080a" }
         }
-        border.width: 1
-        border.color: Backend.theme.hairline || "#22ffffff"
+
+        // the hairline lies on the fill (a Rectangle's own border is cut out of its fill: see-through,
+        // it showed the desktop behind the window)
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            topLeftRadius: card.radiusTL
+            topRightRadius: card.radiusTR
+            bottomLeftRadius: card.radiusBL
+            bottomRightRadius: card.radiusBR
+            border.width: 1
+            border.color: Backend.theme.hairline || "#22ffffff"
+        }
     }
 
     // Tuck hint: a soft accent wash and bar on the side that is pressed against the screen edge
-    Item {
+    TuckHint {
         anchors.fill: parent
         anchors.topMargin: card.radius
         anchors.bottomMargin: card.radius
+        edge: card.hintEdge
         opacity: card.hintOpacity * card.surfaceOpacity
-        visible: opacity > 0.003
-
-        Rectangle {
-            width: 22
-            height: parent.height
-            x: card.hintEdge === 1 ? parent.width - width : 0
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: card.hintEdge === 1 ? "transparent" : (Backend.theme.accentSoft || "#2e0a84ff") }
-                GradientStop { position: 1.0; color: card.hintEdge === 1 ? (Backend.theme.accentSoft || "#2e0a84ff") : "transparent" }
-            }
-        }
-        Rectangle {
-            width: 3
-            height: Math.max(0, parent.height - 32)
-            radius: 1.5
-            anchors.verticalCenter: parent.verticalCenter
-            x: card.hintEdge === 1 ? parent.width - width - 5 : 5
-            color: Backend.theme.accent || "#0a84ff"
-        }
     }
 
     Item {

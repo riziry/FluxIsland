@@ -345,6 +345,28 @@ pub struct AppSettings {
     pub todo_tuck_x: i32,
     #[serde(rename = "TodoTuckY")]
     pub todo_tuck_y: i32,
+    /// Floating always-on-top AI chat window (popped out of the island). Logical px; x/y of -1 =
+    /// not placed yet (the window picks a spot near the top-right).
+    #[serde(rename = "AiFloat")]
+    pub ai_float: bool,
+    #[serde(rename = "AiFloatX")]
+    pub ai_float_x: i32,
+    #[serde(rename = "AiFloatY")]
+    pub ai_float_y: i32,
+    #[serde(rename = "AiFloatW")]
+    pub ai_float_w: i32,
+    #[serde(rename = "AiFloatH")]
+    pub ai_float_h: i32,
+    /// The floating AI chat is tucked into a tab on a screen edge (0 left, 1 right); x/y is the
+    /// tab's top-left in logical px (re-snapped to the edge on load).
+    #[serde(rename = "AiTucked")]
+    pub ai_tucked: bool,
+    #[serde(rename = "AiTuckEdge")]
+    pub ai_tuck_edge: i32,
+    #[serde(rename = "AiTuckX")]
+    pub ai_tuck_x: i32,
+    #[serde(rename = "AiTuckY")]
+    pub ai_tuck_y: i32,
     #[serde(rename = "WallhavenBlurNsfw")]
     pub wallhaven_blur_nsfw: bool,
     #[serde(rename = "WallhavenPurityBits", deserialize_with = "null_default")]
@@ -544,6 +566,15 @@ impl Default for AppSettings {
             todo_tuck_edge: 1,
             todo_tuck_x: -1,
             todo_tuck_y: -1,
+            ai_float: false,
+            ai_float_x: -1,
+            ai_float_y: -1,
+            ai_float_w: 428,
+            ai_float_h: 588,
+            ai_tucked: false,
+            ai_tuck_edge: 1,
+            ai_tuck_x: -1,
+            ai_tuck_y: -1,
             wallhaven_blur_nsfw: true,
             wallhaven_purity_bits: String::new(),
             wallhaven_atleast: "1920x1080".to_string(),

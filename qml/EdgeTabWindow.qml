@@ -2,15 +2,19 @@ import QtQuick
 import "components"
 import QtQuick.Window
 
-// The tucked To-do on a screen edge. Peeks out a few px on hover; a click, or a pull away from the
-// edge, opens the list again; a drag along the edge slides the tab to another height.
+// A floating window (To-do, AI chat) tucked into a screen edge. Peeks out a few px on hover; a click,
+// or a pull away from the edge, opens the window again; a drag along the edge slides the tab to
+// another height.
 //
-// Shown and hidden only by TodoFloatWindow, in step with TodoMorphOverlay: it appears with its face
-// hidden at the spot the card is about to land on, and goes blank for a frame before hiding (so the
-// next show never flashes an old frame).
+// Shown and hidden only by its floating window, in step with CardMorphOverlay: it appears with its
+// face hidden at the spot the card is about to land on, and goes blank for a frame before hiding (so
+// the next show never flashes an old frame).
 Window {
     id: tabWin
     property var morph: null
+    // what it stands for: "todo" | "ai" (see EdgeTabFace)
+    property string kind: "todo"
+    property bool unread: false
     property int edge: 1
     readonly property real faceW: 34
     readonly property real faceH: 116
@@ -37,8 +41,8 @@ Window {
     height: faceH
     visible: false
     color: "transparent"
-    objectName: "todoTabWindow"
-    title: "To-do tab"
+    objectName: kind === "ai" ? "aiTabWindow" : "todoTabWindow"
+    title: kind === "ai" ? "AI chat tab" : "To-do tab"
     // never takes focus: it is a handle, not a place to type
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
     transientParent: null
@@ -125,8 +129,10 @@ Window {
         NumberAnimation { duration: Motion.ms(200); easing.type: Motion.enter }
     }
 
-    TodoTabFace {
+    EdgeTabFace {
         id: face
+        kind: tabWin.kind
+        unread: tabWin.unread
         edge: tabWin.edge
         width: tabWin.faceW + tabWin.peekShown
         height: tabWin.faceH

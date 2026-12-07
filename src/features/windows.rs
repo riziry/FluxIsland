@@ -19,6 +19,9 @@ pub struct AuxWindows {
     todo_float_from_island: bool,
     /// Bumped to make the floating To-do window come forward (asked for while it's popped out).
     todo_float_ping: u32,
+    /// The same two for the floating AI chat window.
+    ai_float_from_island: bool,
+    ai_float_ping: u32,
 }
 
 /// The Settings section for a name: the sidebar's keys, plus older names and the words people
@@ -51,6 +54,8 @@ impl AuxWindows {
             wizard_step: 0,
             todo_float_from_island: false,
             todo_float_ping: 0,
+            ai_float_from_island: false,
+            ai_float_ping: 0,
         }
     }
 
@@ -105,6 +110,14 @@ impl AuxWindows {
         self.todo_float_from_island = on;
     }
 
+    pub fn ping_ai_float(&mut self) {
+        self.ai_float_ping = self.ai_float_ping.wrapping_add(1);
+    }
+
+    pub fn set_ai_float_from_island(&mut self, on: bool) {
+        self.ai_float_from_island = on;
+    }
+
     /// The Windows slice.
     pub fn slice(&self, upd: UpdaterSnapshot, first_run: bool) -> Value {
         let state_str = match upd.state {
@@ -123,6 +136,8 @@ impl AuxWindows {
             "wizardStep": self.wizard_step,
             "todoFloatFromIsland": self.todo_float_from_island,
             "todoFloatPing": self.todo_float_ping,
+            "aiFloatFromIsland": self.ai_float_from_island,
+            "aiFloatPing": self.ai_float_ping,
             "installed": installer::is_installed(),
             "runningInstalled": installer::running_installed(),
             "installDir": installer::install_dir().to_string_lossy(),

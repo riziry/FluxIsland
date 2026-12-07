@@ -3,8 +3,8 @@ import QtQuick.Window
 import QtQuick.Effects
 import "components"
 
-// Carries the To-do card between the island, its floating window and its edge tab
-// ("container transform").
+// Carries a floating card between the island, its window and its edge tab ("container transform"):
+// the To-do list (all four trips) and the AI chat (tuck / untuck).
 //
 // Moving a native window frame by frame judders (the compositor moves the window and Qt redraws its
 // content out of step), so the card never travels as a window. It travels inside this see-through,
@@ -18,6 +18,9 @@ import "components"
 //   in:     floating window ──► island pill    (content fades first; the island gulps it)
 //   tuck:   floating window ──► edge tab       (may carry the speed of a fling)
 //   untuck: edge tab ──► floating window
+//
+// The To-do card is rebuilt live in flight (it is light). The AI chat is not (a whole thread of
+// Markdown): it rides as a picture of its window's content, taken just before the trip (`snap`).
 Window {
     id: morph
     property var island: null
@@ -25,6 +28,45 @@ Window {
     readonly property real animScale: Motion.scale
     readonly property bool springy: Motion.springy
     readonly property bool busy: mode !== ""
+
+    // whose card is in flight: "todo" | "ai"
+    property string kind: "todo"
+
+    // Where each window's edge tab sits ({kind: {x, y, w, h, edge}}, global logical px), so a tab
+    // tucked onto an edge that already has the other one sets down beside it, not on top of it
+    property var tabSpots: ({})
+    function noteTab(k, r, edge) {
+        var m = tabSpots
+        m[k] = { x: r.x, y: r.y, w: r.w, h: r.h, edge: edge }
+        tabSpots = m
+    }
+    function dropTab(k) {
+        var m = tabSpots
+        delete m[k]
+        tabSpots = m
+    }
+    // `y` for a tab of height `h` at `x` on `edge`, moved clear of the other tabs there (below one
+    // when there is room, else above it), inside the work area `info`
+    function clearOfTabs(k, edge, x, y, h, info) {
+        var gap = 8
+        var lo = info.ay + 8, hi = info.ay + info.ah - h - 8
+        for (var other in tabSpots) {
+            if (other === k) continue
+            var o = tabSpots[other]
+            if (!o || o.edge !== edge || Math.abs(o.x - x) > 4) continue
+            if (y < o.y + o.h + gap && y + h + gap > o.y) {
+                var below = o.y + o.h + gap
+                var above = o.y - h - gap
+                var preferBelow = y + h * 0.5 >= o.y + o.h * 0.5
+                if ((preferBelow && below <= hi) || above < lo) y = Math.min(below, hi)
+                else y = Math.max(above, lo)
+            }
+        }
+        return y
+    }
+    // AI: the picture of the chat (an ItemGrabResult's url), and the tab's reply dot
+    property url snap: ""
+    property bool tabUnread: false
 
     property string mode: ""
     property bool armed: false
@@ -100,7 +142,7 @@ Window {
     }
     function call(fn) {
         if (typeof fn === "function") {
-            try { fn() } catch (e) { console.warn("todo morph:", e) }
+            try { fn() } catch (e) { console.warn("card morph:", e) }
         }
     }
     function islandScreen() {
@@ -171,6 +213,11 @@ Window {
         : mode === "in" ? ss(0.0, 0.18, p) * (1.0 - ss(0.5, 0.85, p))
         : mode === "tuck" ? ss(0.0, 0.2, p) * (1.0 - ss(0.6, 0.95, p)) * 0.8
         : 0.0
+    // The AI window's card always casts a shadow: it is carried off with the card and set down
+    // with it (the tab has none)
+    readonly property real restA: kind !== "ai" ? 0.0
+        : mode === "tuck" ? 1.0 - ss(0.15, 0.8, meet)
+        : mode === "untuck" ? ss(0.4, 0.95, meet) : 0.0
 
     function currentShape() {
         return { x: frameX + curX, y: frameY + curY, w: curW, h: curH,
@@ -179,7 +226,8 @@ Window {
 
     // ---- hand-offs ------------------------------------------------------------------------------
     // a, b: shapes in global logical px. v0: initial travel speed (progress / s), e.g. a fling.
-    function begin(m, a, b, lw, lh, listY, v0) {
+    // opts: {kind, snap, unread} for a card other than the To-do list.
+    function begin(m, a, b, lw, lh, listY, v0, opts) {
         var M = 56
         var s = screenOf(b)
         var l = Math.max(s.x, Math.floor(Math.min(a.x, b.x) - M))
@@ -204,6 +252,10 @@ Window {
         releaseTimer.stop()
         releaseWatchdog.stop()
         coverTimer.stop()
+        // before `mode`: that starts the carried card, which is built for its kind
+        kind = (opts && opts.kind) || "todo"
+        snap = (opts && opts.snap) || ""
+        tabUnread = (opts && opts.unread) || false
         mode = m
         morph.setGeometry(l, t, Math.max(1, r - l), Math.max(1, btm - t))
         Backend.raiseOverlayWindow(morph)
@@ -249,27 +301,28 @@ Window {
     }
 
     // Floating window → edge tab. `from` is the card as it looks (it may be squeezed by the tuck
-    // hint); v0 carries a fling's speed into the flight.
-    function tuck(from, tab, edge, v0, listY, hinted, covered, arrive) {
+    // hint); v0 carries a fling's speed into the flight. opts (AI chat): {kind, snap, radius}.
+    function tuck(from, tab, edge, v0, listY, hinted, covered, arrive, opts) {
         if (busy && !arrived) return false
         tabEdge = edge
         tabW = tab.w
         tabH = tab.h
         tuckHint = hinted
-        begin("tuck", roundRect(from, 16), tabShape(tab, edge), from.layoutW, from.layoutH, listY, v0)
+        begin("tuck", roundRect(from, (opts && opts.radius) || 16), tabShape(tab, edge),
+              from.layoutW, from.layoutH, listY, v0, opts)
         onCovered = covered
         onArrive = arrive
         return true
     }
 
-    // Edge tab → floating window
-    function untuck(tab, to, edge, covered, arrive) {
+    // Edge tab → floating window. opts (AI chat): {kind, snap, radius, unread}.
+    function untuck(tab, to, edge, covered, arrive, opts) {
         if (busy && !arrived) return false
         tabEdge = edge
         tabW = 34
         tabH = 116
         tuckHint = false
-        begin("untuck", tabShape(tab, edge), roundRect(to, 16), to.w, to.h, 0, 0)
+        begin("untuck", tabShape(tab, edge), roundRect(to, (opts && opts.radius) || 16), to.w, to.h, 0, 0, opts)
         onCovered = covered
         onArrive = arrive
         return true
@@ -384,7 +437,7 @@ Window {
 
     // ---- the card in flight -----------------------------------------------------------------------
     RectangularShadow {
-        visible: morph.busy && morph.liftA > 0.01
+        visible: morph.busy && opacity > 0.01
         x: morph.curX
         y: morph.curY
         width: morph.curW
@@ -396,7 +449,25 @@ Window {
         blur: 30
         offset: Qt.vector2d(0, 12)
         color: "#8c000000"
-        opacity: morph.liftA
+        // (the AI card's own shadow stands in for most of it)
+        opacity: morph.liftA * (1.0 - morph.restA)
+    }
+
+    // the AI window's resting shadow, as its card casts it (see AiFloatWindow)
+    RectangularShadow {
+        visible: morph.busy && morph.restA > 0.01
+        x: morph.curX
+        y: morph.curY + 6
+        width: morph.curW
+        height: Math.max(1, morph.curH - 6)
+        topLeftRadius: morph.curTL
+        topRightRadius: morph.curTR
+        bottomLeftRadius: morph.curBL
+        bottomRightRadius: morph.curBR
+        blur: 26
+        spread: -2
+        color: "#8c000000"
+        opacity: morph.restA
     }
 
     Loader {
@@ -406,36 +477,141 @@ Window {
         y: morph.curY
         width: morph.curW
         height: morph.curH
-        sourceComponent: Component {
-            Item {
-                TodoCard {
-                    anchors.fill: parent
-                    layoutWidth: morph.layoutW
-                    layoutHeight: morph.layoutH
-                    radiusTL: morph.curTL
-                    radiusTR: morph.curTR
-                    radiusBL: morph.curBL
-                    radiusBR: morph.curBR
-                    surfaceOpacity: morph.surfaceA
-                    headerOpacity: morph.headerA
-                    bodyOpacity: morph.bodyA
-                    hintEdge: morph.tabEdge
-                    hintOpacity: morph.hintA
-                    animateList: false
-                    initialListY: morph.startListY
+        sourceComponent: morph.kind === "ai" ? aiCarried : todoCarried
+    }
+
+    // the tab's face, laid out at the tab's size and scaled into the shape
+    component CarriedFace: EdgeTabFace {
+        width: morph.tabW
+        height: morph.tabH
+        anchors.centerIn: parent
+        scale: Math.min(parent.width / Math.max(1, width), parent.height / Math.max(1, height))
+        edge: morph.tabEdge
+        showSurface: false
+        faceOpacity: morph.tabA
+        visible: morph.tabA > 0.003
+    }
+
+    Component {
+        id: todoCarried
+        Item {
+            TodoCard {
+                anchors.fill: parent
+                layoutWidth: morph.layoutW
+                layoutHeight: morph.layoutH
+                radiusTL: morph.curTL
+                radiusTR: morph.curTR
+                radiusBL: morph.curBL
+                radiusBR: morph.curBR
+                surfaceOpacity: morph.surfaceA
+                headerOpacity: morph.headerA
+                bodyOpacity: morph.bodyA
+                hintEdge: morph.tabEdge
+                hintOpacity: morph.hintA
+                animateList: false
+                initialListY: morph.startListY
+            }
+            CarriedFace { kind: "todo" }
+        }
+    }
+
+    // The AI chat: its window's card (fill, hairline, glass sheen) bent into the current shape, with
+    // the picture of its header and thread laid out at the window's size and scaled with the card
+    Component {
+        id: aiCarried
+        Item {
+            id: aiCard
+            readonly property real headerH: 40
+
+            Rectangle {
+                anchors.fill: parent
+                opacity: morph.surfaceA
+                visible: opacity > 0.003
+                topLeftRadius: morph.curTL
+                topRightRadius: morph.curTR
+                bottomLeftRadius: morph.curBL
+                bottomRightRadius: morph.curBR
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Backend.theme.fillStart || Backend.theme.island || "#08080a" }
+                    GradientStop { position: 1.0; color: Backend.theme.fillEnd || Backend.theme.island || "#08080a" }
                 }
-                // the tab's face, laid out at the tab's size and scaled into the shape
-                TodoTabFace {
-                    width: morph.tabW
-                    height: morph.tabH
-                    anchors.centerIn: parent
-                    scale: Math.min(parent.width / Math.max(1, width), parent.height / Math.max(1, height))
-                    edge: morph.tabEdge
-                    showSurface: false
-                    faceOpacity: morph.tabA
-                    visible: morph.tabA > 0.003
+                // the hairline lies on the fill, as on the window's card
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    topLeftRadius: morph.curTL
+                    topRightRadius: morph.curTR
+                    bottomLeftRadius: morph.curBL
+                    bottomRightRadius: morph.curBR
+                    border.width: 1
+                    border.color: Backend.theme.hairline || "#22ffffff"
                 }
             }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                opacity: morph.surfaceA
+                visible: opacity > 0.003
+                topLeftRadius: Math.max(0, morph.curTL - 1)
+                topRightRadius: Math.max(0, morph.curTR - 1)
+                bottomLeftRadius: Math.max(0, morph.curBL - 1)
+                bottomRightRadius: Math.max(0, morph.curBR - 1)
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#10ffffff" }
+                    GradientStop { position: Math.min(1, 10 / Math.max(1, aiCard.height)); color: "#00ffffff" }
+                }
+            }
+            TuckHint {
+                anchors.fill: parent
+                anchors.topMargin: 18
+                anchors.bottomMargin: 18
+                edge: morph.tabEdge
+                opacity: morph.hintA * morph.surfaceA
+            }
+
+            Item {
+                anchors.fill: parent
+                clip: true
+
+                Item {
+                    width: morph.layoutW
+                    height: morph.layoutH
+                    transformOrigin: Item.TopLeft
+                    scale: morph.layoutW > 0 ? aiCard.width / morph.layoutW : 1.0
+
+                    // header and thread fade on their own beats, like the To-do card's
+                    Item {
+                        width: parent.width
+                        height: aiCard.headerH
+                        clip: true
+                        opacity: morph.headerA
+                        visible: opacity > 0.003
+                        Image {
+                            width: morph.layoutW
+                            height: morph.layoutH
+                            source: morph.snap
+                            smooth: true
+                        }
+                    }
+                    Item {
+                        y: aiCard.headerH
+                        width: parent.width
+                        height: Math.max(0, parent.height - aiCard.headerH)
+                        clip: true
+                        opacity: morph.bodyA
+                        visible: opacity > 0.003
+                        Image {
+                            y: -aiCard.headerH
+                            width: morph.layoutW
+                            height: morph.layoutH
+                            source: morph.snap
+                            smooth: true
+                        }
+                    }
+                }
+            }
+            CarriedFace { kind: "ai"; unread: morph.tabUnread }
         }
     }
 }

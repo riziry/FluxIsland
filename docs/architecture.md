@@ -84,7 +84,7 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `cal:` | `calendar.rs` | select, pick (a day, in the week view), step (a week / a month), view, month, today, preview, add, edit, delete |
 | `notif:` | `calendar.rs` | open, dismiss, dismissApp, clear, seen |
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
-| `ai:` | `ai.rs` | send, cancel, newChat, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, removeImage, toggleBig, openUrl |
+| `ai:` | `ai.rs` | send, cancel, newChat, clearError, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, attachPaths (dropped on the floating window), removeImage, toggleBig, openUrl, float ({value, open}), floatGeom, tuck, untuck |
 | `game:` | `games.rs` | action, key |
 | `launcher:` | `launcher.rs` | query, moveSel, setSel, exec (-1: nothing picked), openApp, browseAll |
 | `wall:` | `wallpaper.rs` | setTab, setProvider, setSort, search, toggleCat, togglePurity, loadMore, retryOnline, downloadOnline, applyLocal, shuffleLocal, cycleFit, openFolder, browseFolder, openPage |

@@ -5,8 +5,9 @@ QtObject {
 
     property var islandWindow: IslandWindow {}
 
-    // Carries the floating To-do card between the island and its window (parked when idle)
-    property var todoMorph: TodoMorphOverlay {
+    // Carries the floating cards (To-do, AI chat) between the island, their windows and their edge
+    // tabs (parked when idle)
+    property var cardMorph: CardMorphOverlay {
         island: appRoot.islandWindow
     }
 
@@ -28,7 +29,18 @@ QtObject {
         sourceComponent: Component {
             TodoFloatWindow {
                 island: appRoot.islandWindow
-                morph: appRoot.todoMorph
+                morph: appRoot.cardMorph
+            }
+        }
+    }
+
+    // The AI chat popped out into its own always-on-top window
+    property var aiFloatLoader: Loader {
+        active: (Backend.settings.AiFloat || false)
+        sourceComponent: Component {
+            AiFloatWindow {
+                island: appRoot.islandWindow
+                morph: appRoot.cardMorph
             }
         }
     }

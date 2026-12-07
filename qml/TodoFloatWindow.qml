@@ -7,11 +7,11 @@ import QtQuick.Window
 // It shows the same TodoPage as the island (same backend list, so both stay in sync).
 //
 // Edge tuck: dragged into a screen edge (pushed past the point where it stops), or flung hard toward
-// one, it tucks into a slim "To-do" tab on that edge (TodoTabWindow); a click or a pull on the tab
+// one, it tucks into a slim "To-do" tab on that edge (EdgeTabWindow); a click or a pull on the tab
 // brings it back.
 //
 // The window itself never travels: every trip (island ⇄ window ⇄ tab) is drawn by
-// TodoMorphOverlay (`morph`), which hands over at identical pixels. Without that surface
+// CardMorphOverlay (`morph`), which hands over at identical pixels. Without that surface
 // (animations off, ...) things simply appear in place.
 Window {
     id: todoWin
@@ -72,16 +72,28 @@ Window {
     Component.onCompleted: {
         var w = s.TodoFloatW > 0 ? s.TodoFloatW : 320
         var h = s.TodoFloatH > 0 ? s.TodoFloatH : 400
-        var availW = Screen.desktopAvailableWidth
-        var availH = Screen.desktopAvailableHeight
-        w = Math.min(w, availW - 16)
-        h = Math.min(h, availH - 16)
         var px = s.TodoFloatX !== undefined ? s.TodoFloatX : -1
         var py = s.TodoFloatY !== undefined ? s.TodoFloatY : -1
-        // first time, or the saved spot is now off-screen (monitor unplugged / resolution change)
-        if (px < 0 || py < 0 || px > availW - 60 || py > availH - 40) {
-            px = availW - w - 24
-            py = 96
+        // The work area of the screen the island is on. (The whole desktop's size put a first window
+        // on whichever monitor sits furthest right, and the old "x < 0 is off-screen" test threw away
+        // every spot on a monitor left of / above the main one.)
+        var ic = island ? island.bodyGlobalRect() : null
+        var home = ic ? Backend.screenInfoAt(ic.x + ic.w * 0.5, ic.y + 4)
+                      : Backend.screenInfoAt(Screen.virtualX + 10, Screen.virtualY + 10)
+        // a saved spot still counts if its header lands on some screen's work area
+        var savedOk = false
+        if (px >= -10000 && py >= -10000 && !(px === -1 && py === -1)) {
+            var at = Backend.screenInfoAt(px + 40, py + 12)
+            savedOk = px + 40 >= at.ax && px + 40 <= at.ax + at.aw && py + 12 >= at.ay && py + 12 <= at.ay + at.ah
+        }
+        var area = savedOk ? Backend.screenInfoAt(px + 40, py + 12) : home
+        w = Math.min(w, area.aw - 16)
+        h = Math.min(h, area.ah - 16)
+        if (!savedOk) {
+            // first time, or the saved spot is gone (monitor unplugged / resolution change): near the
+            // top-right of the island's screen
+            px = area.ax + area.aw - w - 24
+            py = area.ay + 96
         }
         width = w
         height = h
@@ -120,6 +132,8 @@ Window {
             Backend.registerAuxWindow("todo", todoWin)
         }
     }
+    // closed: its tab no longer takes room on an edge
+    Component.onDestruction: if (morph) morph.dropTab("todo")
 
     // ---- hand-off with the morph surface -------------------------------------------------------
     // The morph's card sits exactly on ours: show ours, and once that frame is out, let it go.
@@ -300,6 +314,8 @@ Window {
         var fw = tab.faceW, fh = tab.faceH
         var ty = Math.max(info.ay + 8, Math.min(info.ay + info.ah - fh - 8, Math.round(centerY - fh * 0.5)))
         var tx = edge === 1 ? info.ax + info.aw - fw : info.ax
+        // beside the other window's tab if that one is on this edge already
+        if (morph) ty = Math.round(morph.clearOfTabs("todo", edge, tx, ty, fh, info))
         return { x: tx, y: ty, w: fw, h: fh }
     }
 
@@ -319,6 +335,7 @@ Window {
         tuckEdge = edge
         geomSave.stop()
         tab.place(edge, tr)
+        if (morph) morph.noteTab("todo", tr, edge)
         var ok = motionOn && morph && morph.tuck(from, tr, edge, v0, card.listContentY, hinted,
             function() { todoWin.hideAfterBlank() },
             function() { tab.reveal() })
@@ -335,7 +352,8 @@ Window {
         var e = s.TodoTuckEdge === 0 ? 0 : 1
         var tx = s.TodoTuckX !== undefined ? s.TodoTuckX : -1
         var ty = s.TodoTuckY !== undefined ? s.TodoTuckY : -1
-        var known = tx >= 0 && ty >= 0
+        // (-1, -1): never saved. A tab on a monitor left of / above the main one has negative x / y.
+        var known = !(tx === -1 && ty === -1)
         var info = known ? Backend.screenInfoAt(tx + tab.faceW * 0.5, ty + tab.faceH * 0.5)
                          : Backend.screenInfoAt(x + width * 0.5, y + height * 0.5)
         var r = tabRectOn(e, info, known ? ty + tab.faceH * 0.5 : y + height * 0.5)
@@ -343,6 +361,7 @@ Window {
         tuckEdge = e
         cardOpacity = 0
         tab.place(e, r)
+        if (morph) morph.noteTab("todo", r, e)
         tab.showNow()
     }
 
@@ -360,6 +379,7 @@ Window {
         var nx = tuckEdge === 1 ? info.ax + info.aw - w - 16 : info.ax + 16
         var ny = Math.max(info.ay + 8, Math.min(info.ay + info.ah - h - 8, Math.round(fr.y + fr.h * 0.5 - h * 0.5)))
         placed = false
+        if (morph) morph.dropTab("todo")
         x = nx
         y = ny
         placed = true
@@ -482,11 +502,13 @@ Window {
     }
 
     // The tucked state: a slim "To-do" tab on the screen edge
-    TodoTabWindow {
+    EdgeTabWindow {
         id: tab
+        kind: "todo"
         morph: todoWin.morph
         onOpenRequested: todoWin.untuck()
         onSlid: function(faceX, faceY) {
+            if (todoWin.morph) todoWin.morph.noteTab("todo", { x: faceX, y: faceY, w: tab.faceW, h: tab.faceH }, todoWin.tuckEdge)
             Backend.dispatch("todo:tuck", { edge: todoWin.tuckEdge, x: faceX, y: faceY })
         }
     }

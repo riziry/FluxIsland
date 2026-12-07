@@ -78,6 +78,14 @@ Item {
             return { d: "M5 3.5H19A1.5 1.5 0 0 1 20.5 5V19A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z", filled: false }
         case "\uE74D": case "trash":
             return { d: "M4 7H20M9 7V4.5A1 1 0 0 1 10 3.5H14A1 1 0 0 1 15 4.5V7M6.5 7L7.5 19.5A1.5 1.5 0 0 0 9 21H15A1.5 1.5 0 0 0 16.5 19.5L17.5 7", filled: false }
+        case "popout":
+            // a window with an arrow leaving it, up and to the right
+            return { d: "M10.5 4.5H6A2 2 0 0 0 4 6.5V18A2 2 0 0 0 6 20H17.5A2 2 0 0 0 19.5 18V13.5M14 4H20V10M20 4L11.5 12.5", filled: false }
+        case "dock":
+            // an arrow coming down into a box: back into the island
+            return { d: "M4 10.5V18A2 2 0 0 0 6 20H18A2 2 0 0 0 20 18V10.5M12 3V13.5M8 9.5L12 13.5L16 9.5", filled: false }
+        case "edit":
+            return { d: "M4 20H8L18.5 9.5A2.1 2.1 0 0 0 15.5 6.5L5 17ZM13.5 8.5L16.5 11.5", filled: false }
         case "\uE718": case "pin":
             return { d: "M12 17V22M8 3.5H16L14.8 10L18 13.5V15.5H6V13.5L9.2 10Z", filled: false }
         case "\uE8C8": case "copy":

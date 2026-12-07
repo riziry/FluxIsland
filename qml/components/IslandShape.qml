@@ -60,8 +60,61 @@ Item {
 
     function rr(v) { return Math.max(0.01, v) }   // PathArc dislikes a zero radius
 
-    property real shineProgress: -0.4
+    // The silhouette edge to edge (no inset): the fill and the top sheen share it.
+    component BodyPath: ShapePath {
+        strokeWidth: -1
+        strokeColor: "transparent"
+        startX: root.bl - root.ear + root.topR
+        startY: 0
+        PathLine { x: root.br + root.ear - root.topR; y: 0 }
+        // right shoulder (concave), then right top corner (convex): one of them is zero-sized
+        PathArc {
+            x: root.br - root.topR; y: root.ear
+            radiusX: root.rr(root.ear); radiusY: root.rr(root.ear)
+            direction: PathArc.Counterclockwise
+        }
+        PathArc {
+            x: root.br; y: root.ear + root.topR
+            radiusX: root.rr(root.topR); radiusY: root.rr(root.topR)
+            direction: PathArc.Clockwise
+        }
+        PathLine { x: root.br; y: root.height - root.safeR }
+        PathArc {
+            x: root.br - root.safeR; y: root.height
+            radiusX: root.rr(root.safeR); radiusY: root.rr(root.safeR)
+            direction: PathArc.Clockwise
+        }
+        PathLine { x: root.bl + root.safeR; y: root.height }
+        PathArc {
+            x: root.bl; y: root.height - root.safeR
+            radiusX: root.rr(root.safeR); radiusY: root.rr(root.safeR)
+            direction: PathArc.Clockwise
+        }
+        PathLine { x: root.bl; y: root.ear + root.topR }
+        PathArc {
+            x: root.bl + root.topR; y: root.ear
+            radiusX: root.rr(root.topR); radiusY: root.rr(root.topR)
+            direction: PathArc.Clockwise
+        }
+        PathArc {
+            x: root.bl - root.ear + root.topR; y: 0
+            radiusX: root.rr(root.ear); radiusY: root.rr(root.ear)
+            direction: PathArc.Counterclockwise
+        }
+    }
+
+    // the top sheen (fill layer only): strength 0..1 from the window, depth in px
+    property real sheen: 1.0
+    readonly property real sheenDepth: Math.max(3, Math.min(8, bodyH * 0.16))
+    readonly property real sheenAlpha: showFill ? 0.075 * Math.max(0, Math.min(1, sheen)) * Math.max(0, 1 - attC * 2) : 0
+
+    property real shineProgress: 0
     property bool shineActive: false
+    // the band: its half-width, where its middle is (it starts and ends fully off the shape) and how
+    // bright it is there
+    readonly property real shineHalf: Math.max(46, width * 0.17)
+    readonly property real shineX: -shineHalf + shineProgress * (width + shineHalf * 2)
+    readonly property real shinePeak: 0.85 * (0.35 + 0.65 * Math.sin(Math.PI * Math.max(0, Math.min(1, shineProgress))))
 
     // the light running along the border as the island opens (the `shine` moment)
     function triggerShine() {
@@ -71,14 +124,14 @@ Item {
 
     SequentialAnimation {
         id: shineAnim
-        ScriptAction { script: { root.shineProgress = -0.35; root.shineActive = true } }
+        ScriptAction { script: { root.shineProgress = 0; root.shineActive = true } }
         NumberAnimation {
             target: root
             property: "shineProgress"
-            from: -0.35
-            to: 1.35
+            from: 0
+            to: 1
             duration: Motion.dur("shine", 760, 240)
-            easing: Motion.curve("shine", Easing.InOutCubic)
+            easing: Motion.curve("shine", Easing.InOutSine)
         }
         ScriptAction { script: root.shineActive = false }
     }
@@ -136,11 +189,10 @@ Item {
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
+        visible: root.showFill
 
         // 1. Fill: pill, rounded box or notch, and every step between
-        ShapePath {
-            strokeWidth: -1
-            strokeColor: "transparent"
+        BodyPath {
             fillGradient: LinearGradient {
                 x1: 0
                 y1: root.height * 0.25
@@ -149,45 +201,27 @@ Item {
                 GradientStop { position: 0.0; color: root.showFill ? root.fillStart : "transparent" }
                 GradientStop { position: 1.0; color: root.showFill ? root.fillEnd : "transparent" }
             }
+        }
 
-            startX: root.bl - root.ear + root.topR
-            startY: 0
-            PathLine { x: root.br + root.ear - root.topR; y: 0 }
-            // right shoulder (concave), then right top corner (convex): one of them is zero-sized
-            PathArc {
-                x: root.br - root.topR; y: root.ear
-                radiusX: root.rr(root.ear); radiusY: root.rr(root.ear)
-                direction: PathArc.Counterclockwise
-            }
-            PathArc {
-                x: root.br; y: root.ear + root.topR
-                radiusX: root.rr(root.topR); radiusY: root.rr(root.topR)
-                direction: PathArc.Clockwise
-            }
-            PathLine { x: root.br; y: root.height - root.safeR }
-            PathArc {
-                x: root.br - root.safeR; y: root.height
-                radiusX: root.rr(root.safeR); radiusY: root.rr(root.safeR)
-                direction: PathArc.Clockwise
-            }
-            PathLine { x: root.bl + root.safeR; y: root.height }
-            PathArc {
-                x: root.bl; y: root.height - root.safeR
-                radiusX: root.rr(root.safeR); radiusY: root.rr(root.safeR)
-                direction: PathArc.Clockwise
-            }
-            PathLine { x: root.bl; y: root.ear + root.topR }
-            PathArc {
-                x: root.bl + root.topR; y: root.ear
-                radiusX: root.rr(root.topR); radiusY: root.rr(root.topR)
-                direction: PathArc.Clockwise
-            }
-            PathArc {
-                x: root.bl - root.ear + root.topR; y: 0
-                radiusX: root.rr(root.ear); radiusY: root.rr(root.ear)
-                direction: PathArc.Counterclockwise
+        // 1b. Glass sheen: light caught by the top of the body, fading down over a few px. It is the
+        // silhouette's own shape, so it follows the round corners and every morph; the old 1 px rim
+        // (a straight strip in IslandWindow) stopped short of the corners and read as an extra line
+        // laid on top. A notch has none: its top is the screen edge.
+        BodyPath {
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0
+                x2: 0; y2: root.sheenDepth
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, root.sheenAlpha) }
+                GradientStop { position: 0.4; color: Qt.rgba(1, 1, 1, root.sheenAlpha * 0.4) }
+                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
             }
         }
+    }
+
+    Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        visible: root.showOutline
 
         // 2. Crisp inside outline
         OutlinePath {
@@ -202,17 +236,21 @@ Item {
             }
         }
 
-        // 3. Specular shine sweep along the outline
+        // 3. Specular shine sweep along the outline: a band of light crossing left to right. The band
+        // moves (its gradient's ends travel with it) instead of its stops being squeezed against the
+        // shape's edges: clamped stops had piled up on the right side, which flared and then snapped
+        // off, and the old diagonal gradient left the light hanging in the bottom-right corner. It is
+        // dimmer at both ends of its run, so the sides glint instead of flashing.
         OutlinePath {
             strokeWidth: (root.showOutline && root.shineActive) ? 1.6 : -1
             strokeGradient: LinearGradient {
-                x1: 0
-                y1: root.height * 0.3
-                x2: root.width
-                y2: root.height * 0.7
-                GradientStop { position: Math.max(0.0, Math.min(1.0, root.shineProgress - 0.16)); color: "transparent" }
-                GradientStop { position: Math.max(0.0, Math.min(1.0, root.shineProgress)); color: "#d8ffffff" }
-                GradientStop { position: Math.max(0.0, Math.min(1.0, root.shineProgress + 0.16)); color: "transparent" }
+                x1: root.shineX - root.shineHalf
+                y1: 0
+                x2: root.shineX + root.shineHalf
+                y2: 0
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, root.shinePeak) }
+                GradientStop { position: 1.0; color: "transparent" }
             }
         }
     }

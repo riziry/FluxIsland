@@ -54,8 +54,19 @@ void IslandBridge::registerAuxWindow(const QString& kind, QQuickWindow* win) {
     if (hwnd) {
         BOOL dark = TRUE;
         DwmSetWindowAttribute(hwnd, 20, &dark, sizeof(dark));
-        int cornerRound = 2; // DWMWCP_ROUND
-        DwmSetWindowAttribute(hwnd, 33, &cornerRound, sizeof(cornerRound));
+        if (kind == QStringLiteral("ai") || kind == QStringLiteral("todo")) {
+            // The floating AI chat and To-do draw their own rounded cards (and hand them over from
+            // a morph that flies in): the system's rounding and 1 px border around the window showed
+            // as a second edge at the corners, and as an empty outline waiting where the card was
+            // about to land.
+            int cornerNone = 1; // DWMWCP_DONOTROUND
+            DwmSetWindowAttribute(hwnd, 33, &cornerNone, sizeof(cornerNone));
+            COLORREF noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+            DwmSetWindowAttribute(hwnd, 34, &noBorder, sizeof(noBorder)); // DWMWA_BORDER_COLOR
+        } else {
+            int cornerRound = 2; // DWMWCP_ROUND
+            DwmSetWindowAttribute(hwnd, 33, &cornerRound, sizeof(cornerRound));
+        }
     }
     if (m_cb.on_aux_hwnd) {
         QByteArray k = kind.toUtf8();

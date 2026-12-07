@@ -113,6 +113,6 @@ impl AppController {
 }
 
 /// A whole-pixel value from the payload (`default` when it's missing).
-fn geom(payload: &Value, k: &str, default: i32) -> i32 {
+pub(super) fn geom(payload: &Value, k: &str, default: i32) -> i32 {
     payload.get(k).and_then(|v| v.as_f64()).map(|f| f.round() as i32).unwrap_or(default)
 }

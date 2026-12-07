@@ -151,6 +151,11 @@ You choose which pages appear and in what order (Settings → Pages & Home). A h
   <img src="docs/screenshots/todo-tab.png" alt="Tucked into a screen edge: a slim tab with the To-do label and the open-task count">
 </p>
 
+### Floating AI chat
+
+- The **pop-out** button at the top of the AI chat page moves the chat into its own always-on-top window. It's the same conversation as on the island. Drag the window by its header and resize it from its sides and bottom. Drop images on it to attach them. *Back to island* (or a double-click on the header) puts the chat back and opens the island on it; × just closes the window.
+- **Tuck it away** the same way as the To-do: push it into the left or right screen edge, or fling it there. The "AI chat" tab shows dots while a reply is being written, and a dot when one arrived while it was tucked. Click or pull the tab, or press `Ctrl+Alt+C`, to bring it back with the cursor in the message box. Two tabs on the same edge sit one above the other.
+
 ### Launcher
 
 Press **Alt+Space** to search installed apps and your files, calculate (`12*7`), start a timer (`5 min`, `1h30`, `90s`, `1:50`, or `5 menit`; Enter starts it), open websites, or search the web with `?term`.
@@ -252,7 +257,7 @@ All of them can be changed in Settings → Shortcuts.
 |---|---|
 | `Ctrl+Alt+I` | Open / close the island |
 | `Alt+Space` | Launcher |
-| `Ctrl+Alt+C` | AI chat |
+| `Ctrl+Alt+C` | AI chat (brings the floating window forward, or out of its tab, when it's popped out) |
 | `Ctrl+Alt+T` | To-do (brings the floating window forward when it's popped out) |
 | `Ctrl+Alt+Y` | Timer |
 | `Ctrl+Alt+P` | Pause / resume the timer |
@@ -553,7 +558,7 @@ Inside the core, each subsystem (toasts, media, lyrics, timer, weather, AI chat,
 | `src/installer.rs` · `src/updater.rs` · `src/app_info.rs` | Per-user install / uninstall, the GitHub release updater, version, name and repository |
 | `src/migrate.rs` | Moves an install from before the 2.7 rename (`DynamicIsland`: data folder, install, start-up and Apps & features entries) over to Flux Island's names |
 | `cpp/` · `src/qt.rs` | The Qt bridge: the `Backend` object and `image://flux/` provider (`bridge.cpp`), window plumbing: click-through, no-activate focus, topmost (`island_window.cpp`), the tray (`tray.cpp`), the C API Rust calls, screenshots and recording (`c_api.cpp`) |
-| `qml/` | The UI: `IslandWindow.qml`, `ClosedPill.qml`, `EventToast.qml`, `PageDock.qml`, `SettingsWindow.qml`, `WizardWindow.qml`, the floating To-do (`TodoFloatWindow.qml`, `TodoCard.qml`, `TodoTabWindow.qml`, `TodoTabFace.qml`, `TodoMorphOverlay.qml`), and `pages/` (`pages/games/`: one file per game board), `settings/` (one file per Settings section), `island/` (the open island's pages carousel), `overlays/`, `components/` |
+| `qml/` | The UI: `IslandWindow.qml`, `ClosedPill.qml`, `EventToast.qml`, `PageDock.qml`, `SettingsWindow.qml`, `WizardWindow.qml`, the floating To-do and AI chat (`TodoFloatWindow.qml`, `TodoCard.qml`, `AiFloatWindow.qml`, their edge tab `EdgeTabWindow.qml` / `EdgeTabFace.qml`, and `CardMorphOverlay.qml`, which carries a card between the island, its window and its tab), and `pages/` (`pages/games/`: one file per game board), `settings/` (one file per Settings section), `island/` (the open island's pages carousel), `overlays/`, `components/` |
 | `build.rs` · `build.ps1` · `build.bat` · `release.bat` | Native build (bridge, resources), Qt runtime deployment, release packaging |
 | `setup/` | The single-file installer (`FluxIsland-Setup.exe`): the release zip built in, handed to the app's own `--install` |
 | `tools/media/` | The README media: records a demo take with the app and renders the video, the README loop, the banner and the screenshots in headless Edge |

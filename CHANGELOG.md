@@ -7,6 +7,22 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Added
+
+- **Pop the AI chat out.** The new button beside *New chat* moves the chat into its own window that stays on top of everything, like the floating To-do list. Drag it by its header, resize it from its sides and bottom, and it opens where you left it, also after a restart. Drop images anywhere on it to attach them. While it's out, the island drops its AI page, and asking for AI (hotkey, Home tile, `--ipc ai`) brings the window forward with the cursor in its box. *Back to island* (or a double-click on the header) docks the chat and opens the island on it; × just puts it back.
+- **The AI chat moves.** A message you send rises out of the input bar and settles; the reply that streams in fades up under it. The provider switch glides to the one you pick, the send button turns into Stop and back, and the model and usage lists drop open under the chip or button that opened them (the usage bars fill as they open). Banners slide open instead of shoving the thread down. While it waits, a light passes over "… is thinking".
+- **Smaller AI chat helpers.** Hover a message you sent for *Copy* and *Edit & resend*; ↑ in the empty box brings back your last question; Esc stops a reply. Scrolled up while a reply comes in? A round button takes you back to the end (with a dot when there's more). The error banner can be closed. The icon buttons say what they do when you rest the pointer on them.
+- **Tuck the AI chat into a screen edge**, like the To-do window. Push it against the left or right edge until it squeezes and glows, then let go, or fling it toward the edge. It flies into a slim "AI chat" tab. The tab shows dots while a reply is being written and a dot when a reply came in while the chat was tucked away. Click the tab or pull it out to bring the chat back, with the cursor in the message box. The AI hotkey and Home tile bring it back too. Drag the tab up or down to move it along the edge. It stays tucked across restarts.
+- **Two tabs on one edge sit one above the other.** A To-do or AI chat tucked onto an edge where the other one already is lands beside it instead of on top of it.
+
+### Fixed
+
+- **No extra line along the island's top.** The light on the island's top edge was a straight 1 px strip that stopped short of the round corners, so it read as a line laid on the island, closed or open. It's now a soft sheen that follows the island's own shape, corners included.
+- **The light that runs along the border as the island opens no longer breaks on the right.** It used to flare on the right side, hang in the bottom-right corner and then vanish at once. It now crosses as one band, turns the corner and fades out evenly.
+- **The floating To-do window has one clean edge.** Windows drew its own rounded border around the window, just outside the card's own rounder corners, so every corner showed two edges. While the card flew in from the island or out of its tab, that border also waited as an empty outline where the card was about to land. It's gone, as it already was for the AI chat window.
+- **The floating To-do opens on the island's screen.** The first time (or after its monitor was unplugged), it was placed by the width of all screens together, so with a second monitor it could land on the wrong one, half off its edge. Spots on a monitor to the left of or above the main one are kept now too. They used to be thrown away at every start, and so were tab spots on those monitors.
+- **The edge of the floating cards and tabs no longer shows what's behind them.** Their thin outline let the desktop show through, so a bright icon behind a corner of a tab showed up as a white arc. The outline now lies on the card itself.
+
 ## [2.9.0] - 2026-12-07
 
 ### Added

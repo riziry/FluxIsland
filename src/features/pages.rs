@@ -73,6 +73,9 @@ pub fn ordered(s: &AppSettings, ctx: &PageContext, include_hidden: bool) -> Vec<
             if k == "todo" && s.todo_float {
                 return false;
             }
+            if k == "ai" && s.ai_float {
+                return false;
+            }
             if ctx.transient == Some(k.as_str()) {
                 return true;
             }
@@ -140,12 +143,13 @@ mod tests {
         s.page_order = vec!["timer".into(), "bogus".into(), "home".into(), "timer".into()];
         s.hidden_pages = vec!["games".into()];
         s.todo_float = true;
+        s.ai_float = true;
         let ctx = PageContext { media_session: false, transient: None };
         let all = ordered(&s, &ctx, true);
         assert_eq!(&all[..3], &["timer", "home", "media"]);
         assert_eq!(all.len(), ALL_PAGES.len());
         let shown = ordered(&s, &ctx, false);
-        assert!(!shown.iter().any(|p| p == "media" || p == "games" || p == "todo"));
+        assert!(!shown.iter().any(|p| p == "media" || p == "games" || p == "todo" || p == "ai"));
         // a hidden page asked for right now shows
         let ctx = PageContext { media_session: false, transient: Some("games") };
         assert!(ordered(&s, &ctx, false).iter().any(|p| p == "games"));

@@ -79,6 +79,15 @@ impl AppController {
             self.push_windows();
             return;
         }
+        // Same for the AI chat while it floats: its window comes forward, with the cursor in its box.
+        if page == Some("ai") && self.store.s.ai_float {
+            self.windows.ping_ai_float();
+            self.push_windows();
+            if pin {
+                qt::emit_focus("ai");
+            }
+            return;
+        }
         self.shell.remember_foreground();
         self.shell.overlay.clear();
         self.toasts.clear();
@@ -103,7 +112,11 @@ impl AppController {
             }
         };
         // "open to last page" landing on a To-do that is floating: fall back to Home
-        let chosen = if chosen == "todo" && self.store.s.todo_float { "home".to_string() } else { chosen };
+        let chosen = if (chosen == "todo" && self.store.s.todo_float) || (chosen == "ai" && self.store.s.ai_float) {
+            "home".to_string()
+        } else {
+            chosen
+        };
         if chosen != "home" && self.store.s.hidden_pages.contains(&chosen) {
             self.shell.transient_page = Some(chosen.clone());
         }

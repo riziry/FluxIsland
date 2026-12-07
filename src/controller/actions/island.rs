@@ -7,7 +7,7 @@ use crate::services::notify::open_notification_app;
 
 /// A dropped file's URL as a Windows path: file:///C:/My%20Files/a.png → C:\My Files\a.png
 /// (file://server/share → \\server\share).
-fn dropped_path(url: &str) -> String {
+pub(super) fn dropped_path(url: &str) -> String {
     let raw = if let Some(local) = url.strip_prefix("file:///") {
         local.to_string()
     } else if let Some(unc) = url.strip_prefix("file://") {
