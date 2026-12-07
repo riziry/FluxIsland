@@ -672,4 +672,15 @@ mod tests {
         drop(_lock);
         let _ = fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn versions_compare_by_number_not_by_text() {
+        // 2.10.0 is the first two-digit minor: compared as text it would sort below 2.9.0, and
+        // nobody on 2.9.x would ever be offered it
+        assert!(is_newer("2.10.0", "2.9.0"));
+        assert!(!is_newer("2.9.0", "2.10.0"));
+        assert!(!is_newer("2.10.0", "2.10.0"));
+        assert!(is_newer("2.10.1", "2.10.0"));
+        assert!(is_newer("3.0.0", "2.10.0"));
+    }
 }

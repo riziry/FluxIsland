@@ -7,6 +7,8 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-07
+
 ### Added
 
 - **Pop the AI chat out.** The new button beside *New chat* moves the chat into its own window that stays on top of everything, like the floating To-do list. Drag it by its header, resize it from its sides and bottom, and it opens where you left it, also after a restart. Drop images anywhere on it to attach them. While it's out, the island drops its AI page, and asking for AI (hotkey, Home tile, `--ipc ai`) brings the window forward with the cursor in its box. *Back to island* (or a double-click on the header) docks the chat and opens the island on it; × just puts it back.
@@ -19,7 +21,7 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 - **No extra line along the island's top.** The light on the island's top edge was a straight 1 px strip that stopped short of the round corners, so it read as a line laid on the island, closed or open. It's now a soft sheen that follows the island's own shape, corners included.
 - **The light that runs along the border as the island opens no longer breaks on the right.** It used to flare on the right side, hang in the bottom-right corner and then vanish at once. It now crosses as one band, turns the corner and fades out evenly.
-- **The floating To-do window has one clean edge.** Windows drew its own rounded border around the window, just outside the card's own rounder corners, so every corner showed two edges. While the card flew in from the island or out of its tab, that border also waited as an empty outline where the card was about to land. It's gone, as it already was for the AI chat window.
+- **The floating To-do window has one clean edge.** Windows drew its own rounded border around the window, just outside the card's own rounder corners, so every corner showed two edges. While the card flew in from the island or out of its tab, that border also waited as an empty outline where the card was about to land. It's gone.
 - **The floating To-do opens on the island's screen.** The first time (or after its monitor was unplugged), it was placed by the width of all screens together, so with a second monitor it could land on the wrong one, half off its edge. Spots on a monitor to the left of or above the main one are kept now too. They used to be thrown away at every start, and so were tab spots on those monitors.
 - **The edge of the floating cards and tabs no longer shows what's behind them.** Their thin outline let the desktop show through, so a bright icon behind a corner of a tab showed up as a white arc. The outline now lies on the card itself.
 
@@ -395,7 +397,8 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.10.0
 [2.9.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.9.0
 [2.8.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.8.0
 [2.7.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.7.0
