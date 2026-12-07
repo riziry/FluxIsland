@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(dead_code)]
 #![recursion_limit = "512"]
+// The program's entry point is ours (`main` below), not the one rustc generates: see there.
+#![cfg_attr(not(test), no_main)]
 
 mod ai;
 mod app_info;
@@ -41,7 +43,23 @@ use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Threading::CreateMutexW;
 
-fn main() {
+/// The C entry point (what the C runtime calls), written here instead of letting rustc generate it.
+///
+/// 64-bit Windows finds the handlers for an exception by walking the stack with each function's
+/// unwind table, and the `main` rustc generates on this target has none. Every native crash on the
+/// main thread (where Qt runs) walks through it, so the walk failed there and Windows ended the
+/// process before any handler ran: no line in error.log, no minidump (src/crash.rs). Debug builds
+/// got away with it; the release build didn't. This one has a table like every other function.
+///
+/// (Without std's `lang_start`, the main thread has no name of its own: crash.rs names it.)
+#[cfg(not(test))]
+#[no_mangle]
+pub extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
+    run();
+    0
+}
+
+fn run() {
     app_info::mark_process_start();
     let args: Vec<String> = env::args().skip(1).collect();
 

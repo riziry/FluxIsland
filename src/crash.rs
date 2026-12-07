@@ -42,9 +42,12 @@ const CONTINUE_EXECUTION: i32 = -1;
 static PREVIOUS: OnceLock<LPTOP_LEVEL_EXCEPTION_FILTER> = OnceLock::new();
 /// A crash while handling a crash is not written down twice.
 static HANDLING: AtomicBool = AtomicBool::new(false);
+/// The thread `install` ran on: the main one (it has no name: main.rs is the entry point itself).
+static MAIN_THREAD: OnceLock<std::thread::ThreadId> = OnceLock::new();
 
 /// First thing in `main`.
 pub fn install() {
+    let _ = MAIN_THREAD.set(std::thread::current().id());
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let msg = info
@@ -57,7 +60,12 @@ pub fn install() {
             .location()
             .map(|l| format!("{}:{}", l.file(), l.line()))
             .unwrap_or_else(|| "an unknown place".to_string());
-        let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
+        let cur = std::thread::current();
+        let thread = match cur.name() {
+            Some(n) => n.to_string(),
+            None if MAIN_THREAD.get() == Some(&cur.id()) => "main".to_string(),
+            None => "unnamed".to_string(),
+        };
         let line = format!("PANIC v{} in thread '{}' at {}: {}", VERSION, thread, place, msg);
         log_write(&line);
         write_marker(&line);

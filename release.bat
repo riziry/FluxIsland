@@ -22,6 +22,19 @@ if not errorlevel 1 (
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" release || exit /b 1
 
+rem Crash handling works in this build: a deliberate crash, in a throwaway data folder, must leave
+rem its CRASH line in error.log and a minidump. (It once worked in debug builds only: the release
+rem build's entry point had no unwind table, see main.rs.)
+powershell -NoProfile -Command ^
+  "$d = Join-Path $env:TEMP ('fluxisland-crashcheck-' + $PID); New-Item -ItemType Directory -Force $d | Out-Null;" ^
+  "$env:APPDATA = $d; $env:FLUX_DEBUG = '1';" ^
+  "Start-Process (Join-Path $PWD 'target/release/FluxIsland.exe') -ArgumentList '--crash-test', 'native' -Wait;" ^
+  "$log = Join-Path $d 'FluxIsland/error.log';" ^
+  "$ok = (Test-Path $log) -and (Select-String -Path $log -Pattern 'CRASH v' -Quiet) -and [bool](Get-ChildItem (Join-Path $d 'FluxIsland/crashes') -Filter *.dmp -ErrorAction SilentlyContinue);" ^
+  "Remove-Item -Recurse -Force $d;" ^
+  "if ($ok) { Write-Host 'OK: crash handling works in this build' } else { Write-Host 'Crash handling does not work in this build (no CRASH line or minidump). Not packing.'; exit 1 }"
+if errorlevel 1 exit /b 1
+
 powershell -NoProfile -Command ^
   "$v=(Get-Item 'target\release\FluxIsland.exe').VersionInfo.ProductVersion;" ^
   "if ($v -ne '%VER%') { Write-Host ('Built exe reports version ' + $v + ', expected %VER%. Not packing.'); exit 1 };" ^

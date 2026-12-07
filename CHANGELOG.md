@@ -7,6 +7,8 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-07
+
 ### Added
 
 - **Animation has its own place in Settings, with a live preview.** Settings → *Animation* (it used to share a section with the mouse, which is now *Mouse & touchpad*) opens on a small stage where the island gets a note, opens, turns a page and closes, with your settings: the speed, *Springy*, the page transition and each animation's switch. It plays again a moment after you change any of them (*Replay* plays it whenever you like). It uses the island's own springs, so what you see there is what the island does. `--ipc settings animation` opens it.
@@ -417,7 +419,8 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.11.0...HEAD
+[2.11.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.11.0
 [2.10.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.10.0
 [2.9.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.9.0
 [2.8.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.8.0
