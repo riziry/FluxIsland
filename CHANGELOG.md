@@ -7,6 +7,17 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Added
+
+- **Animation has its own place in Settings, with a live preview.** Settings → *Animation* (it used to share a section with the mouse, which is now *Mouse & touchpad*) opens on a small stage where the island gets a note, opens, turns a page and closes, with your settings: the speed, *Springy*, the page transition and each animation's switch. It plays again a moment after you change any of them (*Replay* plays it whenever you like). It uses the island's own springs, so what you see there is what the island does. `--ipc settings animation` opens it.
+- **Settings moves.** The highlight in the sidebar glides to the section you pick, stretching a little on the way. A section's title and cards come in one after another (the *Pages build up* switch covers this too), and the sidebar slides in as the window opens. Scrolled down, the page fades out under the top edge instead of being cut off. Ctrl+Tab and Ctrl+Shift+Tab (or Ctrl+↓ and Ctrl+↑) go to the next or previous section, and Enter in the search box opens the first section that matches.
+- **A reworked setup.** Each step slides away the way you're going, and the next one comes in a block at a time from that side; *Back* reverses it. The bar at the top fills as you go, and a click on a step you've done takes you back to it. Enter goes on and Esc goes back a step (it used to skip the whole setup). The welcome's island grows from a small pill into "Now playing". Pill and Notch are drawn as they'd sit at the top of your screen, in your theme. Every theme is there to pick (Wallpaper too), with its name. A click anywhere on a page's tile turns it on or off. While you type your name, the greeting shows how the island will say it. The AI step says whether you're signed in. The last step ends with a tick, a ripple and a little confetti.
+
+### Fixed
+
+- **Installing from the setup no longer freezes it.** The copy runs in the background, with *Installing…* and a turning ring on the button while the other buttons wait. If it fails, the setup says why and stays on the step with *Try again*. It used to say nothing and move on as if it had worked.
+- **The setup's shortcuts are yours.** It listed the default keys even after you had changed them. It now shows them as they're set, each key on its own key cap.
+
 ## [2.10.0] - 2026-12-07
 
 ### Added

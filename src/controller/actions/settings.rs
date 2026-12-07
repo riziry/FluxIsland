@@ -178,7 +178,7 @@ impl AppController {
                 }
                 self.hotkeys_changed();
             }
-            // Settings → Mouse & animation → What moves: one moment on or off (its pace, curve and
+            // Settings → Animation → What else moves: one moment on or off (its pace, curve and
             // style in the config file stay), or every moment back to as designed
             "settings:setMoment" => {
                 let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("");

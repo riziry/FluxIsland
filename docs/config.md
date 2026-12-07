@@ -210,7 +210,7 @@ Names are letters, digits, `-` and `_`, and case doesn't matter. The island's ow
 
 ## Animations
 
-Every moment the island animates can be switched off or tuned on its own, the way Hyprland's `animations` work. Settings → Mouse & animation has a switch for the ones you notice most (the nudge when a note arrives, the shine, the tab over fullscreen apps …); the file gives each one a pace, a curve and a style too:
+Every moment the island animates can be switched off or tuned on its own, the way Hyprland's `animations` work. Settings → Animation has a switch for the ones you notice most (the nudge when a note arrives, the shine, the tab over fullscreen apps …); the file gives each one a pace, a curve and a style too:
 
 ```ini
 animations {
@@ -244,7 +244,7 @@ So `island = on, 1.4` slows the island *and* everything under it that doesn't se
 
 Your own curves are cubic Béziers from (0, 0) to (1, 1), written `x1, y1, x2, y2` like CSS's `cubic-bezier()` and Hyprland's `bezier`: shape one at [cubic-bezier.com](https://cubic-bezier.com). The x values stay between 0 and 1; y values above 1 overshoot.
 
-The Settings switches write the same lines (and keep a moment's pace, curve and style when they switch it), Settings → Mouse & animation → **Reset** empties them again, and `--ipc set animations:bump off` sets one from a script. Every moment and curve name is in the [reference](#animations-1) below.
+The Settings switches write the same lines (and keep a moment's pace, curve and style when they switch it), Settings → Animation → **Reset** empties them again, and `--ipc set animations:bump off` sets one from a script. Every moment and curve name is in the [reference](#animations-1) below.
 
 ## Mistakes
 

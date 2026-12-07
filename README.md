@@ -306,7 +306,7 @@ Open Settings from the island's right-click menu, the tray icon, the Home shortc
 | Group | Sections |
 |---|---|
 | | General (your name, start with Windows, the greeting) |
-| Island | Appearance (theme, style, corners, background, border, font, with a live preview) · Size & position · Visibility & clock (when it shows, fullscreen apps, the idle clock) · Mouse & animation · Notifications |
+| Island | Appearance (theme, style, corners, background, border, font, with a live preview) · Size & position · Visibility & clock (when it shows, fullscreen apps, the idle clock) · Mouse & touchpad · Animation (speed, springiness, page transitions and each animation on its own, with a live preview) · Notifications |
 | Pages | Pages & Home (where it opens, page order, Home shortcuts, weather) · Media (sound bars, glow, album art, lyrics) · Timer, To-do & Shelf (also Focus sessions) · AI chat · Launcher & wallpapers |
 | System | Shortcuts · Advanced (renderer, config file, data folder, setup) · About |
 

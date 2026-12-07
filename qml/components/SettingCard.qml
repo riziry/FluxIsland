@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 
 ColumnLayout {
     id: cardWrap
@@ -7,6 +8,18 @@ ColumnLayout {
     default property alias content: innerCol.data
     Layout.fillWidth: true
     spacing: 6
+
+    // Arrives with the rest of its section (or setup step) when that opens: the window it's in
+    // keeps the clock (SettingsWindow / WizardWindow `cascadeBeat`); anywhere else it's simply there.
+    readonly property var host: Window.window
+    readonly property real arrive: host && host.cascadeBeat !== undefined
+        ? host.cascadeBeat(cardWrap, host.cascadeClock) : 1
+    opacity: arrive
+    readonly property bool sideways: host !== null && host !== undefined && host.cascadeShiftX !== undefined
+    transform: Translate {
+        x: cardWrap.sideways ? (1 - cardWrap.arrive) * cardWrap.host.cascadeShiftX : 0
+        y: cardWrap.sideways ? 0 : (1 - cardWrap.arrive) * 14
+    }
 
     Text {
         visible: cardWrap.header.length > 0

@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 // The app's motion, in one place: every animation takes its duration and curve from here, so
-// they share one rhythm and all follow Settings → Mouse & animation (speed, springiness; "Off"
+// they share one rhythm and all follow Settings → Animation (speed, springiness; "Off"
 // = no motion at all, every duration 0).
 //
 // The tiers' base lengths come from the theme slice (the config file's `animation` section can

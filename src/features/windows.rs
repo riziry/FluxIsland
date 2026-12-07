@@ -14,6 +14,10 @@ pub struct AuxWindows {
     settings_section: String,
     wizard_open: bool,
     wizard_step: i32,
+    /// The wizard's Install step is copying files on a worker (its buttons wait for it).
+    installing: bool,
+    /// What went wrong the last time it tried ("" = nothing), shown on the Install step.
+    install_error: String,
     /// The floating To-do window is being opened by the pop-out button (so it flies out of the
     /// island) rather than restored at startup (so it just fades in).
     todo_float_from_island: bool,
@@ -33,7 +37,8 @@ pub fn settings_section_for(name: &str) -> String {
         "appearance" | "theme" => "look",
         "notifications" | "notify" => "events",
         "behavior" | "behaviour" | "clock" => "visibility",
-        "motion" | "animation" | "mouse" => "mouse",
+        "animation" | "animations" | "anim" => "motion",
+        "pointer" | "touchpad" | "cursor" => "mouse",
         "lyrics" | "music" => "media",
         "home" | "weather" => "pages",
         "timer" | "todo" | "shelf" => "tools",
@@ -52,6 +57,8 @@ impl AuxWindows {
             settings_section: "general".to_string(),
             wizard_open: false,
             wizard_step: 0,
+            installing: false,
+            install_error: String::new(),
             todo_float_from_island: false,
             todo_float_ping: 0,
             ai_float_from_island: false,
@@ -102,6 +109,31 @@ impl AuxWindows {
         self.wizard_step = step.clamp(0, 7);
     }
 
+    /// The Install step started copying (on a worker). False if it already is.
+    pub fn begin_install(&mut self) -> bool {
+        if self.installing {
+            return false;
+        }
+        self.installing = true;
+        self.install_error.clear();
+        true
+    }
+
+    /// The copy finished: on success the wizard moves on to the next step; on failure it stays on
+    /// the Install step and says what went wrong.
+    pub fn end_install(&mut self, res: Result<(), String>) {
+        self.installing = false;
+        match res {
+            Ok(()) => {
+                self.install_error.clear();
+                if self.wizard_step == 1 {
+                    self.wizard_step = 2;
+                }
+            }
+            Err(e) => self.install_error = e,
+        }
+    }
+
     pub fn ping_todo_float(&mut self) {
         self.todo_float_ping = self.todo_float_ping.wrapping_add(1);
     }
@@ -134,6 +166,8 @@ impl AuxWindows {
             "settingsSection": self.settings_section,
             "wizardOpen": self.wizard_open,
             "wizardStep": self.wizard_step,
+            "installing": self.installing,
+            "installError": self.install_error,
             "todoFloatFromIsland": self.todo_float_from_island,
             "todoFloatPing": self.todo_float_ping,
             "aiFloatFromIsland": self.ai_float_from_island,
@@ -165,5 +199,25 @@ mod tests {
         assert_eq!(settings_section_for("Theme"), "look");
         assert_eq!(settings_section_for("weather"), "pages");
         assert_eq!(settings_section_for("about"), "about");
+        // animation has a section of its own; the pointer stayed under "mouse"
+        assert_eq!(settings_section_for("animation"), "motion");
+        assert_eq!(settings_section_for("motion"), "motion");
+        assert_eq!(settings_section_for("mouse"), "mouse");
+    }
+
+    #[test]
+    fn install_moves_on_or_stays_with_the_error() {
+        let mut w = AuxWindows::new();
+        w.open_wizard(1);
+        assert!(w.begin_install());
+        assert!(!w.begin_install(), "a second click while copying does nothing");
+        w.end_install(Err("Access is denied. (os error 5)".into()));
+        assert!(!w.installing);
+        assert_eq!(w.wizard_step, 1);
+        assert_eq!(w.install_error, "Access is denied. (os error 5)");
+        assert!(w.begin_install());
+        assert!(w.install_error.is_empty(), "trying again clears the old error");
+        w.end_install(Ok(()));
+        assert_eq!(w.wizard_step, 2);
     }
 }

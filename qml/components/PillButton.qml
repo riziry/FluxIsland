@@ -9,6 +9,11 @@ Rectangle {
     // A chosen option in a group (presets, filters): tinted, but quieter than `primary`
     // so it never competes with the actual call to action next to it.
     property bool selected: false
+    // Working on it (an install, a sign-in): a turning arc in place of the glyph. Pair it with
+    // `enabled: false` so it can't be pressed twice.
+    property bool busy: false
+    // Its width eases to fit a new label ("Install" → "Installing…") instead of jumping.
+    property bool animateWidth: false
     property int pillHeight: 30
     property int fontSize: 12
     property int hPad: 14
@@ -20,7 +25,14 @@ Rectangle {
     implicitHeight: pillHeight
     height: pillHeight
     radius: pillHeight * 0.5
-    opacity: enabled ? 1.0 : 0.42
+    // a busy button stays bright: it's doing what was asked, not unavailable
+    opacity: enabled || busy ? 1.0 : 0.42
+    Behavior on implicitWidth {
+        enabled: pill.animateWidth
+        NumberAnimation { duration: Motion.normal; easing.type: Motion.enter }
+    }
+    // (while it eases wider, the new label is revealed rather than spilling past the ends)
+    clip: animateWidth
     scale: ma.pressed && enabled ? 0.94 : (hot ? 1.02 : 1.0)
 
     color: {
@@ -49,8 +61,49 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 6
 
+        // busy: three quarters of a ring, turning
+        Item {
+            visible: pill.busy
+            width: pill.fontSize + 1
+            height: width
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: "transparent"
+                border.width: 2
+                border.color: pill.fg
+                opacity: 0.25
+            }
+            Item {
+                id: spinArc
+                anchors.fill: parent
+                // the moving quarter: a corner of a rounded square, clipped to one side
+                Item {
+                    width: parent.width / 2
+                    height: parent.height / 2
+                    clip: true
+                    Rectangle {
+                        width: spinArc.width
+                        height: spinArc.height
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: pill.fg
+                    }
+                }
+                RotationAnimator on rotation {
+                    running: pill.busy && pill.visible && Motion.on
+                    from: 0
+                    to: 360
+                    duration: 800
+                    loops: Animation.Infinite
+                }
+            }
+        }
+
         FluentIcon {
-            visible: pill.glyph.length > 0
+            visible: pill.glyph.length > 0 && !pill.busy
             glyph: pill.glyph
             iconSize: pill.fontSize
             iconColor: pill.selected && !pill.primary && !pill.danger ? (Backend.theme.accent || "#0a84ff") : pill.fg

@@ -117,6 +117,15 @@ impl AppController {
                 }
             }
             AppEvent::UpdaterRestart => self.restart_app(),
+            AppEvent::InstallFinished(res) => {
+                if let Err(e) = &res {
+                    crate::app_info::log_write(&format!("wizard install error: {}", e));
+                }
+                self.windows.end_install(res);
+                self.push_windows();
+                // Settings shows whether it starts with Windows
+                self.push_settings();
+            }
             AppEvent::WeatherLoaded { gen, res } => {
                 // an answer for a city / unit that has changed since is dropped
                 if self.weather.on_loaded(gen, res, Instant::now()) {

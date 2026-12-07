@@ -40,6 +40,7 @@ impl AppController {
             | E::BluetoothChanged { .. }
             | E::CpuTempRead { .. }
             | E::UpdaterStateChanged { .. }
+            | E::InstallFinished { .. }
             | E::UpdaterAutoFound { .. }
             | E::UpdaterRestart { .. }
             | E::WeatherLoaded { .. }

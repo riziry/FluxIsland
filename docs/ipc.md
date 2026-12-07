@@ -113,7 +113,7 @@ They act on the player the Media page shows, like its buttons. In demo mode (`FL
 | `config` | Read the config file again now (it also reloads by itself when saved) |
 | `config open` | Open the config file in your editor |
 
-Settings sections: `general`, `look`, `size`, `visibility`, `mouse`, `events`, `pages`, `media`, `tools`, `ai`, `launcher`, `shortcuts`, `advanced`, `about`. Older and everyday names work too: `theme` and `appearance` open *look*, `notifications` opens *events*, `weather` and `home` open *pages*, `timer`, `todo` and `shelf` open *tools*, `hotkeys` opens *shortcuts*, `config` opens *advanced*. `about` also checks for updates.
+Settings sections: `general`, `look`, `size`, `visibility`, `mouse`, `motion`, `events`, `pages`, `media`, `tools`, `ai`, `launcher`, `shortcuts`, `advanced`, `about`. Older and everyday names work too: `theme` and `appearance` open *look*, `notifications` opens *events*, `animation` opens *motion*, `weather` and `home` open *pages*, `timer`, `todo` and `shelf` open *tools*, `hotkeys` opens *shortcuts*, `config` opens *advanced*. `about` also checks for updates.
 
 ## Toggles
 

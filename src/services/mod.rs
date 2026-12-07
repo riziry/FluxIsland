@@ -157,6 +157,8 @@ pub enum AppEvent {
     },
     CpuTempRead(Option<f64>),
     UpdaterStateChanged,
+    /// The setup wizard's install finished on its worker (`Err`: what went wrong).
+    InstallFinished(Result<(), String>),
     UpdaterAutoFound(String),
     UpdaterRestart,
     WeatherLoaded {

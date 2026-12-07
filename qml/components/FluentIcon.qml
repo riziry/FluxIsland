@@ -32,6 +32,9 @@ Item {
             return { d: "M10 2H14M12 14L15 11M20 13A8 8 0 1 1 4 13A8 8 0 1 1 20 13Z", filled: false }
         case "focus": case "target":
             return { d: "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 1 1 20.5 12ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM12.9 12A0.9 0.9 0 1 1 11.1 12A0.9 0.9 0 1 1 12.9 12Z", filled: false }
+        case "motion":
+            // a ball rolling right, with its speed lines
+            return { d: "M21 12A4 4 0 1 1 13 12A4 4 0 1 1 21 12ZM3 8.5H10M5 12H10.5M3 15.5H10", filled: false }
         case "\uE9D5": case "\uE762": case "todo":
             return { d: "M9 6H20M9 12H20M9 18H20M3.5 6L5 7.5L7.5 4.5M3.5 12L5 13.5L7.5 10.5M4 18H6", filled: false }
         case "\uE8B7": case "shelf": case "folder":

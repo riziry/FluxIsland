@@ -1,8 +1,8 @@
 //! Setup wizard and updater.
 
 use super::*;
-use crate::app_info::log_write;
 use crate::installer;
+use crate::services::AppEvent;
 use crate::store::set_startup;
 
 impl AppController {
@@ -19,18 +19,23 @@ impl AppController {
             "wizard:install" => {
                 let flag = |k: &str, d: bool| payload.get(k).and_then(|v| v.as_bool()).unwrap_or(d);
                 let (do_inst, desk, start_win) = (flag("doInstall", false), flag("desktop", false), flag("startup", true));
-                if do_inst && !installer::running_installed() {
-                    if let Err(e) = installer::install(desk) {
-                        log_write(&format!("wizard install error: {}", e));
-                    } else {
-                        set_startup(start_win, Some(&installer::installed_exe()));
-                    }
-                } else {
-                    set_startup(start_win, None);
+                // Copying the app and its Qt runtime takes seconds: on a worker, so the wizard
+                // keeps drawing ("Installing…") instead of freezing until it's done. The answer
+                // (AppEvent::InstallFinished) moves it on, or shows what went wrong.
+                if !self.windows.begin_install() {
+                    return;
                 }
-                self.windows.set_wizard_step(2);
                 self.push_windows();
-                self.push_settings();
+                let sink = self.sink.clone();
+                std::thread::spawn(move || {
+                    let res = if do_inst && !installer::running_installed() {
+                        installer::install(desk).map(|()| set_startup(start_win, Some(&installer::installed_exe())))
+                    } else {
+                        set_startup(start_win, None);
+                        Ok(())
+                    };
+                    sink.send(AppEvent::InstallFinished(res));
+                });
             }
             "wizard:finish" => {
                 let completed = val_bool(&payload, false);

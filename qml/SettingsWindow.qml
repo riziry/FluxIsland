@@ -17,23 +17,108 @@ Window {
     // the section the backend asked for last
     property string requestedSection: ""
     property string searchQuery: ""
+    readonly property bool searching: searchQuery.trim().length > 0
     property string recordingHotkeyId: ""
     property int logoTaps: 0
-    property real secEnter: 1.0
+
+    // The sidebar, top to bottom (a group name starts a group).
+    readonly property var navModel: [
+        { group: "", key: "general", title: "General", glyph: "user" },
+        { group: "ISLAND", key: "look", title: "Appearance", glyph: "palette" },
+        { group: "", key: "size", title: "Size & position", glyph: "maximize" },
+        { group: "", key: "visibility", title: "Visibility & clock", glyph: "eye" },
+        { group: "", key: "mouse", title: "Mouse & touchpad", glyph: "target" },
+        { group: "", key: "motion", title: "Animation", glyph: "motion" },
+        { group: "", key: "events", title: "Notifications", glyph: "bell" },
+        { group: "PAGES", key: "pages", title: "Pages & Home", glyph: "layers" },
+        { group: "", key: "media", title: "Media", glyph: "music" },
+        { group: "", key: "tools", title: "Timer, To-do & Calendar", glyph: "timer" },
+        { group: "", key: "ai", title: "AI chat", glyph: "ai" },
+        { group: "", key: "launcher", title: "Launcher & wallpapers", glyph: "search" },
+        { group: "SYSTEM", key: "shortcuts", title: "Shortcuts", glyph: "keyboard" },
+        { group: "", key: "advanced", title: "Advanced", glyph: "settings" },
+        { group: "", key: "about", title: "About", glyph: "info" }
+    ]
+    readonly property int activeIx: {
+        for (var i = 0; i < navModel.length; ++i)
+            if (navModel[i].key === currentSection) return i
+        return -1
+    }
 
     onCurrentSectionChanged: {
         pageScroll.contentY = 0
-        secAnim.restart()
+        startCascade()
+    }
+    onActiveIxChanged: placeHighlight(visible)
+
+    // ---- the cascade -------------------------------------------------------------------------
+    // When a section opens, its blocks (the title, each card) arrive one after another, `stagger`
+    // ms apart: SettingCard and SettingsHeader ask cascadeBeat() how far along they are. It
+    // follows the `cascade` moment ("Pages build up") and the speed setting; off, they're simply there.
+    property real cascadeClock: 1e6
+    readonly property int cascadeStagger: 42
+    readonly property int cascadeDur: 380
+    readonly property real cascadePace: Motion.pace("cascade")
+    property easingCurve cascadeEase: Motion.curve("cascade", Easing.OutQuint)
+
+    function startCascade() {
+        cascadeAnim.stop()
+        if (cascadePace <= 0.05 || !visible) {
+            cascadeClock = 1e6
+            return
+        }
+        var sc = Math.max(0.3, cascadePace)
+        cascadeAnim.duration = Math.round((cascadeDur + cascadeStagger * 8) * sc)
+        cascadeAnim.to = cascadeAnim.duration
+        cascadeClock = 0
+        cascadeAnim.start()
+    }
+
+    // 0 → 1 for `item`, by its place among the blocks shown beside it
+    function cascadeBeat(item, clock) {
+        if (clock >= 1e5 || !item) return 1
+        var p = item.parent, ix = 0
+        if (p) {
+            for (var i = 0; i < p.children.length; ++i) {
+                var c = p.children[i]
+                if (c === item) break
+                if (c.visible && c.height > 0) ix++
+            }
+        }
+        var sc = Math.max(0.3, cascadePace)
+        var t = (clock - Math.min(ix, 8) * cascadeStagger * sc) / (cascadeDur * sc)
+        if (t <= 0) return 0
+        if (t >= 1) return 1
+        return cascadeEase.valueForProgress(t)
     }
 
     NumberAnimation {
-        id: secAnim
+        id: cascadeAnim
         target: settingsWin
-        property: "secEnter"
-        from: 0.0
-        to: 1.0
-        duration: Motion.normal
-        easing.type: Motion.settle
+        property: "cascadeClock"
+        from: 0
+        easing.type: Easing.Linear
+        // settled: every beat is exactly 1 and stops being worked out
+        onFinished: settingsWin.cascadeClock = 1e6
+    }
+
+    // The sidebar's items slide in, top to bottom, as the window opens.
+    property real navClock: 1e6
+    function navBeat(i, clock) {
+        if (clock >= 1e5) return 1
+        var t = (clock - i * 16) / 300
+        if (t <= 0) return 0
+        if (t >= 1) return 1
+        return 1 - Math.pow(1 - t, 4)
+    }
+    NumberAnimation {
+        id: navAnim
+        target: settingsWin
+        property: "navClock"
+        from: 0
+        to: 300 + 16 * 15
+        duration: Motion.ms(300 + 16 * 15)
+        onFinished: settingsWin.navClock = 1e6
     }
 
     width: Math.min(900, Screen.desktopAvailableWidth - 40)
@@ -54,12 +139,28 @@ Window {
         currentSection = requestedSection
     }
 
-    Component.onCompleted: openAtRequestedSection()
+    Component.onCompleted: {
+        openAtRequestedSection()
+        if (visible) arrive()
+    }
+
+    // The window just showed: its contents come in (the frame itself is there at once: Windows
+    // draws its border around the whole window, so shrinking or fading the frame would leave
+    // that outline standing on its own).
+    function arrive() {
+        Qt.callLater(function() { settingsWin.placeHighlight(false) })
+        if (Motion.on) {
+            navClock = 0
+            navAnim.restart()
+        }
+        startCascade()
+    }
 
     onVisibleChanged: {
         if (visible) {
             Backend.registerAuxWindow("settings", settingsWin)
             openAtRequestedSection()
+            arrive()
             settingsWin.requestActivate()
         } else {
             recordingHotkeyId = ""
@@ -78,7 +179,7 @@ Window {
             var sec = Backend.windows.settingsSection || ""
             if (!sec || sec === settingsWin.requestedSection) return
             settingsWin.requestedSection = sec
-            if (sec !== settingsWin.currentSection && settingsWin.searchQuery.length === 0) {
+            if (sec !== settingsWin.currentSection && !settingsWin.searching) {
                 settingsWin.currentSection = sec
             }
         }
@@ -90,6 +191,22 @@ Window {
 
     function setField(key, val) {
         Backend.dispatch("settings:set", { key: key, value: val })
+    }
+
+    // Opens a section the way a sidebar click does.
+    function goSection(key) {
+        settingsSearchInput.text = ""
+        currentSection = key
+        // keep the backend's idea of the open section in step
+        Backend.dispatch("settings:section", key)
+        if (key === "about") Backend.dispatch("updater:check")
+    }
+
+    // The next / previous section (Ctrl+Tab, Ctrl+↓ …), wrapping around.
+    function stepSection(d) {
+        var n = navModel.length
+        var i = activeIx < 0 ? 0 : (activeIx + d + n) % n
+        goSection(navModel[i].key)
     }
 
     // Takes keyboard focus off text fields (a section starting to record a hotkey calls this).
@@ -150,6 +267,37 @@ Window {
         onTriggered: settingsWin.logoTaps = 0
     }
 
+    // ---- the sidebar's highlight --------------------------------------------------------------
+    // One highlight that travels to the section picked. Its two ends move separately: the end
+    // heading the way it goes arrives first and the other follows, so it stretches a little on the
+    // way and settles back to the item's size.
+    property real hiTop: 0
+    property real hiBot: 0
+    NumberAnimation { id: hiTopAnim; target: settingsWin; property: "hiTop"; easing.type: Easing.OutQuint }
+    NumberAnimation { id: hiBotAnim; target: settingsWin; property: "hiBot"; easing.type: Easing.OutQuint }
+
+    function placeHighlight(animate) {
+        var d = navRep.itemAt(activeIx)
+        if (!d || !d.pill) return
+        var top = d.y + d.pill.y
+        var bot = top + d.pill.height
+        hiTopAnim.stop()
+        hiBotAnim.stop()
+        if (!animate || !Motion.on || hiBot <= hiTop) {
+            hiTop = top
+            hiBot = bot
+            return
+        }
+        var down = top > hiTop
+        var lead = Motion.ms(300), trail = Motion.ms(460)
+        hiTopAnim.to = top
+        hiTopAnim.duration = down ? trail : lead
+        hiBotAnim.to = bot
+        hiBotAnim.duration = down ? lead : trail
+        hiTopAnim.start()
+        hiBotAnim.start()
+    }
+
     // Outer Rounded Window Frame
     Rectangle {
         id: shell
@@ -181,9 +329,22 @@ Window {
                 return
             }
 
-            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
+            var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+            if (ctrl && event.key === Qt.Key_F) {
                 settingsSearchInput.forceActiveFocus()
                 settingsSearchInput.selectAll()
+                event.accepted = true
+                return
+            }
+            // the next / previous section
+            if ((ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Down || event.key === Qt.Key_PageDown))
+                    || (ctrl && event.key === Qt.Key_Backtab)) {
+                settingsWin.stepSection(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
+                event.accepted = true
+                return
+            }
+            if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp)) {
+                settingsWin.stepSection(-1)
                 event.accepted = true
                 return
             }
@@ -295,6 +456,7 @@ Window {
                         border.color: settingsSearchInput.activeFocus
                             ? (Backend.theme.accentEdge || "#730a84ff")
                             : (Backend.theme.hairline || "#18ffffff")
+                        Behavior on border.color { ColorAnimation { duration: Motion.fast } }
 
                         RowLayout {
                             anchors.fill: parent
@@ -311,6 +473,14 @@ Window {
                                 selectionColor: Backend.theme.accent || "#0a84ff"
                                 clip: true
                                 onTextChanged: settingsWin.searchQuery = text
+                                // Enter opens the first section that matches
+                                onAccepted: {
+                                    if (!settingsWin.searching) return
+                                    for (var i = 0; i < settingsWin.navModel.length; ++i) {
+                                        var k = settingsWin.navModel[i].key
+                                        if (settingsWin.sectionShown(k)) { settingsWin.goSection(k); settingsWin.focusShell(); return }
+                                    }
+                                }
 
                                 Text {
                                     visible: settingsSearchInput.text.length === 0
@@ -322,7 +492,7 @@ Window {
 
                             FluentIcon {
                                 visible: settingsSearchInput.text.length === 0
-                                glyph: "\uE721"
+                                glyph: ""
                                 iconSize: 12
                                 iconColor: Backend.theme.text3 || "#66f5f5f7"
                             }
@@ -330,7 +500,7 @@ Window {
                             IconButton {
                                 visible: settingsSearchInput.text.length > 0
                                 size: 20
-                                glyph: "\uE711"
+                                glyph: ""
                                 iconSize: 8
                                 onClicked: settingsSearchInput.text = ""
                             }
@@ -344,33 +514,63 @@ Window {
                         contentWidth: width
                         contentHeight: navCol.implicitHeight
                         clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        // the section that's open (see placeHighlight)
+                        Rectangle {
+                            id: navHi
+                            x: 0
+                            y: settingsWin.hiTop
+                            width: navCol.width
+                            height: Math.max(0, settingsWin.hiBot - settingsWin.hiTop)
+                            radius: 10
+                            color: "#1affffff"
+                            opacity: settingsWin.searching || settingsWin.activeIx < 0 ? 0 : settingsWin.navBeat(settingsWin.activeIx, settingsWin.navClock)
+                            // (eased for the search only: while the sidebar slides in, the value
+                            // moves every frame, and an easing chasing it would stall behind it)
+                            Behavior on opacity {
+                                enabled: settingsWin.navClock >= 1e5
+                                NumberAnimation { duration: Motion.fast }
+                            }
+
+                            // its edge, drawn over the fill (a border would be cut out of it)
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: "transparent"
+                                border.width: 1
+                                border.color: "#22ffffff"
+                            }
+                            // the accent mark; it stretches with the highlight on the way
+                            Rectangle {
+                                x: 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 3
+                                height: Math.max(10, Math.min(parent.height - 16, 16 + (parent.height - 32) * 0.8))
+                                radius: 1.5
+                                color: Backend.theme.accent || "#0a84ff"
+                            }
+                        }
 
                         Column {
                             id: navCol
                             width: parent.width
                             spacing: 2
+                            // a different font or size moves the items: the highlight follows at once
+                            onHeightChanged: settingsWin.placeHighlight(false)
 
                             Repeater {
-                                model: [
-                                    { group: "", key: "general", title: "General", glyph: "user" },
-                                    { group: "ISLAND", key: "look", title: "Appearance", glyph: "palette" },
-                                    { group: "", key: "size", title: "Size & position", glyph: "maximize" },
-                                    { group: "", key: "visibility", title: "Visibility & clock", glyph: "eye" },
-                                    { group: "", key: "mouse", title: "Mouse & animation", glyph: "target" },
-                                    { group: "", key: "events", title: "Notifications", glyph: "bell" },
-                                    { group: "PAGES", key: "pages", title: "Pages & Home", glyph: "layers" },
-                                    { group: "", key: "media", title: "Media", glyph: "music" },
-                                    { group: "", key: "tools", title: "Timer, To-do & Calendar", glyph: "timer" },
-                                    { group: "", key: "ai", title: "AI chat", glyph: "ai" },
-                                    { group: "", key: "launcher", title: "Launcher & wallpapers", glyph: "search" },
-                                    { group: "SYSTEM", key: "shortcuts", title: "Shortcuts", glyph: "keyboard" },
-                                    { group: "", key: "advanced", title: "Advanced", glyph: "settings" },
-                                    { group: "", key: "about", title: "About", glyph: "info" }
-                                ]
+                                id: navRep
+                                model: settingsWin.navModel
 
                                 delegate: Column {
+                                    id: navDel
                                     width: navCol.width
                                     spacing: 2
+                                    readonly property Item pill: navItem
+                                    readonly property real beat: settingsWin.navBeat(index, settingsWin.navClock)
+                                    opacity: beat
+                                    transform: Translate { x: (1 - navDel.beat) * -12 }
 
                                     Text {
                                         visible: modelData.group.length > 0
@@ -385,32 +585,19 @@ Window {
                                     }
 
                                     Rectangle {
+                                        id: navItem
                                         width: navCol.width
                                         height: 32
                                         radius: 10
-                                        readonly property bool active: settingsWin.searchQuery.trim().length === 0 && settingsWin.currentSection === modelData.key
+                                        readonly property bool active: !settingsWin.searching && settingsWin.currentSection === modelData.key
                                         // while searching, the sections that match stay bright and the rest fade
-                                        readonly property bool searching: settingsWin.searchQuery.trim().length > 0
-                                        readonly property bool matched: searching && settingsWin.sectionShown(modelData.key)
-                                        opacity: searching && !matched ? 0.38 : 1.0
+                                        readonly property bool matched: settingsWin.searching && settingsWin.sectionShown(modelData.key)
+                                        opacity: settingsWin.searching && !matched ? 0.38 : 1.0
                                         Behavior on opacity { NumberAnimation { duration: Motion.fast } }
-                                        color: active
-                                            ? "#1affffff"
-                                            : (navMa.containsMouse ? "#0dffffff" : "transparent")
-                                        border.width: active ? 1 : 0
-                                        border.color: "#22ffffff"
-
+                                        // the highlight above marks the open one; this only answers the pointer
+                                        color: (navMa.containsMouse && !active) ? "#0dffffff"
+                                            : (matched ? "#0fffffff" : "transparent")
                                         Behavior on color { ColorAnimation { duration: Motion.fast } }
-
-                                        Rectangle {
-                                            visible: parent.active
-                                            x: 0
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 3
-                                            height: 16
-                                            radius: 1.5
-                                            color: Backend.theme.accent || "#0a84ff"
-                                        }
 
                                         RowLayout {
                                             anchors.fill: parent
@@ -421,19 +608,23 @@ Window {
                                             FluentIcon {
                                                 glyph: modelData.glyph
                                                 iconSize: 13
-                                                iconColor: parent.parent.active
+                                                iconColor: navItem.active
                                                     ? (Backend.theme.accent || "#0a84ff")
                                                     : (Backend.theme.text2 || "#99f5f5f7")
+                                                // a small nudge as it's picked
+                                                scale: navItem.active ? 1.0 : 0.92
+                                                Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.pop } }
                                             }
 
                                             Text {
                                                 text: modelData.title
                                                 font.family: Backend.theme.fontFamily || "Segoe UI"
                                                 font.pixelSize: 13
-                                                font.weight: parent.parent.active ? Font.DemiBold : Font.Normal
-                                                color: parent.parent.active
+                                                font.weight: navItem.active ? Font.DemiBold : Font.Normal
+                                                color: navItem.active
                                                     ? (Backend.theme.text || "#f5f5f7")
                                                     : (Backend.theme.text2 || "#b3f5f5f7")
+                                                Behavior on color { ColorAnimation { duration: Motion.fast } }
                                                 Layout.fillWidth: true
                                                 elide: Text.ElideRight
                                             }
@@ -444,15 +635,7 @@ Window {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                settingsSearchInput.text = ""
-                                                settingsWin.currentSection = modelData.key
-                                                // keep the backend's idea of the open section in step
-                                                Backend.dispatch("settings:section", modelData.key)
-                                                if (modelData.key === "about") {
-                                                    Backend.dispatch("updater:check")
-                                                }
-                                            }
+                                            onClicked: settingsWin.goSection(modelData.key)
                                         }
                                     }
                                 }
@@ -474,7 +657,7 @@ Window {
                     anchors.top: parent.top
                     anchors.margins: 12
                     size: 32
-                    glyph: "\uE711"
+                    glyph: ""
                     iconSize: 11
                     z: 10
                     onClicked: Backend.dispatch("settings:close")
@@ -489,8 +672,6 @@ Window {
                     contentHeight: contentCol.implicitHeight + 36
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    opacity: 0.35 + 0.65 * settingsWin.secEnter
-                    transform: Translate { y: (1.0 - settingsWin.secEnter) * 8.0 }
 
                     // thin, and only while there is more to see
                     ScrollBar.vertical: ScrollBar {
@@ -501,6 +682,7 @@ Window {
                             radius: 2
                             color: Backend.theme.text3 || "#66f5f5f7"
                             opacity: parent.active ? 0.9 : 0.45
+                            Behavior on opacity { NumberAnimation { duration: Motion.fast } }
                         }
                     }
 
@@ -526,6 +708,7 @@ Window {
                         SizeSection { win: settingsWin }
                         VisibilitySection { win: settingsWin }
                         MouseSection { win: settingsWin }
+                        MotionSection { win: settingsWin }
                         NotificationsSection { win: settingsWin }
                         PagesSection { win: settingsWin }
                         MediaSection { win: settingsWin }
@@ -539,7 +722,7 @@ Window {
                         // a search that finds nothing says so, instead of an empty page
                         ColumnLayout {
                             id: noMatch
-                            visible: settingsWin.searchQuery.trim().length > 0 && contentCol.shownCount === 0
+                            visible: settingsWin.searching && contentCol.shownCount === 0
                             Layout.preferredWidth: contentCol.width
                             Layout.topMargin: 60
                             spacing: 8
@@ -565,6 +748,23 @@ Window {
                                 color: Backend.theme.text2 || "#99f5f5f7"
                             }
                         }
+                    }
+                }
+
+                // Scrolled down, the page's top edge fades into the window instead of being cut.
+                Rectangle {
+                    id: topFade
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.top: pageScroll.top
+                    height: 22
+                    opacity: Math.min(1, pageScroll.contentY / 24)
+                    readonly property color surf: Backend.theme.surface || "#0e0e12"
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: topFade.surf }
+                        // the same color, see-through (plain "transparent" is black and greys the fade)
+                        GradientStop { position: 1.0; color: Qt.rgba(topFade.surf.r, topFade.surf.g, topFade.surf.b, 0) }
                     }
                 }
             }

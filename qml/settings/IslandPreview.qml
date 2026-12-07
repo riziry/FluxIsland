@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import "../components"
 
 // Settings → Appearance: the island as it looks with these settings, closed and open, on a strip
@@ -26,6 +27,17 @@ Rectangle {
     implicitHeight: 196
     radius: 14
     clip: true
+
+    // arrives with its section's cards (see SettingCard)
+    readonly property var host: Window.window
+    readonly property real arrive: host && host.cascadeBeat !== undefined
+        ? host.cascadeBeat(prev, host.cascadeClock) : 1
+    opacity: arrive
+    readonly property bool sideways: host !== null && host !== undefined && host.cascadeShiftX !== undefined
+    transform: Translate {
+        x: prev.sideways ? (1 - prev.arrive) * prev.host.cascadeShiftX : 0
+        y: prev.sideways ? 0 : (1 - prev.arrive) * 14
+    }
     color: Backend.theme.glassCard || Backend.theme.raised || "#17171b"
     border.width: 1
     border.color: Backend.theme.glassEdge || Backend.theme.hairline || "#18ffffff"

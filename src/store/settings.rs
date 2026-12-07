@@ -55,7 +55,7 @@ pub struct AppSettings {
     /// is built the first time it's opened, using the least memory)
     #[serde(rename = "PagePreload")]
     pub page_preload: bool,
-    /// Animation moments switched or tuned on their own (Settings → Mouse & animation, or the
+    /// Animation moments switched or tuned on their own (Settings → Animation, or the
     /// config file's `animations`): name → `on|off, pace, curve, style` (see `crate::motion`).
     #[serde(rename = "Animations", deserialize_with = "null_default")]
     pub animations: std::collections::BTreeMap<String, String>,

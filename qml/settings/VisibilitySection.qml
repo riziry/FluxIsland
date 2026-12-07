@@ -113,7 +113,7 @@ ColumnLayout {
     }
 
     // The round bubbles that split off the pill while music or a timer has it. (How they move is
-    // Mouse & animation → What moves → Bubbles.)
+    // Animation → What else moves → Bubbles.)
     SettingCard {
         header: "BUBBLES BESIDE THE PILL"
         SettingRow {
