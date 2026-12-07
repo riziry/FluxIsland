@@ -286,38 +286,24 @@ Item {
                 Layout.alignment: Qt.AlignTop
                 scale: 0.85 + 0.15 * toast.slideP
 
-                Rectangle {
+                // the app's icon, or its initial in a colour of its own (as on the Notifications page)
+                AppAvatar {
                     anchors.fill: parent
                     radius: 12
-                    color: Backend.theme.raised || "#17171b"
-                    border.width: 1
-                    border.color: "#1cffffff"
-                    clip: true
-
-                    RoundedImage {
-                        anchors.fill: parent
-                        radius: 12
-                        source: toast.ev.iconUrl || ""
-                        fillMode: Image.PreserveAspectCrop
-                        visible: (toast.ev.iconUrl || "").length > 0
-                        cache: false
-                    }
-
-                    FluentIcon {
-                        anchors.centerIn: parent
-                        visible: (toast.ev.iconUrl || "").length === 0
-                        glyph: "\uEA8F"
-                        iconSize: 18
-                        iconColor: Backend.theme.text2 || "#99f5f5f7"
-                    }
+                    app: toast.ev.appName || ""
+                    iconUrl: toast.ev.iconUrl || ""
                 }
 
                 Rectangle {
                     id: countBadge
                     visible: (toast.ev.count || 1) > 1
-                    // bump when another message from the same app stacks onto this card
+                    // bump when another message from the same app stacks onto this card, and roll
+                    // the new message in over the old one
                     readonly property int cnt: toast.ev.count || 1
-                    onCntChanged: if (cnt > 1 && toast.motionOn) badgePop.restart()
+                    onCntChanged: if (cnt > 1 && toast.motionOn) {
+                        badgePop.restart()
+                        messageRoll.restart()
+                    }
                     SequentialAnimation {
                         id: badgePop
                         NumberAnimation { target: countBadge; property: "scale"; to: 1.35; duration: Motion.dur("notifications", 110); easing.type: Motion.enter }
@@ -347,8 +333,22 @@ Item {
             }
 
             ColumnLayout {
+                id: messageCol
                 Layout.fillWidth: true
                 spacing: 2
+                // another message stacking on the card rolls up into place
+                property real roll: 0
+                transform: Translate { y: messageCol.roll * 10 }
+                opacity: 1 - messageCol.roll * 0.75
+                NumberAnimation {
+                    id: messageRoll
+                    target: messageCol
+                    property: "roll"
+                    from: 1
+                    to: 0
+                    duration: Motion.dur("notifications", 360, 160)
+                    easing: Motion.curve("notifications", Easing.OutCubic)
+                }
 
                 RowLayout {
                     spacing: 4

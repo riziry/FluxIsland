@@ -101,6 +101,18 @@ fn age(time: i64, now: DateTime<Local>) -> String {
     }
 }
 
+/// The day a note came in, for the page's sections: "Today", "Yesterday", a weekday within the
+/// week, else a date ("5 December").
+fn day_label(time: i64, now: DateTime<Local>) -> String {
+    let Some(t) = Local.timestamp_opt(time, 0).single() else { return String::new() };
+    match (now.date_naive() - t.date_naive()).num_days() {
+        i64::MIN..=0 => "Today".to_string(),
+        1 => "Yesterday".to_string(),
+        2..=6 => t.format("%A").to_string(),
+        _ => t.format("%-d %B").to_string(),
+    }
+}
+
 impl NotifCenter {
     /// The list as saved last time.
     pub fn load() -> Self {
@@ -262,13 +274,25 @@ impl NotifCenter {
                 }
                 format!("image://flux/notif_icon/{}", n.icon)
             };
+            // under a "Yesterday" or older section a row says when on that day, not how long ago
+            let day = day_label(n.time, now);
+            let when = if day == "Today" {
+                age(n.time, now)
+            } else {
+                Local
+                    .timestamp_opt(n.time, 0)
+                    .single()
+                    .map(|t| crate::when::fmt_time(t.time(), s.clock_24h))
+                    .unwrap_or_default()
+            };
             items.push(json!({
                 "id": n.id,
                 "kind": n.kind,
                 "app": n.app,
                 "title": n.title,
                 "body": n.body,
-                "age": age(n.time, now),
+                "age": when,
+                "day": day,
                 "iconUrl": icon_url,
                 "read": n.read,
             }));

@@ -96,6 +96,8 @@ pub struct AppController {
     notes: Notifications,
     /// the notification center (notifications.json)
     inbox: NotifCenter,
+    /// what the last to-do delete / "clear done" took away (Undo puts it back)
+    todo_trash: crate::features::todos::Trash,
     /// the Calendar page's month and selected day
     calendar: Calendar,
     toggles: Toggles,
@@ -133,6 +135,7 @@ impl AppController {
             privacy: PrivacyDots::new(),
             notes: Notifications::new(),
             inbox: NotifCenter::load(),
+            todo_trash: Default::default(),
             calendar: Calendar::new(chrono::Local::now().date_naive()),
             toggles: Toggles::new(),
             ai: AiChat::new(now),

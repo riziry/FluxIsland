@@ -173,6 +173,8 @@ Item {
             return { d: "M4 14H10V20M20 10H14V4M14 10L20.5 3.5M3.5 20.5L10 14", filled: false }
         case "\uE72C": case "refresh":
             return { d: "M20 11A8 8 0 1 0 18.2 16.5M20 5V11H14", filled: false }
+        case "\uE7A7": case "undo":
+            return { d: "M9 14L4 9L9 4M4 9H14.5A5.5 5.5 0 0 1 14.5 20H11", filled: false }
         case "\uE8B1": case "shuffle":
             return { d: "M16 3.5H20.5V8M4 19.5L20.5 3.5M20.5 16V20.5H16M15 15L20.5 20.5M4 4.5L9 9.5", filled: false }
 

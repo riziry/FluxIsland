@@ -6,6 +6,7 @@ use crate::features::todos;
 impl AppController {
     pub(super) fn act_todo(&mut self, action: &str, payload: Value) {
         let list = &mut self.store.todos;
+        let trash = &mut self.todo_trash;
         let now = chrono::Local::now().naive_local();
         let changed = match action {
             "todo:add" => todos::add(list, &val_str(&payload), self.store.s.todo_max, now),
@@ -19,12 +20,28 @@ impl AppController {
             "todo:edit" => {
                 let idx = payload.get("idx").and_then(|v| v.as_u64()).unwrap_or(usize::MAX as u64) as usize;
                 let txt = payload.get("text").and_then(|v| v.as_str()).unwrap_or("");
-                todos::edit(list, idx, txt)
+                if txt.trim().is_empty() {
+                    // emptied: deleted, and Undo can bring it back
+                    trash.take(list, &[idx])
+                } else {
+                    todos::edit(list, idx, txt)
+                }
             }
-            "todo:delete" => todos::delete(list, val_i64(&payload, -1) as usize),
+            // deletes go to the trash first, so the page's Undo can put them back
+            "todo:delete" => {
+                let idx = val_i64(&payload, -1);
+                idx >= 0 && trash.take(list, &[idx as usize])
+            }
             "todo:clearDone" => {
-                todos::clear_done(list);
-                true
+                let done: Vec<usize> = (0..list.len()).filter(|&i| list[i].done).collect();
+                trash.take(list, &done)
+            }
+            "todo:undo" => trash.restore(list),
+            // a row dragged to another place: {from, to} (to = where it ends up)
+            "todo:move" => {
+                let from = payload.get("from").and_then(|v| v.as_u64()).unwrap_or(u64::MAX) as usize;
+                let to = payload.get("to").and_then(|v| v.as_u64()).unwrap_or(u64::MAX) as usize;
+                to != usize::MAX && todos::move_item(list, from, to)
             }
             // Pop the list out into its own always-on-top window (true), or close it (false).
             // No payload toggles.

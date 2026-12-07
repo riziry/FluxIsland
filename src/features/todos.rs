@@ -103,6 +103,68 @@ pub fn clear_done(list: &mut Vec<TodoItem>) {
     list.retain(|t| !t.done);
 }
 
+/// Moves an item to another place in its group (open items stay above done ones): `to` is where
+/// it ends up. False when nothing moves.
+pub fn move_item(list: &mut Vec<TodoItem>, from: usize, to: usize) -> bool {
+    if from >= list.len() {
+        return false;
+    }
+    let first_done = list.iter().position(|t| t.done).unwrap_or(list.len());
+    let (lo, hi) = if list[from].done { (first_done, list.len() - 1) } else { (0, first_done.saturating_sub(1)) };
+    let to = to.clamp(lo, hi);
+    if to == from {
+        return false;
+    }
+    let it = list.remove(from);
+    list.insert(to, it);
+    true
+}
+
+/// What the last delete or "clear done" took off the list, so Undo can put it back where it was.
+/// One step, and only for a minute.
+#[derive(Default)]
+pub struct Trash {
+    /// (where it was, the item), in list order
+    items: Vec<(usize, TodoItem)>,
+    at: Option<std::time::Instant>,
+}
+
+impl Trash {
+    /// Takes `idxs` off the list into the trash (what was there before is forgotten). False when
+    /// none of them is on the list.
+    pub fn take(&mut self, list: &mut Vec<TodoItem>, idxs: &[usize]) -> bool {
+        let mut idxs: Vec<usize> = idxs.iter().copied().filter(|&i| i < list.len()).collect();
+        idxs.sort_unstable();
+        idxs.dedup();
+        if idxs.is_empty() {
+            return false;
+        }
+        self.items = idxs.iter().map(|&i| (i, list[i].clone())).collect();
+        for &i in idxs.iter().rev() {
+            list.remove(i);
+        }
+        self.at = Some(std::time::Instant::now());
+        true
+    }
+
+    /// Puts the last removal back. False when there's nothing to put back (or it's over a minute old).
+    pub fn restore(&mut self, list: &mut Vec<TodoItem>) -> bool {
+        let fresh = self.at.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60));
+        self.at = None;
+        if !fresh || self.items.is_empty() {
+            self.items.clear();
+            return false;
+        }
+        for (i, it) in self.items.drain(..) {
+            let at = i.min(list.len());
+            list.insert(at, it);
+        }
+        // anything added meanwhile may have shifted them: open items stay above done ones
+        list.sort_by_key(|t| t.done);
+        true
+    }
+}
+
 pub fn open_count(list: &[TodoItem]) -> usize {
     list.iter().filter(|t| !t.done).count()
 }
@@ -201,6 +263,50 @@ mod tests {
         assert!(!add(&mut l, "d", 3, now())); // full
         clear_done(&mut l);
         assert_eq!(open_count(&l), 2);
+    }
+
+    #[test]
+    fn moves_stay_in_their_group() {
+        let mut l = Vec::new();
+        for t in ["a", "b", "c", "d"] {
+            add(&mut l, t, 10, now());
+        }
+        toggle(&mut l, 3); // d done: a b c | d
+        let names = |l: &Vec<TodoItem>| l.iter().map(|t| t.text.clone()).collect::<Vec<_>>().join("");
+        assert!(move_item(&mut l, 0, 2));
+        assert_eq!(names(&l), "bcad");
+        assert!(move_item(&mut l, 2, 0));
+        assert_eq!(names(&l), "abcd");
+        // an open item can't go below the done ones, nor a done one above the open ones
+        assert!(move_item(&mut l, 0, 3));
+        assert_eq!(names(&l), "bcad");
+        assert!(!move_item(&mut l, 3, 0));
+        assert!(!move_item(&mut l, 9, 0));
+    }
+
+    #[test]
+    fn undo_puts_removed_items_back_where_they_were() {
+        let mut l = Vec::new();
+        for t in ["a", "b", "c", "d"] {
+            add(&mut l, t, 10, now());
+        }
+        toggle(&mut l, 1); // b done: a c d | b
+        toggle(&mut l, 0); // a done: c d | a b (done ones keep their list order)
+        let names = |l: &Vec<TodoItem>| l.iter().map(|t| t.text.clone()).collect::<Vec<_>>().join("");
+        assert_eq!(names(&l), "cdab");
+        let mut trash = Trash::default();
+        assert!(trash.take(&mut l, &[1]));
+        assert_eq!(names(&l), "cab");
+        assert!(trash.restore(&mut l));
+        assert_eq!(names(&l), "cdab");
+        assert!(!trash.restore(&mut l)); // one step only
+        // clearing the done ones, then undo (with a task added meanwhile)
+        let done: Vec<usize> = (0..l.len()).filter(|&i| l[i].done).collect();
+        assert!(trash.take(&mut l, &done));
+        assert_eq!(names(&l), "cd");
+        add(&mut l, "e", 10, now());
+        assert!(trash.restore(&mut l));
+        assert_eq!(names(&l), "cdeab");
     }
 
     #[test]
