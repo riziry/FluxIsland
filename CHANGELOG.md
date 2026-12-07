@@ -7,6 +7,8 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-07
+
 ### Added
 
 - **A new song comes in on the Media page.** Its artwork turns in over the old one, and its title and artist slide in the way you skipped: from the right after ⏭ (or when a song ends), from the left after ⏮. The song's color blends into the bars, the seek and volume bars and the glow under the artwork, and the island's background glow cross-fades to the new song instead of switching all at once. Some players report no song for a moment while they switch. The island now keeps the last song up through that gap, so it no longer flashes "Untitled". A sharper picture of the same song (players often send one a moment later) just cross-fades in. Settings → Mouse & animation → *The song moves with the music*, or `animations { track = … }`. The `fade` style makes the new song only cross-fade in.
@@ -15,6 +17,12 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 - **The time under the pointer.** Hovering over the Media page's seek bar shows, in a small bubble, the time a click would take the song to. While you drag, the bubble rides the knob.
 - The skip buttons kick their arrow the way they go.
 - `--ipc media playpause | next | prev`: the player's controls from a script.
+- **Put your to-dos in order.** Press and hold a task (its text too), then drag it up or down. It lifts out of the list with a shadow, the others make way as it passes them, and it settles into its new place when you let go. Open tasks stay above done ones.
+- **Undo on the To-do list.** Deleting a task, emptying its text or *Clear done* shows "Deleted …" with an **Undo** button at the bottom of the list for a few seconds. Undo puts the tasks back where they were.
+- **Ticking a task off reads better.** The check fills and pops at once, the task is struck through, and only then does it glide down below the open ones, where it used to jump there as you clicked. Click again within that beat to take it back. When the last open task is ticked off, the bar fills and a light runs along it.
+- **The notification center groups by day.** Notes sit under *Today*, *Yesterday*, a weekday or a date, and older ones show the time they came in. An app with no icon of its own gets its initial in a soft color of its own (also on the island's note), so the list is quicker to scan.
+- **Read the whole message.** A message too long for its line opens with the chevron beside it, which also offers *Open <app>* and *Clear all from <app>*.
+- **The notification center moves.** A new note drops in at the top as the others make room; one you remove slides off to the right and the gap closes; *Clear all* sends them off one after another before the bell gives a little swing. The unread dot fades once you've seen them. On the island, another message stacking on a note rolls in over the last one.
 
 ### Changed
 
@@ -371,7 +379,8 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.9.0...HEAD
+[2.9.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.9.0
 [2.8.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.8.0
 [2.7.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.7.0
 [2.6.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.6.0

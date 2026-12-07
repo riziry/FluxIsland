@@ -413,11 +413,10 @@ Item {
                         color: slot.held ? "#24ffffff" : (rowHover.hovered ? "#16ffffff" : "#08ffffff")
                         border.width: 1
                         border.color: slot.held ? (Backend.theme.accentEdge || "#730a84ff") : (rowHover.hovered ? "#22ffffff" : "#0effffff")
-                        scale: slot.held ? 1.03 : 1.0
+                        // (lifted, it's drawn by the copy in dragLayer, which does the lifting)
 
                         Behavior on color { ColorAnimation { duration: Motion.fast } }
                         Behavior on border.color { ColorAnimation { duration: Motion.fast } }
-                        Behavior on scale { NumberAnimation { duration: Motion.normal; easing.type: Motion.pop } }
 
                         // `grabY`: where in the row the pointer took it
                         function beginDrag(grabY) {
@@ -442,6 +441,14 @@ Item {
                             if (dragFrom >= 0 && slot.modelIndex !== dragFrom)
                                 Backend.dispatch("todo:move", { from: dragFrom, to: slot.modelIndex })
                             dragFrom = -1
+                        }
+                        // gone mid-drag (the list rebuilt, the page closed): the list is free again
+                        Component.onDestruction: {
+                            if (dragFrom >= 0) {
+                                todoPage.reordering = false
+                                if (dragLayer.source === rowRect)
+                                    dragLayer.source = null
+                            }
                         }
 
                         HoverHandler { id: rowHover }

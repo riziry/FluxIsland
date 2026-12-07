@@ -22,8 +22,11 @@ Item {
     // (rows filled when the page is built come in with the page's cascade, not one by one)
     property bool listReady: false
     onItemsChanged: {
+        // (while Clear all is on, the rows going now are already out of sight: no second
+        // animation, and `clearing` ends only once they're gone)
         ListSync.sync(rows, items, "id")
-        if (items.length === 0) clearing = false
+        if (items.length === 0 && clearing)
+            clearEnd.restart()
     }
     Component.onCompleted: {
         ListSync.sync(rows, items, "id")
@@ -66,6 +69,14 @@ Item {
         onTriggered: {
             Backend.dispatch("notif:clear")
             clearFallback.restart()
+        }
+    }
+    Timer {
+        id: clearEnd
+        interval: 60
+        onTriggered: {
+            clearFallback.stop()
+            notifPage.clearing = false
         }
     }
     // (the list normally empties first; this only puts the rows back if it didn't)
@@ -263,7 +274,8 @@ Item {
                         function onClearingChanged() {
                             if (notifPage.clearing) {
                                 leaveAnim.restart()
-                            } else {
+                            } else if (index >= 0) {
+                                // still on the list (the clear didn't happen): back in view
                                 leaveAnim.stop()
                                 row.leave = 0
                             }
@@ -271,7 +283,7 @@ Item {
                     }
                     SequentialAnimation {
                         id: leaveAnim
-                        PauseAnimation { duration: Math.min(index, 7) * 35 }
+                        PauseAnimation { duration: Math.max(0, Math.min(index, 7)) * 35 }
                         NumberAnimation { target: row; property: "leave"; to: 1; duration: Motion.normal; easing.type: Motion.exit }
                     }
 

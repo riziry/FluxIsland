@@ -68,7 +68,7 @@ The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on s
 | 13 | `windows` | `features/windows.rs` | Which windows are open, installer and updater state |
 | 14 | `lyrics` | `features/lyrics.rs` | The song's lyrics (the Media page works out the current line itself) |
 | 15 | `calendar` | `features/calendar.rs` | The Calendar page: the month's 42 cells, the picked day's entries, what's next |
-| 16 | `notifications` | `features/notif_center.rs` | The notification center: kept notifications, unread count |
+| 16 | `notifications` | `features/notif_center.rs` | The notification center: kept notifications (each with its day, for the page's sections), unread count |
 
 Publishing costs a JSON round trip and re-evaluates every binding on that property, so big slices (island, timer, media) are pushed when something visible changed, not on every tick.
 
@@ -80,7 +80,7 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `page:` `home:` `tray:` | `pages.rs` | go, index, step · tile · open, launcher, wallpapers, settings, wizard, dnd, caffeine, quit |
 | `media:` `lyrics:` | `media.rs` | playPause, prev, next, seek, nextSession, setVolume, toggleMute · nudge, nudgeReset |
 | `timer:` | `timer.rs` | adjust, set (the dial), preset, start, pauseToggle, addMin, cancel, mode, focusAdjust, focusStart, skip |
-| `todo:` | `todo.rs` | add, toggle, edit, delete, clearDone, schedule, float, floatGeom, tuck, untuck |
+| `todo:` | `todo.rs` | add, toggle, edit, delete, clearDone, undo (the last delete or clearDone back), move ({from, to} within its group), schedule, float, floatGeom, tuck, untuck |
 | `cal:` | `calendar.rs` | select, pick (a day, in the week view), step (a week / a month), view, month, today, preview, add, edit, delete |
 | `notif:` | `calendar.rs` | open, dismiss, dismissApp, clear, seen |
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
