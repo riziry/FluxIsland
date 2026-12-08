@@ -1149,7 +1149,8 @@ Window {
                 // ============================================================
                 // Built when first needed: the launcher at the first Alt+Space (at once: it takes
                 // the keyboard right away) or by the background preload a few seconds after start
-                // (across frames); the wallpaper picker when first opened. Then kept.
+                // (across frames); the wallpaper picker when first opened. Then kept. Named by file,
+                // not written inline, so neither is compiled at start either.
                 Loader {
                     id: launcherLoader
                     readonly property bool shown: islandWin.overlayMode === "launcher"
@@ -1164,8 +1165,7 @@ Window {
                     scale: shown ? Math.min(1.0, islandWin.bodyW / 568.0) : 0.95
                     Behavior on opacity { NumberAnimation { duration: Motion.ms(180); easing.type: Motion.enter } }
                     asynchronous: !shown
-                    sourceComponent: (shown || wanted) ? launcherComp : undefined
-                    Component { id: launcherComp; LauncherOverlay {} }
+                    source: (shown || wanted) ? "overlays/LauncherOverlay.qml" : ""
                     Timer {
                         interval: 3500
                         running: Backend.settings.PagePreload !== false
@@ -1185,8 +1185,7 @@ Window {
                     opacity: shown ? 1.0 : 0.0
                     scale: shown ? Math.min(1.0, islandWin.bodyW / 668.0) : 0.95
                     Behavior on opacity { NumberAnimation { duration: Motion.ms(180); easing.type: Motion.enter } }
-                    sourceComponent: (shown || wanted) ? wallpaperComp : undefined
-                    Component { id: wallpaperComp; WallpaperOverlay {} }
+                    source: (shown || wanted) ? "overlays/WallpaperOverlay.qml" : ""
                 }
 
                 // Incoming File Drag-and-Drop Overlay Ring & DropArea

@@ -8,7 +8,9 @@ ColumnLayout {
     readonly property string sectionKey: "general"
     readonly property var s: win.s
     readonly property bool welcomeOn: s.Welcome !== false
-    visible: win.showSec("general", "general name profile you greeting hello welcome start startup windows login sign in boot")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("general", "general name profile you greeting hello welcome start startup windows login sign in boot")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

@@ -23,14 +23,19 @@ Item {
     // (Inline components can't see this file's ids: the island comes in as `win`.)
     //
     // Built when first needed, not at start (only Home is): a page is built as soon as the open
-    // island is on it or next to it (on it: at once; next to it: across frames), or by the
-    // background preload a few seconds after start (Settings → Advanced, `pages:preload`). Then it
-    // stays. Building every page at start made the island's first frame ~350 ms later.
+    // island is on it or next to it (on it: at once; next to it: across frames). Then it stays.
+    // Building every page at start made the island's first frame ~350 ms later.
+    // A page other than Home is named by its file (`url`), not written inline, so it isn't even
+    // compiled until then (or until the background preload compiles it, below): inline, every
+    // page was compiled at start, ~100 ms on the first start after an update (an empty cache).
     component PageSlot: Item {
         id: slot
         required property string key
         required property var win
+        // Home: written inline (built at start anyway)
         property Component page
+        // the others: their file, relative to this one
+        property url url
         // Home: built at start, at once
         property bool eager: false
         readonly property Item item: ld.item
@@ -80,9 +85,10 @@ Item {
             anchors.fill: parent
             active: slot.wanted
             // the page being opened: now (a hotkey may focus its input right after); others: across
-            // frames, without a hitch
+            // frames, compiled off this thread, without a hitch
             asynchronous: !slot.eager && slot.win.currentPage !== slot.key
             sourceComponent: slot.page
+            source: slot.url
             // built while on screen: eases in rather than popping
             property real appear: 1
             opacity: appear
@@ -91,23 +97,25 @@ Item {
         }
     }
 
-    // The background preload: a few seconds after start, the pages not built yet are built one at a
-    // time across frames, so the first visit to each is instant. AI and Games (heavy, and not
-    // everyone's) wait until you go to them. Off (Settings → Advanced): each page is built the first
-    // time you go to it, which uses the least memory.
+    // The background preload: a few seconds after start, the pages not compiled yet are compiled
+    // one at a time, off this thread (in dock order), so a first visit only builds the page:
+    // ~2–14 ms, about a frame. They're compiled, not built: building them ahead held ~20 MB (compiled, ~8 MB) for pages
+    // you might never open, to save that frame. Off (Settings → Advanced, `pages:preload`): a page is
+    // compiled the first time you go to it.
     readonly property var slots: [homeSlot, mediaSlot, calendarSlot, notificationsSlot, aiSlot, timerSlot, todoSlot, shelfSlot, systemSlot, gamesSlot]
+    // the compiled pages, kept so Qt keeps them (a Loader given the same file then reuses them)
+    property var compiled: ({})
     function preloadNext() {
         var order = win.pagesList
         for (var i = 0; i < order.length; ++i) {
             var k = order[i].key
-            if (k === "ai" || k === "games") continue
             for (var j = 0; j < slots.length; ++j) {
-                if (slots[j].key === k && !slots[j].wanted) {
-                    slots[j].wanted = true
-                    preloadTimer.interval = 300
-                    preloadTimer.restart()
-                    return
-                }
+                var sl = slots[j]
+                if (sl.key !== k || sl.wanted || sl.url.toString() === "" || compiled[k]) continue
+                compiled[k] = Qt.createComponent(sl.url, Component.Asynchronous)
+                preloadTimer.interval = 300
+                preloadTimer.restart()
+                return
             }
         }
     }
@@ -210,15 +218,15 @@ Item {
 
         // Each page in its slot (PageSlot, above): it glides or cross-fades as the carousel moves
         PageSlot { id: homeSlot; key: "home"; win: expandedStage.win; eager: true; page: Component { HomePage {} } }
-        PageSlot { id: mediaSlot; key: "media"; win: expandedStage.win; page: Component { MediaPage {} } }
-        PageSlot { id: calendarSlot; key: "calendar"; win: expandedStage.win; page: Component { CalendarPage {} } }
-        PageSlot { id: notificationsSlot; key: "notifications"; win: expandedStage.win; page: Component { NotificationsPage {} } }
-        PageSlot { id: aiSlot; key: "ai"; win: expandedStage.win; page: Component { AiPage {} } }
-        PageSlot { id: timerSlot; key: "timer"; win: expandedStage.win; page: Component { TimerPage {} } }
-        PageSlot { id: todoSlot; key: "todo"; win: expandedStage.win; page: Component { TodoPage {} } }
-        PageSlot { id: shelfSlot; key: "shelf"; win: expandedStage.win; page: Component { ShelfPage {} } }
-        PageSlot { id: systemSlot; key: "system"; win: expandedStage.win; page: Component { SystemPage {} } }
-        PageSlot { id: gamesSlot; key: "games"; win: expandedStage.win; page: Component { GamesPage {} } }
+        PageSlot { id: mediaSlot; key: "media"; win: expandedStage.win; url: "../pages/MediaPage.qml" }
+        PageSlot { id: calendarSlot; key: "calendar"; win: expandedStage.win; url: "../pages/CalendarPage.qml" }
+        PageSlot { id: notificationsSlot; key: "notifications"; win: expandedStage.win; url: "../pages/NotificationsPage.qml" }
+        PageSlot { id: aiSlot; key: "ai"; win: expandedStage.win; url: "../pages/AiPage.qml" }
+        PageSlot { id: timerSlot; key: "timer"; win: expandedStage.win; url: "../pages/TimerPage.qml" }
+        PageSlot { id: todoSlot; key: "todo"; win: expandedStage.win; url: "../pages/TodoPage.qml" }
+        PageSlot { id: shelfSlot; key: "shelf"; win: expandedStage.win; url: "../pages/ShelfPage.qml" }
+        PageSlot { id: systemSlot; key: "system"; win: expandedStage.win; url: "../pages/SystemPage.qml" }
+        PageSlot { id: gamesSlot; key: "games"; win: expandedStage.win; url: "../pages/GamesPage.qml" }
 
         // Subtle Left / Right Hover Edge Chevrons for 1-Click Mouse Page Navigation
         Item {

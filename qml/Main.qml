@@ -11,38 +11,52 @@ QtObject {
         island: appRoot.islandWindow
     }
 
-    // Built the first time Settings opens (across frames: the island keeps moving meanwhile), then
-    // kept and only hidden, so opening it again is instant. It used to be built from scratch, about
-    // 0.4 s, every time.
+    // Built the first time Settings opens (across frames: the island keeps moving meanwhile), and
+    // kept while you come and go, so opening it again is instant. Closed for two minutes, it's let
+    // go: a window that exists keeps its own render thread and graphics device (~20 MB, ~20
+    // threads). It builds only the section it opens on, so building it again is quick.
     property var settingsLoader: Loader {
         property bool wanted: false
         readonly property bool open: Backend.windows.settingsOpen || false
-        onOpenChanged: if (open) wanted = true
+        onOpenChanged: {
+            if (open) {
+                wanted = true
+                settingsRelease.stop()
+            } else if (wanted) {
+                settingsRelease.restart()
+            }
+        }
         active: open || wanted
         asynchronous: true
         source: "SettingsWindow.qml"
     }
+    property var settingsRelease: Timer {
+        interval: 120000
+        onTriggered: if (!appRoot.settingsLoader.open) appRoot.settingsLoader.wanted = false
+    }
 
-    property var todoFloatLoader: Loader {
-        active: (Backend.settings.TodoFloat || false)
-        // inline, so the window has the island and the morph surface from its first line of code
-        sourceComponent: Component {
-            TodoFloatWindow {
-                island: appRoot.islandWindow
-                morph: appRoot.cardMorph
-            }
+    // The floating windows (To-do list, AI chat) exist only while they're out. Named by file, so
+    // they aren't compiled at start; the island and the morph surface go in as they're created, so
+    // each window has them from its first line of code.
+    function floatWindow(loader, on, file) {
+        if (on) {
+            if (loader.status === Loader.Null)
+                loader.setSource(file, { island: appRoot.islandWindow, morph: appRoot.cardMorph })
+        } else {
+            loader.source = ""
         }
+    }
+    property var todoFloatLoader: Loader {
+        readonly property bool on: Backend.settings.TodoFloat || false
+        onOnChanged: appRoot.floatWindow(this, on, "TodoFloatWindow.qml")
+        Component.onCompleted: appRoot.floatWindow(this, on, "TodoFloatWindow.qml")
     }
 
     // The AI chat popped out into its own always-on-top window
     property var aiFloatLoader: Loader {
-        active: (Backend.settings.AiFloat || false)
-        sourceComponent: Component {
-            AiFloatWindow {
-                island: appRoot.islandWindow
-                morph: appRoot.cardMorph
-            }
-        }
+        readonly property bool on: Backend.settings.AiFloat || false
+        onOnChanged: appRoot.floatWindow(this, on, "AiFloatWindow.qml")
+        Component.onCompleted: appRoot.floatWindow(this, on, "AiFloatWindow.qml")
     }
 
     property var wizardLoader: Loader {

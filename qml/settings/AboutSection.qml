@@ -9,7 +9,9 @@ ColumnLayout {
     readonly property var s: win.s
     readonly property var upd: win.upd
     readonly property bool hasRepo: (s.repo || "").length > 0
-    visible: win.showSec("about", "about version update updates new release github source issue bug report")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("about", "about version update updates new release github source issue bug report")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

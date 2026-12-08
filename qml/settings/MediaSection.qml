@@ -11,7 +11,9 @@ ColumnLayout {
     readonly property bool lyricsOn: s.Lyrics || false
     readonly property real delay: s.LyricsDelay || 0
     readonly property int bars: s.Waveform !== undefined ? s.Waveform : 1
-    visible: win.showSec("media", "media music song playing bars waveform visualizer equalizer glow album art artwork cover ambient lyrics lrclib words karaoke timing delay bluetooth title artist name closed pill track bubble timer")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("media", "media music song playing bars waveform visualizer equalizer glow album art artwork cover ambient lyrics lrclib words karaoke timing delay bluetooth title artist name closed pill track bubble timer")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

@@ -8,7 +8,9 @@ ColumnLayout {
     readonly property string sectionKey: "advanced"
     readonly property var s: win.s
     readonly property var problems: s.configProblems || []
-    visible: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready")
+    visible: shown
     readonly property var perf: s.perf || ({})
     Layout.fillWidth: true
     spacing: 14
@@ -23,8 +25,8 @@ ColumnLayout {
         SettingRow {
             title: "Get pages ready ahead"
             desc: s.PagePreload !== false
-                ? "The island starts with Home only and builds the other pages in the background a few seconds later, so each opens instantly. AI and Games wait until you open them."
-                : "Off: each page is built the first time you open it (a short wait then), which uses the least memory."
+                ? "The island starts with Home only and gets the other pages ready in the background a few seconds later, so each opens at once. A page is built only when you first open it, so the ones you never open take no memory."
+                : "Off: each page is also read in the first time you open it, a short wait the first time after an update."
             ToggleSwitch {
                 checked: s.PagePreload !== false
                 onToggled: function(v) { win.setField("PagePreload", v) }

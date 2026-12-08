@@ -47,9 +47,16 @@ Item {
         var add = function(f) { st.push(f) }
 
         // the island: closed, then open on each page, then the overlays
+        // (the morph surface for floating cards isn't a window on screen until one could need it)
+        add(function() {
+            if (app.cardMorph.visible) console.error("SMOKE FAIL: the morph surface is shown at start")
+        })
         var pages = (Backend.islandOpen.pages || []).map(function(p) { return p.key })
         pages.forEach(function(key) {
             add(function() { say("page " + key); Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: key }) })
+            if (key === "todo") add(function() {
+                if (!app.cardMorph.visible) console.error("SMOKE FAIL: the morph surface isn't shown on the To-do page")
+            })
         })
         ;["launcher", "wallpapers"].forEach(function(ov) {
             add(function() { say("overlay " + ov); Backend.island = Object.assign({}, Backend.islandOpen, { overlay: ov }) })
@@ -60,9 +67,38 @@ Item {
         add(function() { say("floating To-do and AI"); patch("settings", { TodoFloat: true, AiFloat: true }) })
         add(function() { patch("settings", { TodoFloat: false, AiFloat: false }) })
 
-        // Settings: every section, then a search
+        // Settings: a search first (it has to build the sections nobody opened yet), then every
+        // section
         add(function() { say("settings"); patch("windows", { settingsOpen: true, settingsSection: "general" }) })
         add(function() { return app.settingsLoader.item !== null }) // (it's built across frames)
+        add(function() {
+            var w = app.settingsLoader.item
+            var built = 0
+            var walk = function(it) { if (it.sectionKey !== undefined && it.status === Loader.Ready) built++; for (var i = 0; i < it.children.length; ++i) walk(it.children[i]) }
+            walk(w.contentItem)
+            if (built !== 1) console.error("SMOKE FAIL: Settings opened with " + built + " sections built, not 1 (they're built when needed)")
+        })
+        add(function() { say("search"); app.settingsLoader.item.searchQuery = "anim" })
+        // a word only a row's description has: the section shows, and the row is marked
+        add(function() { app.settingsLoader.item.searchQuery = "accident" })
+        add(function() {
+            var w = app.settingsLoader.item
+            // (the sections a search needs are built across frames)
+            if (!w.sectionShown("mouse")) return false
+            var marked = 0
+            var walk = function(it) { if (it.hit === true && it.visible) marked++; for (var i = 0; i < it.children.length; ++i) walk(it.children[i]) }
+            walk(w.contentItem)
+            if (marked !== 1) console.error("SMOKE FAIL: searching \"accident\" marks " + marked + " rows, not 1")
+        })
+        add(function() { app.settingsLoader.item.searchQuery = "zzzz-nothing" })
+        add(function() {
+            var w = app.settingsLoader.item
+            var nothing = false
+            var walk = function(it) { if (it.visible && typeof it.text === "string" && it.text.indexOf("Nothing matches") === 0) nothing = true; for (var i = 0; i < it.children.length; ++i) walk(it.children[i]) }
+            walk(w.contentItem)
+            if (!nothing) console.error("SMOKE FAIL: a search that finds nothing doesn't say so")
+        })
+        add(function() { app.settingsLoader.item.searchQuery = "" })
         var secs = ["general", "look", "size", "visibility", "mouse", "motion", "events", "pages", "media",
                     "tools", "ai", "launcher", "shortcuts", "advanced", "about"]
         secs.forEach(function(key) {
@@ -73,20 +109,7 @@ Item {
                 w.currentSection = key
             })
         })
-        add(function() { say("search"); app.settingsLoader.item.searchQuery = "anim" })
-        // a word only a row's description has: the section shows, and the row is marked
-        add(function() { app.settingsLoader.item.searchQuery = "accident" })
-        add(function() {
-            var w = app.settingsLoader.item
-            if (!w.sectionShown("mouse"))
-                console.error("SMOKE FAIL: searching \"accident\" doesn't find Mouse & touchpad")
-            var marked = 0
-            var walk = function(it) { if (it.hit === true && it.visible) marked++; for (var i = 0; i < it.children.length; ++i) walk(it.children[i]) }
-            walk(w.contentItem)
-            if (marked !== 1) console.error("SMOKE FAIL: searching \"accident\" marks " + marked + " rows, not 1")
-        })
-        add(function() { app.settingsLoader.item.searchQuery = "zzzz-nothing" })
-        add(function() { app.settingsLoader.item.searchQuery = ""; patch("windows", { settingsOpen: false }) })
+        add(function() { patch("windows", { settingsOpen: false }) })
 
         // the setup wizard: every step
         add(function() { say("wizard"); patch("windows", { wizardOpen: true, wizardStep: 0 }) })

@@ -566,7 +566,7 @@ Which pages the island has, in what order.
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `open_on` | `smart` · `home` · `last_page` | `smart` | Page the island opens on: smart (what's going on) \| home \| last_page |
-| `preload` | `true` · `false` | `true` | Build the pages in the background a few seconds after start, so each opens instantly (false: each is built the first time you open it, using the least memory; AI and Games always wait) |
+| `preload` | `true` · `false` | `true` | Get the pages ready (compiled, not built) in the background a few seconds after start, so each opens at once; a page is built only when first opened (false: also compiled then, a short wait the first time after an update) |
 | `order` | comma-separated list | *(empty)* | Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games |
 | `hidden` | comma-separated list | *(empty)* | Pages to leave out |
 | `home_tiles` | comma-separated list | *(empty)* | Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands |

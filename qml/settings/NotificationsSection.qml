@@ -11,7 +11,9 @@ ColumnLayout {
     readonly property bool appsOn: s.EvApps !== false
     readonly property string access: s.notifyStatus || "checking"
     readonly property bool needsAccess: access === "denied" || access === "not allowed yet"
-    visible: win.showSec("events", "notifications notes alerts events volume brightness charging charger battery low critical network wifi internet bluetooth display monitor microphone mic mute song track copied clipboard apps whatsapp discord do not disturb dnd mute muted message text privacy camera webcam dot how long duration seconds")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("events", "notifications notes alerts events volume brightness charging charger battery low critical network wifi internet bluetooth display monitor microphone mic mute song track copied clipboard apps whatsapp discord do not disturb dnd mute muted message text privacy camera webcam dot how long duration seconds")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

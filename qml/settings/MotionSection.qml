@@ -13,7 +13,9 @@ ColumnLayout {
     readonly property bool animOn: speed !== 0
     // each animation moment as it plays now (src/motion.rs resolves the file's lines and parents)
     readonly property var moments: (Backend.theme.motion && Backend.theme.motion.moments) || ({})
-    visible: win.showSec("motion", "animation animations motion move moves moving speed fast slow off still reduce springy spring bounce bouncy transition page slide fade stack zoom length duration config try sample preview replay moments what moves nudge bump blip blink notification note arrive ping flash tab fullscreen shine shake lift hover bubbles rolling digits cascade build confetti extras curve bezier hyprland pace song track artwork title media skip glow play pause")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("motion", "animation animations motion move moves moving speed fast slow off still reduce springy spring bounce bouncy transition page slide fade stack zoom length duration config try sample preview replay moments what moves nudge bump blip blink notification note arrive ping flash tab fullscreen shine shake lift hover bubbles rolling digits cascade build confetti extras curve bezier hyprland pace song track artwork title media skip glow play pause")
+    visible: shown
 
     // One animation moment's switch. Off keeps its pace, curve and style in the config file.
     component MomentRow: SettingRow {

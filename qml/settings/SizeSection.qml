@@ -9,7 +9,9 @@ ColumnLayout {
     readonly property var s: win.s
     readonly property int offX: s.OffsetX || 0
     readonly property int offY: s.OffsetY || 0
-    visible: win.showSec("size", "size scale bigger smaller width wide compact default large position offset left right move top down center centre")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("size", "size scale bigger smaller width wide compact default large position offset left right move top down center centre")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

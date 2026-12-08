@@ -11,7 +11,9 @@ ColumnLayout {
     readonly property bool fsTab: s.FullscreenNotch !== false
     readonly property bool clockOn: s.IdleClock !== false
     readonly property bool dateOn: s.IdleDate !== false
-    visible: win.showSec("visibility", "visibility show hide hidden auto-hide autohide smart always tab idle nothing fullscreen video game quiet clock time 24 hour 24h seconds date bubble bubbles beside music timer countdown")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("visibility", "visibility show hide hidden auto-hide autohide smart always tab idle nothing fullscreen video game quiet clock time 24 hour 24h seconds date bubble bubbles beside music timer countdown")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

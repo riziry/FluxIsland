@@ -13,7 +13,9 @@ ColumnLayout {
     // Font values are 0 Inter, 1 Segoe UI, 2 Custom, 3 JetBrains; shown with Custom last
     readonly property var fontOrder: [0, 1, 3, 2]
     readonly property int fontIx: s.Font !== undefined ? s.Font : 3
-    visible: win.showSec("look", "appearance look theme palette color colour custom accent hue font typeface inter segoe jetbrains style notch pill shape capsule rounded square fill background border outline shadow preview")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("look", "appearance look theme palette color colour custom accent hue font typeface inter segoe jetbrains style notch pill shape capsule rounded square fill background border outline shadow preview")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

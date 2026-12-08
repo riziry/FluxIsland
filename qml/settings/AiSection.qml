@@ -13,7 +13,9 @@ ColumnLayout {
     readonly property string provider: s.AiProvider || "claude"
     readonly property string method: s.AiMethod || "auto"
     readonly property var providers: ["claude", "gemini", "gpt"]
-    visible: win.showSec("ai", "ai chat assistant claude gemini gpt openai provider sign in login browser cli api key effort thinking instructions system prompt")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("ai", "ai chat assistant claude gemini gpt openai provider sign in login browser cli api key effort thinking instructions system prompt")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

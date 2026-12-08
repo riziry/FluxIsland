@@ -134,6 +134,26 @@ Window {
     // the transient parent and defers showing this window forever.
     transientParent: null
 
+    // One section's place on the page. A section is built the first time it's opened, or when a
+    // search needs its words, not with the window: the window used to build all 15 (~3,700 items,
+    // ~330 ms before its first frame) to show one. Then it stays. Shown by the section's own
+    // `shown` (win.showSec with its keywords), not `item.visible`, which reads false while this is
+    // hidden. (Inline components can't see this file's ids: the window comes in as `win`.)
+    component SectionSlot: Loader {
+        required property string sectionKey
+        required property var win
+        property bool wanted: false
+        readonly property bool needed: win.currentSection === sectionKey || win.searching
+        onNeededChanged: if (needed) wanted = true
+        Component.onCompleted: if (needed) wanted = true
+        active: wanted
+        // the section being opened: at once; the others a search wants: across frames
+        asynchronous: win.currentSection !== sectionKey
+        visible: item !== null && item.shown === true
+        Layout.fillWidth: true
+        onLoaded: if (win.searching) win.indexSoon()
+    }
+
     function openAtRequestedSection() {
         requestedSection = winState.settingsSection || "general"
         currentSection = requestedSection
@@ -224,8 +244,10 @@ Window {
     // Each section's own words: every row's title and description and every card's header, read
     // from the sections themselves when a search starts, so a search finds a setting by what it
     // says and not only by the keywords its section lists. sectionKey → lowercase text.
+    // A search builds the sections not built yet (across frames): each is read as it arrives.
     property var sectionText: ({})
-    onSearchingChanged: if (searching) indexSections()
+    onSearchingChanged: if (searching) indexSoon()
+    function indexSoon() { Qt.callLater(indexSections) }
 
     function indexSections() {
         var map = {}
@@ -724,29 +746,39 @@ Window {
                                 if (children[i] !== noMatch && children[i].visible) n++
                             return n
                         }
+                        // every section a search asked for is built (until then "nothing matches"
+                        // could only mean "not read yet")
+                        readonly property bool allBuilt: {
+                            for (var i = 0; i < children.length; ++i) {
+                                var c = children[i]
+                                if (c.sectionKey !== undefined && c.status !== Loader.Ready) return false
+                            }
+                            return true
+                        }
 
-                        // One file per section, in qml/settings/. Each shows itself while it is the
-                        // open section (or matches the search) through win.showSec().
-                        GeneralSection { win: settingsWin }
-                        AppearanceSection { win: settingsWin }
-                        SizeSection { win: settingsWin }
-                        VisibilitySection { win: settingsWin }
-                        MouseSection { win: settingsWin }
-                        MotionSection { win: settingsWin }
-                        NotificationsSection { win: settingsWin }
-                        PagesSection { win: settingsWin }
-                        MediaSection { win: settingsWin }
-                        ToolsSection { win: settingsWin }
-                        AiSection { win: settingsWin }
-                        LauncherSection { win: settingsWin }
-                        ShortcutsSection { win: settingsWin }
-                        AdvancedSection { win: settingsWin }
-                        AboutSection { win: settingsWin }
+                        // One file per section, in qml/settings/, each in a SectionSlot (built when
+                        // first needed). It shows while it's the open section (or matches the
+                        // search) through win.showSec().
+                        SectionSlot { sectionKey: "general"; win: settingsWin; sourceComponent: Component { GeneralSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "look"; win: settingsWin; sourceComponent: Component { AppearanceSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "size"; win: settingsWin; sourceComponent: Component { SizeSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "visibility"; win: settingsWin; sourceComponent: Component { VisibilitySection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "mouse"; win: settingsWin; sourceComponent: Component { MouseSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "motion"; win: settingsWin; sourceComponent: Component { MotionSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "events"; win: settingsWin; sourceComponent: Component { NotificationsSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "pages"; win: settingsWin; sourceComponent: Component { PagesSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "media"; win: settingsWin; sourceComponent: Component { MediaSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "tools"; win: settingsWin; sourceComponent: Component { ToolsSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "ai"; win: settingsWin; sourceComponent: Component { AiSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "launcher"; win: settingsWin; sourceComponent: Component { LauncherSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "shortcuts"; win: settingsWin; sourceComponent: Component { ShortcutsSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "advanced"; win: settingsWin; sourceComponent: Component { AdvancedSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "about"; win: settingsWin; sourceComponent: Component { AboutSection { win: settingsWin } } }
 
                         // a search that finds nothing says so, instead of an empty page
                         ColumnLayout {
                             id: noMatch
-                            visible: settingsWin.searching && contentCol.shownCount === 0
+                            visible: settingsWin.searching && contentCol.allBuilt && contentCol.shownCount === 0
                             Layout.preferredWidth: contentCol.width
                             Layout.topMargin: 60
                             spacing: 8

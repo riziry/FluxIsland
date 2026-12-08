@@ -8,7 +8,9 @@ ColumnLayout {
     readonly property string sectionKey: "shortcuts"
     readonly property var s: win.s
     readonly property bool winKeysOn: s.LinuxWinKeys || false
-    visible: win.showSec("shortcuts", "shortcuts hotkeys keys keyboard combination ctrl alt win windows key linux workspaces desktops terminal files browser close")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("shortcuts", "shortcuts hotkeys keys keyboard combination ctrl alt win windows key linux workspaces desktops terminal files browser close")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

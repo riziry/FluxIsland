@@ -9,7 +9,9 @@ ColumnLayout {
     readonly property var s: win.s
     readonly property var rows: s.pageRows || []
     readonly property int pickedTiles: (s.homeCatalog || []).filter(function(t) { return t.selected }).length
-    visible: win.showSec("pages", "pages order hide show visible open opens first home last page shortcuts tiles buttons weather city temperature celsius fahrenheit forecast")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("pages", "pages order hide show visible open opens first home last page shortcuts tiles buttons weather city temperature celsius fahrenheit forecast")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

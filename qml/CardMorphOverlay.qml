@@ -118,9 +118,24 @@ Window {
     property var onArrive: null
     property var onDone: null
 
+    // The surface is shown (parked) only once a card might ride it: a floating window is out, or the
+    // island is on the To-do page (its pop-out button). Until then it isn't a window on screen at
+    // all: a shown window, even a parked 1×1 one, has its own render thread and graphics device
+    // (~15 MB and ~15 threads, for a trip most people never take). Once shown, it stays.
+    readonly property bool needed: (Backend.settings.TodoFloat || false) || (Backend.settings.AiFloat || false)
+        || (island !== null && island.isExpanded && island.currentPage === "todo")
+    property bool wanted: false
+    onNeededChanged: if (needed) wanted = true
+    // A surface just shown may not have drawn yet, and a trip must never start on a window that
+    // hasn't (it could flash a frame): until its first frame is out, hand-offs say no and the
+    // windows use their own fallback (a quick settle in place).
+    property bool ready: false
+    onWantedChanged: if (wanted) readyNet.start()
+    Timer { id: readyNet; interval: 600; onTriggered: morph.ready = true }
+
     width: 1
     height: 1
-    visible: true
+    visible: wanted
     color: "transparent"
     objectName: "motionOverlay"
     title: Backend.appName + " Motion"
@@ -129,9 +144,16 @@ Window {
     // Owned by a QtObject, not a window: keep Qt 6.7+ from inventing a transient parent.
     transientParent: null
 
+    property bool prepared: false
+    onVisibleChanged: {
+        if (visible && !prepared) {
+            prepared = true
+            Backend.prepareOverlayWindow(morph)
+        }
+    }
     Component.onCompleted: {
-        Backend.prepareOverlayWindow(morph)
         park()
+        if (needed) wanted = true
     }
 
     // ---- helpers ------------------------------------------------------------------------------
@@ -266,7 +288,7 @@ Window {
     // Island → floating window. `arrive` runs when the card sits exactly on the window: the window
     // then shows its own card and calls release().
     function popOut(from, to, arrive) {
-        if (busy || !island || !from || !from.ok) return false
+        if (!ready || busy || !island || !from || !from.ok) return false
         if (!inside(islandScreen(), to)) return false
         tuckHint = false
         begin("out", islandShape(from), roundRect(to, 16), to.w, to.h, 0, 0)
@@ -277,7 +299,7 @@ Window {
     // Floating window → island. `covered` runs once this surface shows the card (the window can
     // hide), `done` once the island has swallowed it.
     function absorb(from, listY, covered, done) {
-        if (!island) return false
+        if (!ready || !island) return false
         var pill = island.bodyGlobalRect()
         var into = islandShape(pill.ok ? pill : fallbackPill())
         tuckHint = false
@@ -303,7 +325,7 @@ Window {
     // Floating window → edge tab. `from` is the card as it looks (it may be squeezed by the tuck
     // hint); v0 carries a fling's speed into the flight. opts (AI chat): {kind, snap, radius}.
     function tuck(from, tab, edge, v0, listY, hinted, covered, arrive, opts) {
-        if (busy && !arrived) return false
+        if (!ready || (busy && !arrived)) return false
         tabEdge = edge
         tabW = tab.w
         tabH = tab.h
@@ -317,7 +339,7 @@ Window {
 
     // Edge tab → floating window. opts (AI chat): {kind, snap, radius, unread}.
     function untuck(tab, to, edge, covered, arrive, opts) {
-        if (busy && !arrived) return false
+        if (!ready || (busy && !arrived)) return false
         tabEdge = edge
         tabW = 34
         tabH = 116
@@ -350,6 +372,7 @@ Window {
     // Arm once a frame at the new size is really on screen. A window being replaced is hidden only
     // after that, so there is never a frame with neither copy showing.
     onFrameSwapped: {
+        ready = true
         if (!busy || armed || arrived) return
         framesSeen += 1
         if (framesSeen === 1) {

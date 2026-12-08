@@ -14,6 +14,12 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
   - Checking for new Windows notifications costs about a quarter of the time it did: each notification's app is looked up once, not on every check. After two minutes without mouse or keyboard input it checks every 4 seconds instead of every 1.5; what arrives meanwhile still shows and is still kept.
   - The display's refresh no longer wakes the island 100 times a second (Qt's vblank thread is off). Animations still get every frame. `QT_D3D_NO_VBLANK_THREAD=0` brings it back.
   - A burst of events wakes the island once instead of twice each. The equalizer's thread sleeps until bars are on screen. With nothing playing, the media service says so once instead of every second.
+- **Less memory, and Settings opens faster.** In tests on the same laptop, the island starts with about 15 MB and 15 threads less, and after you've visited Settings once it sits about 65 MB and 35 threads lower than before.
+  - Settings builds only the section it opens on, and each other section the first time you go there: the first open takes about 140 ms instead of 350. A search fills in the sections you haven't opened yet as it goes.
+  - Settings is let go two minutes after you close it. Each open window keeps its own drawing thread and graphics memory, and a hidden one did too.
+  - The pages you haven't opened are now only got ready in the background a few seconds after start, not built. A page is built the first time you open it, about a frame's work, so pages you never use take no memory.
+  - The surface the floating To-do and AI chat fly on is only made once you could need it: a floating window is out, or the island is on the To-do page.
+  - Pages, overlays and the floating windows are read in when first needed, not at start: start-up does less, most of all on the first start after an update.
 
 ## [2.11.0] - 2026-12-07
 

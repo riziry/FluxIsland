@@ -178,7 +178,7 @@ pub const KEYS: &[Key] = &[
     k!("calendar", "view", "CalView", Enum(&["week", "month"]), "The Calendar page shows: week (a strip of the week and the day's list) | month"),
     // pages
     k!("pages", "open_on", "OpenTo", Enum(&["smart", "home", "last_page"]), "Page the island opens on: smart (what's going on) | home | last_page"),
-    k!("pages", "preload", "PagePreload", Bool, "Build the pages in the background a few seconds after start, so each opens instantly (false: each is built the first time you open it, using the least memory; AI and Games always wait)"),
+    k!("pages", "preload", "PagePreload", Bool, "Get the pages ready (compiled, not built) in the background a few seconds after start, so each opens at once; a page is built only when first opened (false: also compiled then, a short wait the first time after an update)"),
     k!("pages", "order", "PageOrder", List, "Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games"),
     k!("pages", "hidden", "HiddenPages", List, "Pages to leave out"),
     k!("pages", "home_tiles", "HomeTiles", List, "Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands"),

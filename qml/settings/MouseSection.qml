@@ -10,7 +10,9 @@ ColumnLayout {
     readonly property string sectionKey: "mouse"
     readonly property var s: win.s
     readonly property bool hoverOn: s.HoverExpand !== false
-    visible: win.showSec("mouse", "mouse pointer cursor hover point open delay wait pause hold scroll wheel volume touchpad trackpad swipe two finger reverse invert direction loop pages wrap")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("mouse", "mouse pointer cursor hover point open delay wait pause hold scroll wheel volume touchpad trackpad swipe two finger reverse invert direction loop pages wrap")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 

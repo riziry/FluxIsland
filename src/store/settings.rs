@@ -51,8 +51,8 @@ pub struct AppSettings {
     /// How the open island goes from page to page: 0 slide · 1 fade.
     #[serde(rename = "PageTransition")]
     pub page_transition: i32,
-    /// A few seconds after start, build the pages not built yet in the background (false: each page
-    /// is built the first time it's opened, using the least memory)
+    /// A few seconds after start, compile the pages not built yet in the background, so a first
+    /// visit only builds the page (false: each page is also compiled the first time it's opened)
     #[serde(rename = "PagePreload")]
     pub page_preload: bool,
     /// Animation moments switched or tuned on their own (Settings → Animation, or the

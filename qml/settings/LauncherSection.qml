@@ -15,7 +15,9 @@ ColumnLayout {
         return ""
     }
     readonly property string pbits: s.wallhavenPurityBitsResolved || "100"
-    visible: win.showSec("launcher", "launcher search apps find open calculator web google duckduckgo bing index ranking commands command custom run script terminal file files folder folders documents downloads wallpaper wallpapers background folder fit fill span online wallhaven nsfw sfw sketchy api key")
+    // open, or matching a search (the Settings window's SectionSlot shows it by this)
+    readonly property bool shown: win.showSec("launcher", "launcher search apps find open calculator web google duckduckgo bing index ranking commands command custom run script terminal file files folder folders documents downloads wallpaper wallpapers background folder fit fill span online wallhaven nsfw sfw sketchy api key")
+    visible: shown
     Layout.fillWidth: true
     spacing: 14
 
