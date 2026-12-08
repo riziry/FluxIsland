@@ -110,6 +110,20 @@ Item {
             })
         })
         add(function() { patch("windows", { settingsOpen: false }) })
+        // let go (as two minutes after closing does); then a search asked for while there's no
+        // window (`--ipc settings-search`) must survive until it's built
+        add(function() { say("settings let go"); app.settingsLoader.wanted = false })
+        add(function() {
+            if (app.settingsLoader.item !== null) console.error("SMOKE FAIL: the closed Settings window wasn't let go")
+            patch("windows", { settingsOpen: true, settingsSection: "general" })
+            Backend.settingsSearchRequested("lyrics")
+        })
+        add(function() { return app.settingsLoader.item !== null })
+        add(function() {
+            var q = app.settingsLoader.item.searchQuery
+            if (q !== "lyrics") console.error("SMOKE FAIL: a search asked for before Settings was built was lost (\"" + q + "\")")
+        })
+        add(function() { app.settingsLoader.item.searchQuery = ""; patch("windows", { settingsOpen: false }) })
 
         // the setup wizard: every step
         add(function() { say("wizard"); patch("windows", { wizardOpen: true, wizardStep: 0 }) })

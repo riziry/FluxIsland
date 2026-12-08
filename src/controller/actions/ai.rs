@@ -102,7 +102,7 @@ impl AppController {
             "ai:pickImages" => {
                 // owned by the window the chat is in, so the dialog opens over it
                 let owner = if self.store.s.ai_float {
-                    self.shell.aux_hwnds.get("ai").copied().unwrap_or(self.shell.island_hwnd)
+                    self.shell.shown_aux("ai").unwrap_or(self.shell.island_hwnd)
                 } else {
                     self.shell.island_hwnd
                 };

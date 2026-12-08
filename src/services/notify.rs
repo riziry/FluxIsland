@@ -14,11 +14,9 @@ use windows::UI::Notifications::Management::{
 };
 use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, UserNotification};
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
-use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     SetForegroundWindow, ShowWindow, SW_RESTORE,
@@ -88,8 +86,15 @@ impl NotifyService {
                 *recent_c.lock().unwrap() = apps;
             }
 
+            let mut polled_at = std::time::Instant::now();
             loop {
-                thread::sleep(notify_poll_gap());
+                thread::sleep(NOTIFY_POLL);
+                // nobody can see the island: look less often (what arrives is still shown and kept),
+                // and again within a tick once the screen is back
+                if crate::services::nobody_watching() && polled_at.elapsed() < NOTIFY_POLL_AWAY {
+                    continue;
+                }
+                polled_at = std::time::Instant::now();
                 let Ok(list) = nl
                     .GetNotificationsAsync(NotificationKinds::Toast)
                     .and_then(|o| o.get())
@@ -217,32 +222,11 @@ fn app_of(n: &UserNotification) -> (String, String) {
 }
 
 /// Windows has no working "notification arrived" event for desktop apps (Microsoft documents the
-/// listener's event as broken), so the list is polled: often while someone is at the PC, calmer
-/// once there's been no mouse or keyboard input for a while (what arrives meanwhile is still
-/// shown and kept, a few seconds later).
+/// listener's event as broken), so the list is polled: every 1.5 s, also while you watch a video
+/// without touching anything; about every 4.5 s while nobody can see the screen (locked, or the
+/// display off), and again within 1.5 s once it's back.
 const NOTIFY_POLL: Duration = Duration::from_millis(1500);
-const NOTIFY_POLL_AWAY: Duration = Duration::from_millis(4000);
-const AWAY_AFTER: Duration = Duration::from_secs(120);
-
-fn notify_poll_gap() -> Duration {
-    if idle_for() >= AWAY_AFTER {
-        NOTIFY_POLL_AWAY
-    } else {
-        NOTIFY_POLL
-    }
-}
-
-/// Time since the last mouse or keyboard input anywhere in this session.
-pub fn idle_for() -> Duration {
-    let mut lii = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
-    if unsafe { GetLastInputInfo(&mut lii) }.as_bool() {
-        // both are 32-bit millisecond counters: the wrapping difference is right across a wrap
-        let now = unsafe { GetTickCount() };
-        Duration::from_millis(now.wrapping_sub(lii.dwTime) as u64)
-    } else {
-        Duration::ZERO
-    }
-}
+const NOTIFY_POLL_AWAY: Duration = Duration::from_millis(4500);
 
 fn current_filetime_ticks() -> i64 {
     // 1601-01-01 to 1970-01-01 is 11644473600 seconds
@@ -453,5 +437,70 @@ mod tests {
                 (process_cpu_ms() - cpu0) / 20.0
             );
         }
+    }
+
+    // Sends a real notification through Windows ("Flux Island test", from Windows PowerShell) and
+    // times how long the listener takes to report it, twice, then takes them out of the Action
+    // Center. Your running island sees them too (and keeps them in its history):
+    // `cargo test live_notify_latency -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn live_notify_latency() {
+        let ps = |script: &str| -> String {
+            crate::proc::output_with_timeout(
+                Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", script]),
+                Duration::from_secs(20),
+            )
+            .map(|o| o.stdout_text())
+            .unwrap_or_default()
+        };
+        const AUMID: &str = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe";
+        let types = "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null;";
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _svc = NotifyService::new(EventSink::new(tx));
+        let unix_ms = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+        let t0 = Instant::now();
+        loop {
+            match rx.recv_timeout(Duration::from_secs(10)) {
+                Ok(AppEvent::NotifyStatus(s)) => {
+                    println!("listener: {}", s);
+                    if s != "active" { return; }
+                    break;
+                }
+                Ok(_) => {}
+                Err(_) => { println!("no listener status in 10 s"); return; }
+            }
+        }
+        // (the first list is history: let the service read it before sending ours)
+        std::thread::sleep(Duration::from_millis(2500));
+        while rx.try_recv().is_ok() {}
+        for round in 0..2 {
+            let nonce = format!("probe {} {}", round, t0.elapsed().as_nanos() % 1_000_000);
+            let xml = format!(
+                "<toast><visual><binding template='ToastGeneric'><text>Flux Island test</text><text>{nonce} (safe to dismiss)</text></binding></visual></toast>"
+            );
+            let script = format!(
+                "{types} $x = New-Object Windows.Data.Xml.Dom.XmlDocument; $x.LoadXml(\"{xml}\"); \
+                 $t = [Windows.UI.Notifications.ToastNotification]::new($x); $t.Tag = 'fluxtest{round}'; $t.Group = 'fluxtest'; \
+                 $n = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{AUMID}'); \
+                 $ms = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); $n.Show($t); $ms"
+            );
+            let shown: i64 = ps(&script).trim().parse().unwrap_or(0);
+            if shown == 0 { println!("round {}: the test notification couldn't be sent", round); continue; }
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let mut got = None;
+            while Instant::now() < deadline {
+                if let Ok(AppEvent::AppNotification { title, body, .. }) = rx.recv_timeout(Duration::from_millis(100)) {
+                    if body.contains(&nonce) { got = Some((unix_ms(), title)); break; }
+                }
+            }
+            match got {
+                Some((at, title)) => println!("round {}: \"{}\" reported {} ms after Windows showed it", round, title, at - shown),
+                None => println!("round {}: NOT reported within 10 s", round),
+            }
+            std::thread::sleep(Duration::from_millis(700 + 400 * round as u64));
+        }
+        ps(&format!("{types} [Windows.UI.Notifications.ToastNotificationManager]::History.RemoveGroup('fluxtest', '{AUMID}')"));
+        println!("test notifications removed from the Action Center");
     }
 }

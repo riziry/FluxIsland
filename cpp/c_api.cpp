@@ -39,6 +39,73 @@ static QString bridgeModuleDir() {
     return QString();
 }
 
+// ---- the environment programs started from the island get -----------------------------------
+// qt.rs points QT_PLUGIN_PATH / QML_IMPORT_PATH / QML2_IMPORT_PATH at this runtime, and flux_qt_run
+// sets QT_D3D_NO_VBLANK_THREAD: for this process only. Every program started from the island (the
+// launcher, Home tiles, hotkeys, a notification's app, the terminal) inherits the environment, and
+// another Qt app would look in this Qt's plugins and QML modules first, or lose its vblank thread.
+// So each is taken out again once Qt has read it. A value someone set themselves stays.
+static bool g_weSetNoVblank = false;
+
+static void forgetEnv(const char* name) {
+    qunsetenv(name);
+    // (and the OS block itself, which is what a child process gets)
+    SetEnvironmentVariableA(name, nullptr);
+}
+
+// A variable as the OS block has it (qt.rs sets these there; Qt's C runtime keeps its own copy).
+static QString osEnv(const char* name) {
+    wchar_t buf[2048];
+    const std::wstring wname = QString::fromLatin1(name).toStdWString();
+    const DWORD n = GetEnvironmentVariableW(wname.c_str(), buf, 2048);
+    return (n > 0 && n < 2048) ? QString::fromWCharArray(buf, static_cast<int>(n)) : QString();
+}
+
+// The value is this island's runtime folder (`sub` within it): the island put it there.
+static bool isIslandRuntimePath(const char* name, const QString& sub) {
+    const QString v = osEnv(name);
+    if (v.isEmpty() || v.contains(QLatin1Char(';'))) {
+        return false;
+    }
+    QDir dir(v);
+    if (!sub.isEmpty() && !dir.cdUp()) {
+        return false;
+    }
+    return QFileInfo::exists(dir.filePath(QStringLiteral("flux_qt_bridge.dll")));
+}
+
+// Qt reads the plugin path when the application is made and the QML paths when the engine is:
+// both have happened once Main.qml is loaded.
+static void forgetRuntimePaths() {
+    if (isIslandRuntimePath("QT_PLUGIN_PATH", QString())) {
+        forgetEnv("QT_PLUGIN_PATH");
+    }
+    for (const char* name : {"QML_IMPORT_PATH", "QML2_IMPORT_PATH"}) {
+        if (isIslandRuntimePath(name, QStringLiteral("qml"))) {
+            forgetEnv(name);
+        }
+    }
+}
+
+// The vblank switch is read when Direct3D starts for the first window: by the island's first frame.
+static void forgetVblankSwitchAfterFirstFrame() {
+    if (!g_weSetNoVblank) {
+        return;
+    }
+    for (QWindow* w : QGuiApplication::topLevelWindows()) {
+        auto* island = qobject_cast<QQuickWindow*>(w);
+        if (!island || island->objectName() != QStringLiteral("islandWindow")) {
+            continue;
+        }
+        auto once = std::make_shared<QMetaObject::Connection>();
+        *once = QObject::connect(island, &QQuickWindow::frameSwapped, island, [once]() {
+            QObject::disconnect(*once);
+            forgetEnv("QT_D3D_NO_VBLANK_THREAD");
+        }, Qt::QueuedConnection);
+        return;
+    }
+}
+
 static void ensureResourcesRegistered() {
     Q_INIT_RESOURCE(resources);
 }
@@ -82,9 +149,12 @@ int flux_qt_run(const FluxRustCallbacks* cb, int32_t renderer_mode) {
     // requests itself while the render thread still presents on vsync: measured with Qt's own
     // qml.exe, the same 100 frames a second during an animation, with steadier gaps, and next to
     // nothing while idle. Set here (Qt's own environment copy, before QApplication) so Qt sees it;
-    // QT_D3D_NO_VBLANK_THREAD=0 in the environment brings Qt's default back.
+    // QT_D3D_NO_VBLANK_THREAD=0 in the environment brings Qt's default back. Taken out again after
+    // the island's first frame (forgetVblankSwitchAfterFirstFrame), so programs started from the
+    // island don't get it.
     if (!qEnvironmentVariableIsSet("QT_D3D_NO_VBLANK_THREAD")) {
         qputenv("QT_D3D_NO_VBLANK_THREAD", "1");
+        g_weSetNoVblank = true;
     }
     if (renderer_mode == 1) {
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
@@ -164,6 +234,9 @@ int flux_qt_run(const FluxRustCallbacks* cb, int32_t renderer_mode) {
         g_bridge = nullptr;
         return 2;
     }
+    // what Qt has read by now, out of what programs started from the island inherit
+    forgetRuntimePaths();
+    forgetVblankSwitchAfterFirstFrame();
 
     int code = app.exec();
     g_bridge = nullptr;

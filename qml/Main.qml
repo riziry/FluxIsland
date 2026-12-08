@@ -29,6 +29,19 @@ QtObject {
         active: open || wanted
         asynchronous: true
         source: "SettingsWindow.qml"
+        // A search asked for (`--ipc settings-search`) while the window isn't built yet: the
+        // window listens for it only once it exists, so it's kept here and handed over then.
+        property string pendingSearch: ""
+        onLoaded: {
+            if (pendingSearch !== "") item.searchFor(pendingSearch)
+            pendingSearch = ""
+        }
+    }
+    property var settingsSearchWaiter: Connections {
+        target: Backend
+        function onSettingsSearchRequested(q) {
+            if (appRoot.settingsLoader.status !== Loader.Ready) appRoot.settingsLoader.pendingSearch = q
+        }
     }
     property var settingsRelease: Timer {
         interval: 120000

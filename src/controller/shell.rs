@@ -7,7 +7,9 @@ use crate::services::hotkeys::{check_fullscreen_and_overlap, primary_monitor_rec
 use std::collections::HashMap;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, IsWindow, IsWindowVisible, SetForegroundWindow,
+};
 
 pub(super) struct Shell {
     pub expanded: bool,
@@ -30,7 +32,36 @@ pub(super) struct Shell {
     pub interactive_rect: (f64, f64, f64, f64),
 }
 
+/// A window handle that still is one of this app's windows. Settings, the setup wizard and the
+/// floating windows register when shown and may be gone since (Settings is let go a while after
+/// it closes): a stale handle would be a dead owner for a dialog, or, reused by another app, a
+/// window the fullscreen check wrongly ignores.
+fn is_own_live_window(h: HWND) -> bool {
+    if h.0.is_null() || !unsafe { IsWindow(h) }.as_bool() {
+        return false;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    pid == std::process::id()
+}
+
 impl Shell {
+    /// The window registered as `kind` ("settings", "ai", "todo", "wizard"), if it's still there.
+    pub fn live_aux(&self, kind: &str) -> Option<HWND> {
+        self.aux_hwnds.get(kind).copied().filter(|h| is_own_live_window(*h))
+    }
+
+    /// The window registered as `kind` if it's there and on screen: an owner for a dialog (a hidden
+    /// Settings window may be let go while the dialog is still open, and takes the dialog with it).
+    pub fn shown_aux(&self, kind: &str) -> Option<HWND> {
+        self.live_aux(kind).filter(|h| unsafe { IsWindowVisible(*h) }.as_bool())
+    }
+
+    /// Forgets the registered windows that are gone.
+    pub fn prune_aux(&mut self) {
+        self.aux_hwnds.retain(|_, h| is_own_live_window(*h));
+    }
+
     pub fn new() -> Self {
         Self {
             expanded: false,
@@ -235,6 +266,7 @@ impl AppController {
             * dpr)
             .round() as i32;
         let zone = RECT { left: cx - half_w, top: mon.top, right: cx + half_w, bottom: mon.top + top_h };
+        self.shell.prune_aux();
         let aux: Vec<HWND> = self.shell.aux_hwnds.values().copied().collect();
         let (fs, overlap) = check_fullscreen_and_overlap(hwnd, &aux, zone);
         if self.presence.set_topology(fs, overlap) {

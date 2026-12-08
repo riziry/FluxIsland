@@ -44,6 +44,24 @@ pub fn wake_taken() {
     WAKE_PENDING.swap(false, Ordering::SeqCst);
 }
 
+// Nobody can be looking at the screen: the session is locked or the display is off (the message
+// window hears both). Work that only matters to someone watching may take it easier meanwhile.
+// (Not "no input for a while": someone watching a video touches nothing and still sees it all.)
+static SESSION_LOCKED: AtomicBool = AtomicBool::new(false);
+static DISPLAY_OFF: AtomicBool = AtomicBool::new(false);
+
+pub fn set_session_locked(on: bool) {
+    SESSION_LOCKED.store(on, Ordering::Relaxed);
+}
+
+pub fn set_display_off(on: bool) {
+    DISPLAY_OFF.store(on, Ordering::Relaxed);
+}
+
+pub fn nobody_watching() -> bool {
+    SESSION_LOCKED.load(Ordering::Relaxed) || DISPLAY_OFF.load(Ordering::Relaxed)
+}
+
 #[derive(Clone, Debug)]
 pub enum AppEvent {
     /// The config file (or a file it sources) was saved.

@@ -203,10 +203,14 @@ Window {
                 settingsWin.currentSection = sec
             }
         }
-        function onSettingsSearchRequested(q) {
-            settingsSearchInput.text = q
-            settingsSearchInput.forceActiveFocus()
-        }
+        function onSettingsSearchRequested(q) { settingsWin.searchFor(q) }
+    }
+
+    // Searches for `q`, the cursor in the search box (also for a search asked for before this
+    // window was built: Main.qml keeps it until then).
+    function searchFor(q) {
+        settingsSearchInput.text = q
+        settingsSearchInput.forceActiveFocus()
     }
 
     function setField(key, val) {

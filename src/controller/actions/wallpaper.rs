@@ -38,7 +38,7 @@ impl AppController {
                 shell_open(dir);
             }
             "wall:browseFolder" => {
-                let owner = self.shell.aux_hwnds.get("settings").copied().unwrap_or(self.shell.island_hwnd);
+                let owner = self.shell.shown_aux("settings").unwrap_or(self.shell.island_hwnd);
                 if let Some(chosen) = pick_folder_dialog(owner, &self.store.s.wallpaper_dir) {
                     self.store.s.wallpaper_dir = chosen;
                     self.store.save_settings();
