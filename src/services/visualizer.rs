@@ -34,6 +34,8 @@ const SUBTYPE_PCM: GUID = GUID::from_u128(0x00000001_0000_0010_8000_00aa00389b71
 pub struct Visualizer {
     wanted: Arc<AtomicBool>,
     frame_ms: Arc<AtomicU32>,
+    /// the capture thread, parked while no bars are on screen
+    worker: Option<thread::Thread>,
 }
 
 impl Visualizer {
@@ -41,18 +43,31 @@ impl Visualizer {
         let wanted = Arc::new(AtomicBool::new(false));
         let frame_ms = Arc::new(AtomicU32::new(33));
         let (w, f) = (wanted.clone(), frame_ms.clone());
-        let _ = thread::Builder::new()
+        let worker = thread::Builder::new()
             .name("visualizer".into())
-            .spawn(move || run(w, f));
-        Self { wanted, frame_ms }
+            .spawn(move || run(w, f))
+            .ok()
+            .map(|h| h.thread().clone());
+        Self { wanted, frame_ms, worker }
     }
 
     /// Capture only while bars are visible and music plays. `frame_ms` is how often levels are
     /// posted (33 ≈ 30 fps for "Full", slower for "Reduced").
     pub fn set_wanted(&self, on: bool, frame_ms: u32) {
         self.frame_ms.store(frame_ms.max(16), Ordering::Relaxed);
-        self.wanted.store(on, Ordering::Relaxed);
+        let was = self.wanted.swap(on, Ordering::SeqCst);
+        if on && !was {
+            if let Some(t) = &self.worker {
+                t.unpark();
+            }
+        }
     }
+}
+
+/// While no bars are on screen the thread sleeps until `set_wanted` wakes it (it used to look
+/// every 0.15 s). The timeout is only a safety net: the caller checks `wanted` again either way.
+fn wait_until_wanted() {
+    thread::park_timeout(Duration::from_secs(10));
 }
 
 #[derive(Clone, Copy)]
@@ -207,7 +222,7 @@ fn run_demo(wanted: &AtomicBool, frame_ms: &AtomicU32) -> ! {
                 posted_live = false;
                 level = [0.0; BANDS];
             }
-            thread::sleep(Duration::from_millis(150));
+            wait_until_wanted();
             continue;
         }
         let dt = last.elapsed().as_secs_f32().min(0.25);
@@ -270,7 +285,7 @@ fn run(wanted: Arc<AtomicBool>, frame_ms: Arc<AtomicU32>) {
                 an.reset();
                 ring.iter_mut().for_each(|s| *s = 0.0);
             }
-            thread::sleep(Duration::from_millis(150));
+            wait_until_wanted();
             continue;
         }
 

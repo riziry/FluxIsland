@@ -76,6 +76,16 @@ int flux_qt_run(const FluxRustCallbacks* cb, int32_t renderer_mode) {
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough
     );
     QQuickWindow::setDefaultAlphaBuffer(true);
+    // Qt's per-screen vblank thread (Direct3D) wakes at every refresh for as long as the app runs,
+    // drawn or not: on a 100 Hz screen ~100 wake-ups a second plus the GPU driver's, and up to ~1 %
+    // of a core, for windows that sit still nearly all the time. Without it Qt times its update
+    // requests itself while the render thread still presents on vsync: measured with Qt's own
+    // qml.exe, the same 100 frames a second during an animation, with steadier gaps, and next to
+    // nothing while idle. Set here (Qt's own environment copy, before QApplication) so Qt sees it;
+    // QT_D3D_NO_VBLANK_THREAD=0 in the environment brings Qt's default back.
+    if (!qEnvironmentVariableIsSet("QT_D3D_NO_VBLANK_THREAD")) {
+        qputenv("QT_D3D_NO_VBLANK_THREAD", "1");
+    }
     if (renderer_mode == 1) {
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     }

@@ -11,18 +11,13 @@ pub mod winkeys;
 
 use crate::gfx::BgraImage;
 use crate::theme::Color;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 
-pub const WM_APP_WAKE: u32 = WM_APP + 42;
-
-static TARGET_HWND: AtomicIsize = AtomicIsize::new(0);
-
-pub fn set_wake_hwnd(hwnd: HWND) {
-    TARGET_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
-}
+/// Set while a wake-up is on its way to the main thread: a burst of events (a pause changes the
+/// playback info and the timeline at once, a window drag reports every step) wakes it once, and
+/// that one tick takes them all.
+static WAKE_PENDING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone)]
 pub struct EventSink {
@@ -36,14 +31,17 @@ impl EventSink {
 
     pub fn send(&self, ev: AppEvent) {
         let _ = self.tx.send(ev);
-        crate::qt::wake_main_thread();
-        let raw = TARGET_HWND.load(Ordering::SeqCst);
-        if raw != 0 {
-            unsafe {
-                let _ = PostMessageW(HWND(raw as *mut _), WM_APP_WAKE, WPARAM(0), LPARAM(0));
-            }
+        // (after the send: the main thread clears the flag before it drains, so an event is
+        // either drained by a tick already on its way or wakes a new one, never left waiting)
+        if !WAKE_PENDING.swap(true, Ordering::SeqCst) {
+            crate::qt::wake_main_thread();
         }
     }
+}
+
+/// The main thread is about to drain the events: whatever is sent from here on wakes it again.
+pub fn wake_taken() {
+    WAKE_PENDING.swap(false, Ordering::SeqCst);
 }
 
 #[derive(Clone, Debug)]

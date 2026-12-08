@@ -44,7 +44,7 @@ How Flux Island is put together, for anyone changing its code. For building and 
 - **Services** (`src/services/`: media sessions, audio, brightness, Bluetooth, network, notifications, privacy, hotkeys …) run on their own threads, or on Windows callbacks. They never touch the app's state: they send an `AppEvent` through an `EventSink` (a channel), which also wakes the main thread.
 - **Workers** for slow jobs (weather, lyrics, wallpaper lists and thumbnails, AI replies, CPU temperature, app icons, the launcher's file index) are plain threads that send their result back as an `AppEvent` the same way. Each result carries a generation number (`gen`), so an answer to a question that's no longer current (another song, another city) is dropped.
 
-The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on screen (the island open, a toast, the mini tab, a hover), 100 ms while lyrics ride on the pill, 200 ms when idle. Events wake the main thread at once whatever the tick.
+The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on screen (the island open, a toast, the mini tab, a hover), 100 ms while lyrics ride on the pill, 200 ms when idle. Events wake the main thread at once whatever the tick, one wake for a burst of them.
 
 ## How state reaches the screen
 
@@ -245,6 +245,15 @@ The island is an always-on transparent window, so every animated frame costs a f
 - The equalizer's audio capture runs only while bars are on screen and music plays.
 - Slices are published when something visible changed: the media service re-sends a snapshot every second, the timer pushes when its shown second changes, Home's progress at ~4 Hz.
 - Before adding an effect, check that it doesn't repaint every frame while nothing moves.
+
+While nothing happens, the island should cost next to nothing, including the work it starts elsewhere. Measured per thread on a Wi-Fi laptop with a 100 Hz screen, idle took about 2 % of a core, ~850 thread wake-ups a second, and a `netsh` started every 3 s. What keeps it down:
+
+- **Wait for Windows to say something changed; don't ask on a timer.** The network watcher (`services/net_bt.rs`) reads the adapters when Windows reports an address or route change (`NotifyUnicastIpAddressChange`, `NotifyRouteChange2`), plus once a minute as a safety net. It starts `netsh` for the Wi-Fi name only after such a change, never on a timer. A worker with nothing to do sleeps until it's needed: the visualizer thread parks until bars come on screen.
+- **Poll cheaply where Windows has no event.** The notification listener's change event is documented as broken for desktop apps, so the list is polled. A poll costs one call plus an id per notification. A notification's app is looked up once, when it's new: that lookup crosses processes (~1.5 ms each) and used to run for every notification on every poll. The poll runs every 1.5 s, or every 4 s after two minutes without mouse or keyboard input.
+- **Don't send what didn't change.** The media service says "nothing playing" once, not every 0.9 s.
+- **One wake per burst.** `EventSink::send` wakes the main thread only if no wake is already on its way (`services::WAKE_PENDING`; `drain_events` clears it before draining), so a burst of events costs one tick. A window drag's many `WindowTopologyChanged` events become one `update_topology`.
+- **No vblank thread.** Qt's Direct3D backend runs a time-critical thread per screen that waits for every refresh for as long as the app runs, drawing or not (~100 wake-ups a second on a 100 Hz screen, plus the GPU driver's, up to ~1 % of a core). `flux_qt_run` sets `QT_D3D_NO_VBLANK_THREAD=1` unless it's already set. Qt then times update requests itself, and the render thread still presents on vsync. In a test with Qt's `qml.exe`, an animation got the same 100 frames a second with steadier gaps.
+- Measure with per-thread CPU time **and context switches** (`NtQuerySystemInformation` gives both), and match threads to their owners by name (`GetThreadDescription`) or creation order. Wake-ups matter as much as CPU time on a laptop, and child processes' costs don't show in the island's own numbers.
 
 And for startup (on screen in ~450 ms, ~208 MB, measured before pages were built lazily):
 

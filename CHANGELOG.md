@@ -7,6 +7,14 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Changed
+
+- **The island costs less while it waits.** Measured on a Wi-Fi laptop with a 100 Hz screen, an idle island took about 2 % of a CPU core and woke its threads about 850 times a second. It also started a hidden `netsh` every 3 seconds to read the Wi-Fi name, which on recent Windows 11 says nothing without location access. Now:
+  - The network is read when Windows says it changed, not every 3 seconds. The *Wi-Fi connected* and *Disconnected* notes come the same way, and `netsh` runs only after a change.
+  - Checking for new Windows notifications costs about a quarter of the time it did: each notification's app is looked up once, not on every check. After two minutes without mouse or keyboard input it checks every 4 seconds instead of every 1.5; what arrives meanwhile still shows and is still kept.
+  - The display's refresh no longer wakes the island 100 times a second (Qt's vblank thread is off). Animations still get every frame. `QT_D3D_NO_VBLANK_THREAD=0` brings it back.
+  - A burst of events wakes the island once instead of twice each. The equalizer's thread sleeps until bars are on screen. With nothing playing, the media service says so once instead of every second.
+
 ## [2.11.0] - 2026-12-07
 
 ### Added

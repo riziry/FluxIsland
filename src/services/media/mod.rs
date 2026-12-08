@@ -136,6 +136,9 @@ impl MediaService {
                 Arc::new(Mutex::new(HashMap::new()));
             let mut picked_aumid: Option<String> = None;
             let mut last_art_key = String::new();
+            // "Nothing playing" was the last thing sent (with this many sessions): said once, not
+            // every 0.9 s (each one woke the main thread to change nothing)
+            let mut sent_blank: Option<usize> = None;
             let mut cached_art: Option<Arc<BgraImage>> = None;
             let mut cached_amb: Option<Arc<BgraImage>> = None;
             let mut cached_col = Color::WHITE;
@@ -305,13 +308,17 @@ impl MediaService {
                     last_art_key.clear();
                     cached_art = None;
                     cached_amb = None;
-                    sink.send(AppEvent::MediaUpdated(MediaSnapshot {
-                        has_session: false,
-                        session_count: count,
-                        ..Default::default()
-                    }));
+                    if sent_blank != Some(count) {
+                        sent_blank = Some(count);
+                        sink.send(AppEvent::MediaUpdated(MediaSnapshot {
+                            has_session: false,
+                            session_count: count,
+                            ..Default::default()
+                        }));
+                    }
                     continue;
                 };
+                sent_blank = None;
 
                 let playing = s
                     .GetPlaybackInfo()

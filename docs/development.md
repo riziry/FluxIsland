@@ -73,6 +73,7 @@ Environment variables the app (or its tests) read:
 | `FLUX_DEMO_MEDIA=1` · `none` | A made-up song with generated artwork instead of your real media sessions, with equalizer bars that follow a made-up beat instead of the PC's audio · nothing playing at all |
 | `FLUX_DEMO_MEDIA_PAUSE=<file>` | With the demo song: paused while that file exists |
 | `QT_DIR` · `MINGW_BIN` | Where Qt and MinGW are, when the build can't find them |
+| `QT_D3D_NO_VBLANK_THREAD=0` | Brings back Qt's own vblank thread, which the island turns off to save idle wake-ups (see [Rules that keep it fast](architecture.md#rules-that-keep-it-fast)) |
 | `FLUX_SIM_APPDATA` · `FLUX_SIM_OUT` | For `scenario_trace` and `dump_slices_for_qml_sims`: the data folder to read and where to write |
 | `FLUX_TEMPLATE_OUT` | For `real_settings_round_trip`: where to write the generated config file |
 | `FLUX_WRITE_DOCS=1` | For `config_reference_is_current`: rewrite the reference in [config.md](config.md) |

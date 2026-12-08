@@ -12,11 +12,13 @@ use windows::core::PCWSTR;
 use windows::UI::Notifications::Management::{
     UserNotificationListener, UserNotificationListenerAccessStatus,
 };
-use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds};
+use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, UserNotification};
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     SetForegroundWindow, ShowWindow, SW_RESTORE,
@@ -63,7 +65,10 @@ impl NotifyService {
                 return;
             }
 
-            let mut seen: HashSet<u32> = HashSet::new();
+            // Every notification already looked at, with its app's name. Asking a notification for
+            // its app goes out to other processes (~1.5 ms each), so it's done once per
+            // notification, not on every poll for all of them (the Action Center keeps dozens).
+            let mut seen: HashMap<u32, String> = HashMap::new();
             let mut icon_cache: HashMap<String, Option<BgraImage>> = HashMap::new();
 
             // Suppress existing notification history at startup
@@ -73,25 +78,18 @@ impl NotifyService {
             {
                 let mut apps = Vec::new();
                 for n in list {
-                    if let Ok(id) = n.Id() {
-                        seen.insert(id);
+                    let Ok(id) = n.Id() else { continue };
+                    let (app, _) = app_of(&n);
+                    if !app.is_empty() && !apps.contains(&app) {
+                        apps.push(app.clone());
                     }
-                    if let Ok(ai) = n.AppInfo() {
-                        if let Ok(di) = ai.DisplayInfo() {
-                            if let Ok(dn) = di.DisplayName() {
-                                let s = dn.to_string();
-                                if !s.is_empty() && !apps.contains(&s) {
-                                    apps.push(s);
-                                }
-                            }
-                        }
-                    }
+                    seen.insert(id, app);
                 }
                 *recent_c.lock().unwrap() = apps;
             }
 
             loop {
-                thread::sleep(Duration::from_millis(1500));
+                thread::sleep(notify_poll_gap());
                 let Ok(list) = nl
                     .GetNotificationsAsync(NotificationKinds::Toast)
                     .and_then(|o| o.get())
@@ -108,25 +106,17 @@ impl NotifyService {
                     let Ok(id) = n.Id() else { continue };
                     now_ids.insert(id);
 
-                    let mut app = String::new();
-                    let mut aumid = String::new();
-                    if let Ok(ai) = n.AppInfo() {
-                        if let Ok(au) = ai.AppUserModelId() {
-                            aumid = au.to_string();
+                    if let Some(app) = seen.get(&id) {
+                        if !app.is_empty() && !apps_distinct.contains(app) {
+                            apps_distinct.push(app.clone());
                         }
-                        if let Ok(di) = ai.DisplayInfo() {
-                            if let Ok(dn) = di.DisplayName() {
-                                app = dn.to_string();
-                            }
-                        }
+                        continue;
                     }
+                    let (app, aumid) = app_of(&n);
                     if !app.is_empty() && !apps_distinct.contains(&app) {
                         apps_distinct.push(app.clone());
                     }
-
-                    if !seen.insert(id) {
-                        continue;
-                    }
+                    seen.insert(id, app.clone());
 
                     // Stale check (> 90 seconds old)
                     if let Ok(ct) = n.CreationTime() {
@@ -194,7 +184,7 @@ impl NotifyService {
                     });
                 }
 
-                seen.retain(|id| now_ids.contains(id));
+                seen.retain(|id, _| now_ids.contains(id));
                 if !apps_distinct.is_empty() {
                     *recent_c.lock().unwrap() = apps_distinct;
                 }
@@ -206,6 +196,51 @@ impl NotifyService {
 
     pub fn recent_apps(&self) -> Vec<String> {
         self.recent_apps.lock().unwrap().clone()
+    }
+}
+
+/// A notification's app: (display name, AUMID); empty where Windows doesn't say.
+fn app_of(n: &UserNotification) -> (String, String) {
+    let mut app = String::new();
+    let mut aumid = String::new();
+    if let Ok(ai) = n.AppInfo() {
+        if let Ok(au) = ai.AppUserModelId() {
+            aumid = au.to_string();
+        }
+        if let Ok(di) = ai.DisplayInfo() {
+            if let Ok(dn) = di.DisplayName() {
+                app = dn.to_string();
+            }
+        }
+    }
+    (app, aumid)
+}
+
+/// Windows has no working "notification arrived" event for desktop apps (Microsoft documents the
+/// listener's event as broken), so the list is polled: often while someone is at the PC, calmer
+/// once there's been no mouse or keyboard input for a while (what arrives meanwhile is still
+/// shown and kept, a few seconds later).
+const NOTIFY_POLL: Duration = Duration::from_millis(1500);
+const NOTIFY_POLL_AWAY: Duration = Duration::from_millis(4000);
+const AWAY_AFTER: Duration = Duration::from_secs(120);
+
+fn notify_poll_gap() -> Duration {
+    if idle_for() >= AWAY_AFTER {
+        NOTIFY_POLL_AWAY
+    } else {
+        NOTIFY_POLL
+    }
+}
+
+/// Time since the last mouse or keyboard input anywhere in this session.
+pub fn idle_for() -> Duration {
+    let mut lii = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    if unsafe { GetLastInputInfo(&mut lii) }.as_bool() {
+        // both are 32-bit millisecond counters: the wrapping difference is right across a wrap
+        let now = unsafe { GetTickCount() };
+        Duration::from_millis(now.wrapping_sub(lii.dwTime) as u64)
+    } else {
+        Duration::ZERO
     }
 }
 
@@ -362,4 +397,61 @@ fn focus_running_app(aumid: &str, app_name: &str, self_pid: u32) -> bool {
         }
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+
+    fn process_cpu_ms() -> f64 {
+        let (mut a, mut b, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+        unsafe {
+            let _ = GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u);
+        }
+        let t = |f: FILETIME| ((f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64) as f64 / 10_000.0;
+        t(k) + t(u)
+    }
+
+    // What one poll of the notification list costs, the way it was (every notification's app
+    // looked up each time) and the way it is (ids only, apps for new ones):
+    // `cargo test live_notify_poll_cost -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn live_notify_poll_cost() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        let nl = UserNotificationListener::Current().expect("listener");
+        println!("access: {:?}", nl.GetAccessStatus().map(|s| s.0));
+        let poll = |apps: bool| -> usize {
+            let list = nl.GetNotificationsAsync(NotificationKinds::Toast).and_then(|o| o.get()).expect("list");
+            let mut n = 0;
+            for x in list {
+                let _ = x.Id();
+                if apps {
+                    let _ = app_of(&x);
+                }
+                n += 1;
+            }
+            n
+        };
+        poll(true); // warm up
+        for (label, apps) in [("before: every app looked up", true), ("now: ids only", false)] {
+            let (cpu0, t0) = (process_cpu_ms(), Instant::now());
+            let mut count = 0;
+            for _ in 0..20 {
+                count = poll(apps);
+            }
+            println!(
+                "{:<28} {} notifications · {:5.1} ms per poll · {:5.1} ms CPU per poll",
+                label,
+                count,
+                t0.elapsed().as_secs_f64() * 1000.0 / 20.0,
+                (process_cpu_ms() - cpu0) / 20.0
+            );
+        }
+    }
 }

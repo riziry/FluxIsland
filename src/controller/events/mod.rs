@@ -14,8 +14,18 @@ use super::*;
 
 impl AppController {
     pub(crate) fn drain_events(&mut self) {
+        crate::services::wake_taken();
+        // a window being dragged reports every step: the windows are looked at once for all of them
+        let mut topology = false;
         while let Ok(ev) = self.rx.try_recv() {
+            if matches!(ev, AppEvent::WindowTopologyChanged) {
+                topology = true;
+                continue;
+            }
             self.handle_app_event(ev);
+        }
+        if topology {
+            self.update_topology();
         }
     }
 

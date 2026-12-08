@@ -5,11 +5,10 @@
 // - `WM_CLIPBOARDUPDATE` (`AddClipboardFormatListener`)
 // - `WM_POWERBROADCAST` (AC plug/unplug & battery status changes)
 // - `WM_DISPLAYCHANGE` (Monitor topology / resolution changes)
-// - `WM_APP_WAKE` (Cross-thread wakeup fallback)
 
 use crate::ipc;
 use crate::services::winkeys::BOUNCE_HK_ID;
-use crate::services::{set_wake_hwnd, AppEvent, EventSink, WM_APP_WAKE};
+use crate::services::{AppEvent, EventSink};
 use std::sync::Mutex;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::{
@@ -78,10 +77,6 @@ unsafe extern "system" fn msg_wnd_proc(
             }
             return LRESULT(0);
         }
-        m if m == WM_APP_WAKE => {
-            crate::qt::wake_main_thread();
-            return LRESULT(0);
-        }
         _ => {}
     }
     DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -124,7 +119,6 @@ impl WinMsgHost {
             .unwrap_or_default();
 
             if !hwnd.0.is_null() {
-                set_wake_hwnd(hwnd);
                 let _ = AddClipboardFormatListener(hwnd);
             }
             Self { hwnd }
