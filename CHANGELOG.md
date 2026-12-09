@@ -7,6 +7,8 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-09
+
 ### Added
 
 - **Overdue to-dos tell you.** When a to-do with a date runs past it, a note shows on the island and stays on the Notifications page (in red, like the to-do on the list). Clicking it opens the To-do list. A timed to-do gets its note 15 minutes after its time, so it doesn't land on top of its reminder. A whole-day one gets it the morning after, at the hour set for whole-day reminders (9:00 if those are off). Several at once make one note ("3 to-dos overdue"). Settings → Tools → *Overdue to-dos*: **Off**, **Once** (the default; once per due date, so a new date brings a new note) or **Daily** (again each morning until it's done). Config: `todo:overdue = off | once | daily`. A date that has already passed when you set it doesn't bring a note.
@@ -443,7 +445,8 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.11.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.12.0...HEAD
+[2.12.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.12.0
 [2.11.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.11.0
 [2.10.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.10.0
 [2.9.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.9.0
