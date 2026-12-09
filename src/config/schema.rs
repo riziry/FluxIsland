@@ -184,6 +184,9 @@ pub const KEYS: &[Key] = &[
     k!("pages", "preload", "PagePreload", Bool, "Get the pages ready (compiled, not built) in the background a few seconds after start, so each opens at once; a page is built only when first opened (false: also compiled then, a short wait the first time after an update)"),
     k!("pages", "order", "PageOrder", List, "Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games"),
     k!("pages", "hidden", "HiddenPages", List, "Pages to leave out"),
+    k!("pages", "build", "PageBuild", List, "When a page is built, over its own default, as page:mode: start (as the island starts, kept ready), near (when the island is on it or next to it: the usual), visit (only when you go to it). Example: ai:visit, games:visit"),
+    k!("pages", "release", "PageRelease", List, "Let a page go some time after you leave it, to free its memory (it's built again on the next visit), as page:time: seconds, 2m, or keep (the usual). Example: games:120, system:2m"),
+    k!("pages", "precompile", "PagePrecompile", List, "Whether a page is compiled ahead in the background (pages:preload), as page:on|off. Example: ai:off"),
     k!("pages", "home_tiles", "HomeTiles", List, "Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands"),
     // shelf
     k!("shelf", "max", "ShelfMax", Int, "Most files the Shelf keeps"),
@@ -191,8 +194,12 @@ pub const KEYS: &[Key] = &[
     k!("shelf", "keep_after_drag", "ShelfKeepAfterDrag", Bool, "Keep a file on the Shelf after dragging it out"),
     k!("shelf", "clip_history", "ClipHistory", Bool, "Remember copied text (in memory only)"),
     // extensions
+    k!("extensions", "enabled", "ExtEnabled", Bool, "Extensions at all. Off: none is looked for, loaded or run (their pages, windows, games, tiles and helpers are gone; what they keep stays)"),
     k!("extensions", "load", "ExtLoad", List, "The extensions that run, by id, comma-separated (one found but not listed is off)"),
     k!("extensions", "dev", "ExtDev", List, "Folders with an extension you're writing, comma-separated: loaded from there and reloaded each time you save a file in them"),
+    k!("extensions", "helpers", "ExtHelpers", Bool, "Extensions may run their helper programs (off: none starts; an extension that needs one may not work)"),
+    k!("extensions", "github", "ExtGithub", Bool, "Installing and updating extensions from GitHub (off: Settings and --ext install / update refuse, and nothing asks GitHub)"),
+    k!("extensions", "watch", "ExtWatch", Bool, "Reload an extension in a development folder (extensions:dev) each time you save a file in it (off: only the reload button does)"),
     k!("extensions", "debug", "ExtDebug", Bool, "For writing extensions: an extension's errors also pop up on the island, its helper's messages go to its log, and its pages and windows get a reload button"),
     // todo
     k!("todo", "max", "TodoMax", Int, "Most to-dos the list keeps"),

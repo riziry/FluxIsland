@@ -53,7 +53,9 @@ by itself.
 
 It's saved to `%APPDATA%\FluxIsland\extension-data\<id>.json` a moment after it changes, survives
 restarts, updates and turning the extension off and on, and stays when the extension is removed
-(for if it comes back). At most 256 KB in all: a change past that isn't saved, and a note says so.
+(for if it comes back). At most 256 KB in all, unless its manifest's `data.max_kb` says otherwise:
+a change past that isn't saved, its log says so, and a note shows. A change is written 0.4 s after
+the last one (`data.save_ms`); see [Loading and performance](performance.md#data).
 Every file of the extension sees the same store (the page and the window agree).
 
 Keep what must survive a restart there, not what changes every frame: each `set` reaches the

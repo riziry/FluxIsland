@@ -39,7 +39,64 @@ ColumnLayout {
     // the guide for writing one (docs/extensions/ in the repository)
     readonly property string guideUrl: "https://github.com/" + (s.repo || "riziry/FluxIsland") + "/blob/main/docs/extensions/README.md"
 
+    // the switches (config `extensions { enabled, helpers, github, watch, debug }`)
+    readonly property bool enabled: sec.s.ExtEnabled !== false
     SettingCard {
+        header: "SWITCHES"
+        SettingRow {
+            title: "Extensions"
+            desc: sec.enabled
+                ? "Pages, windows, games and tiles made by you or others. Off: none is looked for or runs, and what they keep stays for when they're back."
+                : "Off: no extension is looked for, loaded or run. What they keep stays for when you turn this back on."
+            ToggleSwitch {
+                checked: sec.enabled
+                onToggled: function(v) { sec.win.setField("ExtEnabled", v) }
+            }
+        }
+        SettingRow {
+            visible: sec.enabled
+            level: 1
+            title: "Helper programs"
+            desc: "An extension's program in any language (Node, Python, an .exe) for what QML can't do. Off: none starts, and an extension that needs one may not work."
+            ToggleSwitch {
+                checked: sec.s.ExtHelpers !== false
+                onToggled: function(v) { sec.win.setField("ExtHelpers", v) }
+            }
+        }
+        SettingRow {
+            visible: sec.enabled
+            level: 1
+            title: "Installs from GitHub"
+            desc: "Getting extensions and their updates from GitHub. Off: nothing here asks GitHub."
+            ToggleSwitch {
+                checked: sec.s.ExtGithub !== false
+                onToggled: function(v) { sec.win.setField("ExtGithub", v) }
+            }
+        }
+        SettingRow {
+            visible: sec.enabled
+            level: 1
+            title: "Reload on save"
+            desc: "An extension you're writing (in a development folder) reloads each time you save one of its files. Off: only its reload button does."
+            ToggleSwitch {
+                checked: sec.s.ExtWatch !== false
+                onToggled: function(v) { sec.win.setField("ExtWatch", v) }
+            }
+        }
+        SettingRow {
+            visible: sec.enabled
+            level: 1
+            title: "Debug mode"
+            desc: "While you write one: an extension's errors also pop up on the island, its helper's messages go to its log, and its pages and windows get a reload button. Each extension's log is under its row (the arrow)."
+            ToggleSwitch {
+                checked: sec.s.ExtDebug === true
+                onToggled: function(v) { sec.win.setField("ExtDebug", v) }
+            }
+        }
+    }
+
+    SettingCard {
+        visible: sec.enabled
         header: "YOUR EXTENSIONS"
         SettingRow {
             visible: sec.list.length === 0
@@ -296,10 +353,13 @@ ColumnLayout {
     }
 
     SettingCard {
+        visible: sec.enabled
         header: "GET ONE"
         SettingRow {
             title: "From GitHub"
-            desc: (sec.install.note || "") !== ""
+            desc: sec.s.ExtGithub === false
+                ? "Installs from GitHub are off (Switches, above)."
+                : (sec.install.note || "") !== ""
                 ? sec.install.note
                 : "A repository (owner/repo), a branch of it (owner/repo@branch), or a folder in it (owner/repo/extensions/snake). It's checked, and installed turned off."
             descError: sec.install.error === true
@@ -318,7 +378,7 @@ ColumnLayout {
                     glyph: "download"
                     primary: true
                     busy: sec.installing
-                    enabled: sec.target.length > 0 && !sec.installing
+                    enabled: sec.target.length > 0 && !sec.installing && sec.s.ExtGithub !== false
                     onClicked: Backend.dispatch("extensions:install", { target: sec.target })
                 }
             }
@@ -329,13 +389,14 @@ ColumnLayout {
             PillButton {
                 text: "Check now"
                 glyph: "refresh"
-                enabled: !sec.installing
+                enabled: !sec.installing && sec.s.ExtGithub !== false
                 onClicked: Backend.dispatch("extensions:checkUpdates")
             }
         }
     }
 
     SettingCard {
+        visible: sec.enabled
         header: "MAKE ONE"
         SettingRow {
             title: "New extension"
@@ -367,14 +428,6 @@ ColumnLayout {
                         onClicked: Backend.dispatch("extensions:new", { id: sec.newId, kind: sec.kinds[sec.newKind] })
                     }
                 }
-            }
-        }
-        SettingRow {
-            title: "Debug mode"
-            desc: "While you write one: an extension's errors also pop up on the island, its helper's messages go to its log, and its pages and windows get a reload button. Each extension's log is under its row (the arrow). Config: extensions:debug"
-            ToggleSwitch {
-                checked: sec.s.ExtDebug === true
-                onToggled: function(v) { sec.win.setField("ExtDebug", v) }
             }
         }
         SettingRow {

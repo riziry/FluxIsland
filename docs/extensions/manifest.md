@@ -48,6 +48,10 @@ A page in the open island. See [Pages](pages.md).
 | `height` | The page's height, 120 to 560 (default 240); the dock below it adds its own |
 | `width` | The open island is at least this wide on it, 380 to 640; 0 or none: the island's usual width |
 | `keyboard` | It takes the keyboard as it opens (typing, a game). Default false |
+| `build` | When it's built: `near` (default: when the island is on it or next to it), `visit` (only when it's on screen), `start` (as the island starts). See [Loading and performance](performance.md) |
+| `release` | Let it go this many seconds after it was last on screen (0, the default: kept) |
+| `preload` | Compiled ahead in the background (default true) |
+| `async` | Built across frames (default true; false: in one go) |
 
 ### `float`
 
@@ -58,6 +62,7 @@ A floating window. See [Floating windows](windows.md).
 | `file` | Its content's QML (root: `ExtFloat`) |
 | `width`, `height` | Its size the first time, 200 to 900 by 160 to 1200 (default 320 × 380). A size the user gives it by dragging is kept |
 | `tuck` | Pushed past a screen's outer edge, it tucks into a tab there. Default true |
+| `resizable` | The user can resize it by its edges. Default true |
 
 ### `games`
 
@@ -93,7 +98,18 @@ A program in any language that works alongside the QML. See [Helper programs](he
 | Field | |
 |---|---|
 | `run` | What to start, in the extension's folder: a program and its arguments (`node helper.js`, `python main.py`, `bin\tool.exe`) |
-| `start` | `open` (default): while its page, window or game is on screen, and a minute after. `always`: as long as the extension is on |
+| `start` | `open` (default): while its page, window or game is on screen, and `stop_after` after. `always`: as long as the extension is on |
+| `stop_after` | With `start: open`: seconds it keeps running after its UI was last on screen, 0 to 3600 (default 60) |
+| `restarts` | How many times it may stop by itself within a minute before it's given up on, 1 to 20 (default 3) |
+
+### `data`
+
+What it keeps (`ext.store`). See [Loading and performance](performance.md#data).
+
+| Field | |
+|---|---|
+| `max_kb` | The most it keeps, 16 to 4096 KB (default 256) |
+| `save_ms` | A change is written this long after the last one, 100 to 10000 ms (default 400) |
 
 ## Files and limits
 
@@ -120,6 +136,10 @@ extensions {
     debug = true
 }
 ```
+
+That section also has the switches for extensions as a whole (`enabled`), their helper programs
+(`helpers`), installs from GitHub (`github`) and reload on save (`watch`); see
+[Loading and performance](performance.md#for-the-people-using-it-overrides-and-switches).
 
 `FluxIsland.exe --ext path` prints the installed extensions' folder; `--ext list` lists every one
 found, whether it's on, and what's wrong with it.

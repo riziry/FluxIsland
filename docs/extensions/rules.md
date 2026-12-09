@@ -19,6 +19,11 @@ the user's PC pays all day.
   No bare durations or easing curves.
 - **No blur effects** (`MultiEffect` blur, `FastBlur`) on things that move: the island redraws its
   whole window every frame something moves.
+- **Heavy JavaScript goes to a `Worker`**, so the island never stutters while yours thinks.
+- **A heavy page you open now and then:** `"build": "visit"` and a `release` time, so it costs
+  nothing until it's opened and gives its memory back after.
+
+Every knob and its default: [Loading and performance](performance.md).
 
 ## Trust
 

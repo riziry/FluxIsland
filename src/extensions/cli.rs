@@ -39,6 +39,18 @@ fn tell_island(id: &str) {
 pub fn run(args: &[String]) -> i32 {
     attach_terminal();
     let sub = args.first().map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+    // the switches in the config file / Settings → Extensions
+    let s = crate::store::Store::load().s;
+    if !s.ext_enabled && matches!(sub.as_str(), "new" | "install" | "update" | "list") {
+        println!("Extensions are off: turn them on in Settings → Extensions, or `extensions {{ enabled = true }}` in the config file.");
+        if sub != "list" {
+            return 1;
+        }
+    }
+    if !s.ext_github && matches!(sub.as_str(), "install" | "update") {
+        println!("Installs from GitHub are off: Settings → Extensions, or `extensions {{ github = true }}` in the config file.");
+        return 1;
+    }
     match sub.as_str() {
         "new" => {
             let Some(id) = args.get(1) else {

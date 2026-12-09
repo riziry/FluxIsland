@@ -83,6 +83,8 @@ impl Services {
         crate::app_info::startup_mark("  network + privacy");
         self.bt = Some(BluetoothService::new(sink.clone()));
         crate::app_info::startup_mark("  bluetooth");
+        // (asleep from the start when nothing wants notifications: notes off and no history)
+        crate::services::notify::set_listening(s.ev_apps || s.notify_history);
         self.notify = Some(NotifyService::new(sink.clone()));
         crate::app_info::startup_mark("  notifications");
         self.mouse_hook = Some(MouseOutsideHook::new(sink.clone()));

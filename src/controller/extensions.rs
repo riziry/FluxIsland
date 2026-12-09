@@ -71,10 +71,23 @@ impl AppController {
 
     // ---- installing from GitHub (extensions::install), on a worker -------------------------------
 
+    /// Installs and updates from GitHub are allowed (`extensions:github`); off, Settings says so.
+    fn github_allowed(&mut self) -> bool {
+        if self.store.s.ext_github {
+            return true;
+        }
+        self.exts.done("Installs from GitHub are off (Settings → Extensions, or extensions:github)".into(), true);
+        self.push_extensions();
+        false
+    }
+
     /// Installs (or updates) an extension from GitHub ("owner/repo[@branch][/folder]") on a
     /// worker; Settings shows it's busy meanwhile. One at a time.
     pub(crate) fn install_extension(&mut self, target: &str) {
         if self.exts.busy() || target.trim().is_empty() {
+            return;
+        }
+        if !self.github_allowed() {
             return;
         }
         let root = self.exts.installed_root().to_path_buf();
@@ -124,7 +137,7 @@ impl AppController {
 
     /// Asks GitHub whether the extensions installed from it have newer versions (on a worker).
     pub(crate) fn check_extension_updates(&mut self) {
-        if self.exts.busy() {
+        if self.exts.busy() || !self.github_allowed() {
             return;
         }
         let sources = self.exts.sources();
@@ -197,26 +210,37 @@ impl AppController {
     /// while the extension is on) and stops a minute after its UI was last seen. Nothing to do
     /// (and nothing done) without a loaded extension that has a helper.
     pub(crate) fn tick_helpers(&mut self, now: Instant) {
-        let wanted: Vec<(String, bool)> = self
+        // helper programs off (`extensions:helpers`): none runs
+        if !self.store.s.ext_helpers {
+            if self.helpers.any_running() {
+                for id in self.helpers.running_ids() {
+                    self.stop_helper(&id);
+                }
+            }
+            return;
+        }
+        // (id, start always, seconds it stays after its UI was last seen)
+        let wanted: Vec<(String, bool, f64)> = self
             .exts
             .loaded(&self.store.s)
-            .filter_map(|e| e.manifest.helper.as_ref().map(|h| (e.id().to_string(), h.start == "always")))
+            .filter_map(|e| e.manifest.helper.as_ref().map(|h| (e.id().to_string(), h.start == "always", h.stop_after)))
             .collect();
         if wanted.is_empty() && !self.helpers.any_running() {
             return;
         }
         // helpers of extensions that went away
-        let gone: Vec<String> = self.helpers.running_ids().into_iter().filter(|id| !wanted.iter().any(|(w, _)| w == id)).collect();
+        let gone: Vec<String> = self.helpers.running_ids().into_iter().filter(|id| !wanted.iter().any(|(w, _, _)| w == id)).collect();
         for id in gone {
             self.stop_helper(&id);
         }
-        for (id, always) in wanted {
+        for (id, always, stop_after) in wanted {
             let on = self.ext_on_screen(&id);
             let seen = self.helper_seen.entry(id.clone()).or_insert((now, !on));
             if on {
                 seen.0 = now;
             }
-            let recent = now.duration_since(seen.0) < std::time::Duration::from_secs(60);
+            // its manifest's `stop_after` (default 60 s)
+            let recent = now.duration_since(seen.0) < std::time::Duration::from_secs_f64(stop_after);
             let want = always || on || (recent && self.helpers.is_running(&id));
             if want && !self.helpers.is_running(&id) && !self.helpers.given_up(&id) {
                 self.start_helper(&id);
@@ -361,7 +385,9 @@ impl AppController {
     /// A helper stopped by itself: it starts again when it's next wanted, unless it keeps
     /// stopping (then a note says so, and it waits until its files change or it's turned on again).
     pub(crate) fn helper_exited(&mut self, id: &str, gen: u64) {
-        let (was_current, gave_up) = self.helpers.exited(id, gen, Instant::now());
+        // its manifest's `restarts` (default 3 a minute)
+        let allowed = self.exts.get(id).and_then(|e| e.manifest.helper.as_ref()).map_or(3, |h| h.restarts as usize);
+        let (was_current, gave_up) = self.helpers.exited(id, gen, Instant::now(), allowed);
         if !was_current {
             return;
         }
@@ -369,7 +395,11 @@ impl AppController {
         qt::ext_log(
             id,
             "error",
-            if gave_up { "helper stopped by itself, the third time in a minute: not started again until its files change or it's turned on again" } else { "helper stopped by itself" },
+            &if gave_up {
+                format!("helper stopped by itself, {} times in a minute: not started again until its files change or it's turned on again (its manifest's helper.restarts)", allowed)
+            } else {
+                "helper stopped by itself".to_string()
+            },
         );
         if self.helper_states.remove(id).is_some() {
             qt::set_ext_state(id, &serde_json::json!({}));
@@ -389,15 +419,19 @@ impl AppController {
 
     /// The extensions' data that changed, written (one too big to keep: a note says so).
     pub(crate) fn flush_extension_data(&mut self) {
-        if self.exts.has_unsaved() && !self.exts.flush() {
-            let note = ToastEvent::system("ext-store-full", PRI_SYSTEM, 5000)
+        if !self.exts.has_unsaved() {
+            return;
+        }
+        for (id, kb) in self.exts.flush() {
+            let name = self.exts.get(&id).map(|e| e.manifest.name.clone()).unwrap_or_else(|| id.clone());
+            let text = format!("its data is over its {} KB, so the last change wasn't saved (data.max_kb in its manifest)", kb);
+            qt::ext_log(&id, "error", &format!("ext.store: {}", text));
+            let note = ToastEvent::system(format!("ext-store-full:{}", id), PRI_SYSTEM, 5000)
                 .glyph("extension")
                 .accent(self.tokens().red.to_qml())
-                .title("An extension keeps too much")
-                .subtitle(format!(
-                    "Its data is over {} KB, so the last change wasn't saved",
-                    crate::extensions::store::MAX_BYTES / 1024
-                ));
+                .title(format!("{} keeps too much", name))
+                .subtitle(format!("Its data is over {} KB, so the last change wasn't saved", kb))
+                .on_click(crate::features::toasts::ToastAction::ExtensionLog(id.clone()));
             self.post_toast(note);
         }
     }

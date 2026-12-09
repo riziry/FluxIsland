@@ -11,7 +11,8 @@ impl AppController {
     /// Starts watching the config file; shows what the file had wrong at startup, if anything.
     pub(crate) fn start_config(&mut self) {
         config::watch::start(self.store.conf.watch.clone(), self.sink.clone());
-        let problems = std::mem::take(&mut self.store.conf_problems);
+        let mut problems = std::mem::take(&mut self.store.conf_problems);
+        problems.extend(crate::features::pages::load_problems(&self.store.s));
         if !problems.is_empty() {
             self.show_config_problems(&problems);
         }
@@ -29,7 +30,9 @@ impl AppController {
         let commands_before = (self.store.s.commands.clone(), self.store.s.command_hotkeys.clone());
         let curves_before = self.store.s.curves.clone();
         let plugin_before = self.store.s.plugin_settings.clone();
-        let problems = self.store.conf.load(&mut self.store.s);
+        let mut problems = self.store.conf.load(&mut self.store.s);
+        // values the file's syntax allows but that don't mean anything (a page loading mode …)
+        problems.extend(crate::features::pages::load_problems(&self.store.s));
         let after = serde_json::to_value(&self.store.s).unwrap_or(Value::Null);
 
         let mut changed: Vec<String> = match (before.as_object(), after.as_object()) {
@@ -104,8 +107,22 @@ impl AppController {
         }
         // which extensions run, or where one is being written (push_all_slices below shows the
         // rest; a changed `plugin` block only needs that)
-        if has("extload") || has("extdev") {
+        if has("extload") || has("extdev") || has("extenabled") || has("extwatch") {
             self.extensions_changed(true);
+        }
+        // helpers turned off: the running ones stop (the tick does it; at once is tidier)
+        if has("exthelpers") && !self.store.s.ext_helpers {
+            for id in self.helpers.running_ids() {
+                self.stop_helper(&id);
+            }
+        }
+        // a page's loading: the island reads it from its slice
+        if has("pagebuild") || has("pagerelease") || has("pageprecompile") {
+            self.push_island();
+        }
+        // the notification listener sleeps while nothing needs it
+        if has("evapps") || has("notifyhistory") {
+            self.apply_notify_listening();
         }
         // extensions' settings changed in the file: their helpers hear it
         if has("plugin") {

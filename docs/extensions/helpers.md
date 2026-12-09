@@ -27,13 +27,19 @@ It starts in the extension's folder, with `FLUX_EXTENSION=<id>` in its environme
 
 | `start` | |
 |---|---|
-| `open` (default) | From the moment its page, window or game is on screen until a minute after it last was |
+| `open` (default) | From the moment its page, window or game is on screen until `stop_after` seconds (default 60) after it last was |
 | `always` | As long as the extension is on (for one that watches something and notifies you) |
 
 It's stopped when the extension is turned off, when the island quits (with anything it started),
-and started over when its files change in a development folder. One that stops by itself three
-times within a minute isn't started again until its files change or it's turned on again; its log
-says so.
+and started over when its files change in a development folder. One that stops by itself
+`restarts` times (default 3) within a minute isn't started again until its files change or it's
+turned on again; its log says so. The user can turn all helper programs off (Settings →
+Extensions → Switches, `extensions:helpers`); your extension should still show something
+sensible without its helper.
+
+```json
+"helper": { "run": "node helper.js", "start": "open", "stop_after": 300, "restarts": 5 }
+```
 
 ## How it talks
 

@@ -229,6 +229,14 @@ impl AppController {
         self.media.on_pill(now) && !(self.timer.running() && !self.store.s.timer_bubble)
     }
 
+    /// The notification listener runs only while something wants notifications: their notes on
+    /// the island (`notifications:enabled`) or the Notifications page's history
+    /// (`notifications:history`). Both off: it sleeps, and costs nothing.
+    pub(crate) fn apply_notify_listening(&mut self) {
+        let s = &self.store.s;
+        crate::services::notify::set_listening(s.ev_apps || s.notify_history);
+    }
+
     /// Writes settings.json in a moment (several changes in a row are one write).
     fn save_soon(&mut self, ms: u64) {
         self.sched.save_due = Some(Instant::now() + std::time::Duration::from_millis(ms));

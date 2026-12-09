@@ -417,8 +417,11 @@ Window {
         }
     }
 
-    // resize from the right edge, the bottom edge and the corner
+    // resize from the right edge, the bottom edge and the corner (unless its manifest says
+    // `"resizable": false`)
+    readonly property bool resizable: info.resizable !== false
     MouseArea {
+        visible: win.resizable
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.topMargin: 38
@@ -429,6 +432,7 @@ Window {
         onPressed: win.startSystemResize(Qt.RightEdge)
     }
     MouseArea {
+        visible: win.resizable
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.rightMargin: 14
@@ -438,6 +442,7 @@ Window {
         onPressed: win.startSystemResize(Qt.BottomEdge)
     }
     MouseArea {
+        visible: win.resizable
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         width: 14

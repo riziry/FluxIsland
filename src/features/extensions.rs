@@ -168,6 +168,11 @@ impl Extensions {
 
     /// Looks for extensions again (installed or development folders added, removed or changed).
     pub fn rescan(&mut self, s: &AppSettings) {
+        // extensions off (`extensions:enabled`): none is looked for, so none loads or shows
+        if !s.ext_enabled {
+            self.found.clear();
+            return;
+        }
         let dev: Vec<PathBuf> = s.ext_dev.iter().map(|d| PathBuf::from(d.trim())).filter(|d| !d.as_os_str().is_empty()).collect();
         self.found = registry::scan(&self.installed_root, &dev);
         let ids: Vec<String> = self.loaded(s).map(|e| e.id().to_string()).collect();
@@ -210,6 +215,7 @@ impl Extensions {
                     min_width: p.width,
                     keyboard: p.keyboard,
                     extension: e.id().to_string(),
+                    load: p.load(),
                 })
             })
             .collect()
@@ -271,16 +277,29 @@ impl Extensions {
         self.data.get(id)
     }
 
-    /// Writes the data that changed. An extension keeping more than `store::MAX_BYTES`: not
-    /// written (its last good copy stays), and false.
-    pub fn flush(&mut self) -> bool {
-        let mut ok = true;
+    /// Writes the data that changed. An extension keeping more than its limit (`data.max_kb`):
+    /// not written (its last good copy stays); those are returned (id, its limit in KB).
+    pub fn flush(&mut self) -> Vec<(String, usize)> {
+        let mut too_big = Vec::new();
         for id in std::mem::take(&mut self.dirty) {
             if let Some(d) = self.data.get(&id) {
-                ok &= store::save(&self.data_root, &id, d);
+                let max = self.max_bytes(&id);
+                if !store::save(&self.data_root, &id, d, max) {
+                    too_big.push((id, max / 1024));
+                }
             }
         }
-        ok
+        too_big
+    }
+
+    /// The most this extension keeps (its manifest's `data.max_kb`, or the usual 256 KB).
+    pub fn max_bytes(&self, id: &str) -> usize {
+        self.found.iter().find(|e| e.id() == id).map_or(store::MAX_BYTES, |e| (e.manifest.data.max_kb as usize) * 1024)
+    }
+
+    /// How long after a change its data is written (its manifest's `data.save_ms`).
+    pub fn save_delay_ms(&self, id: &str) -> u64 {
+        self.found.iter().find(|e| e.id() == id).map_or(400, |e| e.manifest.data.save_ms as u64)
     }
 
     pub fn has_unsaved(&self) -> bool {
@@ -374,6 +393,10 @@ impl Extensions {
 
     /// The loaded extensions being developed, with their folders (their files are watched).
     pub fn dev_folders(&self, s: &AppSettings) -> Vec<(String, PathBuf)> {
+        // reload on save off (`extensions:watch`): nothing is watched
+        if !s.ext_watch {
+            return Vec::new();
+        }
         self.found
             .iter()
             .filter(|e| e.dev && e.ok() && s.ext_load.iter().any(|x| x == e.id()))
@@ -415,7 +438,14 @@ impl Extensions {
                 "removable": !e.dev,
                 "api": e.manifest.api,
                 // its helper program, if it has one (the controller adds `status`)
-                "helper": e.manifest.helper.as_ref().map(|h| json!({ "run": h.run, "start": h.start })),
+                "helper": e.manifest.helper.as_ref().map(|h| json!({
+                    "run": h.run, "start": h.start, "stopAfter": h.stop_after, "restarts": h.restarts,
+                })),
+                // how its page loads (its manifest, the user's `pages:build` … over it), and what
+                // it may keep
+                "pageLoad": e.manifest.page.as_ref().map(|p| crate::features::pages::with_user_load(id, p.load(), s).to_json()),
+                "data": { "maxKb": e.manifest.data.max_kb, "saveMs": e.manifest.data.save_ms },
+                "resizable": e.manifest.float.as_ref().map(|f| f.resizable),
             }));
             if !loaded {
                 continue;
@@ -447,6 +477,7 @@ impl Extensions {
                     "x": st.x,
                     "y": st.y,
                     "tuck": f.tuck,
+                    "resizable": f.resizable,
                     "tucked": st.tucked,
                     "edge": st.edge,
                     "tabX": st.tab_x,
@@ -481,6 +512,11 @@ impl Extensions {
             "install": { "busy": self.busy, "note": self.note.0, "error": self.note.1 },
             // extensions:debug (errors pop up, helpers' messages logged, reload buttons)
             "debug": s.ext_debug,
+            // the switches: extensions at all, helper programs, GitHub, reload on save
+            "enabled": s.ext_enabled,
+            "helpers": s.ext_helpers,
+            "github": s.ext_github,
+            "watch": s.ext_watch,
             // Settings opens this one's details (`n` counts the asks)
             "show": { "id": self.show.0, "n": self.show.1 },
         })
@@ -571,9 +607,26 @@ mod tests {
         assert!(x.set_store(&s, "snake", "best", Value::from(12)));
         assert!(!x.set_store(&s, "snake", "best", Value::from(12)));
         assert!(x.has_unsaved());
-        assert!(x.flush());
-        let again = Extensions::with_roots(&s, root.join("extensions"), data);
+        assert!(x.flush().is_empty());
+        let again = Extensions::with_roots(&s, root.join("extensions"), data.clone());
         assert_eq!(again.store_of("snake").and_then(|d| d.get("best")), Some(&Value::from(12)));
+        // its own limit (data.max_kb, default 256): over it, not written, and said
+        assert_eq!(x.max_bytes("snake"), 256 * 1024);
+        assert_eq!(x.save_delay_ms("snake"), 400);
+        assert!(x.set_store(&s, "snake", "big", Value::String("x".repeat(300 * 1024))));
+        assert_eq!(x.flush(), vec![("snake".to_string(), 256)]);
+        assert!(x.set_store(&s, "snake", "big", Value::Null));
+        // extensions off: nothing found, nothing loaded
+        s.ext_enabled = false;
+        x.rescan(&s);
+        assert!(x.found().is_empty() && x.page_infos(&s).is_empty() && x.game(&s, "ext:snake/classic").is_none());
+        s.ext_enabled = true;
+        x.rescan(&s);
+        assert_eq!(x.found().len(), 1);
+        // reload on save off: no folder watched
+        s.ext_watch = false;
+        assert!(x.dev_folders(&s).is_empty());
+        s.ext_watch = true;
         // turned off: its window closes, its page goes
         assert!(x.set_loaded(&mut s, "snake", false));
         assert!(!x.float_open(&s, "snake"));

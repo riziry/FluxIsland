@@ -30,6 +30,25 @@ ColumnLayout {
         function onExtStateChanged(id) { if (id === det.extId) det.refreshState() }
     }
 
+    // its loading, data and helper timings in words (docs/extensions/performance.md)
+    function secs(s) {
+        if (s >= 60 && s % 60 === 0) return (s / 60) + " min"
+        return (Math.round(s * 10) / 10) + " s"
+    }
+    function loadText(l) {
+        var b = l.build === "start" ? "built as the island starts"
+              : l.build === "visit" ? "built when you go to it" : "built when the island is next to it"
+        var k = l.release > 0 ? "let go " + secs(l.release) + " after you leave it" : "kept"
+        var parts = [b, k]
+        if (l.preload === false) parts.push("not compiled ahead")
+        if (l.async === false) parts.push("built in one go")
+        return parts.join(" · ") + "  (pages:build / release / precompile, or Settings → Advanced)"
+    }
+    function helperText(h) {
+        var start = h.start === "always" ? "runs while it's on" : "runs while it's on screen, and " + secs(h.stopAfter !== undefined ? h.stopAfter : 60) + " after"
+        return start + " · given up on after " + (h.restarts || 3) + " stops a minute"
+    }
+
     function json(v) {
         try { return JSON.stringify(v, null, 2) } catch (err) { return String(v) }
     }
@@ -54,7 +73,10 @@ ColumnLayout {
                 rows.push(["Folder", det.e.folder || ""])
                 if (det.e.source) rows.push(["From", det.e.source])
                 else if (det.e.dev) rows.push(["From", "a folder you're writing it in (extensions:dev): it reloads as you save"])
-                if (det.helper) rows.push(["Helper", det.helper.run + "  ·  starts " + (det.helper.start === "always" ? "with the island" : "when it's on screen") + "  ·  " + (det.helper.status || "not running")])
+                if (det.helper) rows.push(["Helper", det.helper.run + "  ·  " + det.helperText(det.helper) + "  ·  " + (det.helper.status || "not running")])
+                if (det.e.pageLoad) rows.push(["Its page", det.loadText(det.e.pageLoad)])
+                var d = det.e.data || ({})
+                rows.push(["Data", "keeps up to " + (d.maxKb || 256) + " KB, written " + det.secs((d.saveMs || 400) / 1000) + " after a change"])
                 if (det.e.repo) rows.push(["Repository", det.e.repo])
                 return rows
             }

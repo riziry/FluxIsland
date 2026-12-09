@@ -18,3 +18,4 @@ Segmented 1.0 ../../components/SegmentedControl.qml
 CascadeBeats 1.0 ../../components/CascadeBeats.qml
 RoundedImage 1.0 ../../components/RoundedImage.qml
 RollingText 1.0 ../../components/RollingText.qml
+Worker 1.0 Worker.qml

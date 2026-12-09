@@ -645,6 +645,17 @@ Window {
         }
     }
 
+    // How page `key` is built and kept (its default, the user's `pages:build` / `release` /
+    // `precompile` over it): { build: "start"|"near"|"visit", release: s, preload, async }.
+    // A page not in the list (hidden): the usual.
+    readonly property var usualLoad: ({ build: "near", release: 0, preload: true, async: true })
+    function pageLoad(key) {
+        var list = pagesList
+        for (var i = 0; i < list.length; ++i)
+            if (list[i].key === key) return list[i].load || usualLoad
+        return usualLoad
+    }
+
     // Helper: compute normalized horizontal slot [-N/2 .. +N/2] for page `key`
     function pageRelativeOffset(key) {
         var list = pagesList

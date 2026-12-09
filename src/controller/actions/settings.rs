@@ -26,6 +26,25 @@ impl AppController {
             // The sidebar changed the open section: remember it, so the next push of the windows
             // data carries it (no push of its own, the window already shows it).
             "settings:section" => self.windows.set_section(val_str(&payload)),
+            // { key, build?, release?, preload? }: a page's loading (Settings → Advanced → Page
+            // loading); written to the config file's `pages:build` / `release` / `precompile`.
+            // { key, reset: true }: back to its own defaults.
+            "settings:pageLoad" => {
+                use crate::features::pages::{set_load_override, Build};
+                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("");
+                let Some(info) = self.pages.get(key).cloned() else { return };
+                if payload.get("reset").and_then(|v| v.as_bool()) == Some(true) {
+                    set_load_override(&info, &mut self.store.s, Some(info.load.build), Some(info.load.release), Some(info.load.preload));
+                } else {
+                    let build = payload.get("build").and_then(|v| v.as_str()).and_then(Build::parse);
+                    let release = payload.get("release").and_then(|v| v.as_u64()).map(|n| n.min(86_400) as u32);
+                    let preload = payload.get("preload").and_then(|v| v.as_bool());
+                    set_load_override(&info, &mut self.store.s, build, release, preload);
+                }
+                self.store.save_settings();
+                self.push_settings();
+                self.push_island();
+            }
             "settings:set" => {
                 let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let raw_v = match payload.get("value") {
@@ -314,12 +333,34 @@ impl AppController {
                 return;
             }
             // only the extensions show it (their reload buttons, Settings' log)
-            "extdebug" => {
+            "extdebug" | "extgithub" => {
                 self.store.save_settings();
                 self.push_settings();
                 self.push_extensions();
                 return;
             }
+            // extensions at all, and development folders' reload on save: look again
+            "extenabled" | "extwatch" => {
+                self.store.save_settings();
+                if !self.store.s.ext_enabled {
+                    self.flush_extension_data();
+                }
+                self.extensions_changed(true);
+                return;
+            }
+            "exthelpers" => {
+                self.store.save_settings();
+                if !self.store.s.ext_helpers {
+                    for id in self.helpers.running_ids() {
+                        self.stop_helper(&id);
+                    }
+                }
+                self.push_settings();
+                self.push_extensions();
+                return;
+            }
+            // the notification listener sleeps while neither needs it
+            "evapps" | "notifyhistory" => self.apply_notify_listening(),
             // off means forgotten, not hidden
             "cliphistory" if !self.store.s.clip_history => {
                 self.clip.history_mut().clear();

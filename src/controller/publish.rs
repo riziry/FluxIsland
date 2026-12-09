@@ -83,7 +83,9 @@ impl AppController {
             for row in list {
                 let id = row.get("id").and_then(|x| x.as_str()).unwrap_or_default().to_string();
                 if row.get("helper").and_then(|h| h.get("run")).is_some() {
-                    let status = if self.helpers.is_running(&id) {
+                    let status = if !self.store.s.ext_helpers {
+                        "off: helper programs are turned off (Switches)"
+                    } else if self.helpers.is_running(&id) {
                         "running"
                     } else if self.helpers.given_up(&id) {
                         "stopped: it kept stopping or couldn't start"
@@ -176,6 +178,7 @@ impl AppController {
                 if k == "ai" {
                     lbl = "AI chat".to_string();
                 }
+                let info = self.pages.get(k);
                 json!({
                     "key": k,
                     "label": lbl,
@@ -183,6 +186,10 @@ impl AppController {
                     "note": note,
                     "visible": k == "home" || !s.hidden_pages.contains(k),
                     "canHide": k != "home",
+                    // Settings → Advanced → Page loading: what it does now, and its own default
+                    "load": info.map(|p| crate::features::pages::effective_load(p, s)).unwrap_or_default().to_json(),
+                    "loadDefault": info.map(|p| p.load).unwrap_or_default().to_json(),
+                    "extension": info.map(|p| p.extension.clone()).unwrap_or_default(),
                 })
             })
             .collect();
@@ -218,6 +225,9 @@ impl AppController {
         let mut raw = serde_json::to_value(s).unwrap_or_else(|_| json!({}));
         if let Some(obj) = raw.as_object_mut() {
             let svc = &self.svc;
+            // the file's problems, and values it allows that mean nothing (a page's loading mode …)
+            let mut config_problems = self.store.conf.problems();
+            config_problems.extend(crate::features::pages::load_problems(s));
             let extra = json!({
                 "startup": is_startup(),
                 "hotkeyRows": hk_rows,
@@ -237,7 +247,7 @@ impl AppController {
                 "fileIndexCount": self.launcher.files_status().0.map_or(-1, |n| n as i64),
                 "fileIndexBusy": self.launcher.files_status().1,
                 "dataDir": data_dir().to_string_lossy(),
-                "configProblems": self.store.conf.problems(),
+                "configProblems": config_problems,
                 // Settings → Advanced → Performance: the last start, and memory now
                 "perf": {
                     "startupMs": crate::app_info::startup_ms().map_or(-1, |m| m as i64),

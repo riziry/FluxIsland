@@ -75,10 +75,38 @@ Item {
         property bool wanted: eager
         readonly property bool onIt: win.isExpanded && win.currentPage === key
         readonly property bool beside: win.isExpanded && Math.abs(rel) < 1.5
-        function besideStill() { if (beside) wanted = true }
-        onOnItChanged: if (onIt) wanted = true
-        onBesideChanged: if (beside) Qt.callLater(besideStill)
-        Component.onCompleted: if (onIt) wanted = true
+        // How it's built and kept (IslandWindow.pageLoad: its default, the user's `pages:build`,
+        // `release`, `precompile` over it; docs/extensions/performance.md):
+        //   build   "near": when the island is on it or next to it · "visit": only when on it ·
+        //           "start": as the island starts
+        //   release let go that many seconds after it was last on screen (0: kept)
+        readonly property var load: win.pageLoad(key)
+        function besideStill() { if (beside && load.build !== "visit") wanted = true }
+        onOnItChanged: {
+            if (onIt) {
+                wanted = true
+                letGo.stop()
+            } else if (wanted) {
+                holdThenLetGo()
+            }
+        }
+        onBesideChanged: if (beside && load.build !== "visit") Qt.callLater(besideStill)
+        onLoadChanged: if (load.build === "start") wanted = true
+        Component.onCompleted: if (onIt || load.build === "start") wanted = true
+        function holdThenLetGo() {
+            if (!eager && load.release > 0 && load.build !== "start") letGo.restart()
+        }
+        Timer {
+            id: letGo
+            interval: Math.max(1, slot.load.release) * 1000
+            onTriggered: {
+                // still looked at, or right beside the page that is: later
+                if (slot.onIt || slot.beside) { restart(); return }
+                if (slot.eager || slot.load.release <= 0 || slot.load.build === "start") return
+                slot.wanted = false
+                if (slot.extId !== "") ld.source = ""
+            }
+        }
 
         // An extension's page (`extId`): built with its `ext` object (its API), and built again
         // from disk when its files change (`rev` goes up: a development folder was saved into).
@@ -98,7 +126,11 @@ Item {
             if (slot.extId !== "" && slot.wanted && slot.url.toString() !== "")
                 ld.setSource(slot.rev > 0 ? slot.url + "?rev=" + slot.rev : slot.url, { ext: extCtx })
         }
-        onWantedChanged: if (wanted && extId !== "") Qt.callLater(buildExt)
+        onWantedChanged: {
+            if (wanted && extId !== "") Qt.callLater(buildExt)
+            // built ahead (beside it, at start) but not looked at: its `release` counts from now
+            if (wanted && !onIt) holdThenLetGo()
+        }
         onRevChanged: {
             if (extId === "") return
             slot.reloading()
@@ -123,7 +155,7 @@ Item {
             active: slot.wanted
             // the page being opened: now (a hotkey may focus its input right after); others: across
             // frames, compiled off this thread, without a hitch
-            asynchronous: !slot.eager && slot.win.currentPage !== slot.key
+            asynchronous: !slot.eager && slot.win.currentPage !== slot.key && slot.load.async !== false
             sourceComponent: slot.page
             // (an extension's page is set by buildExt, with its `ext`)
             source: slot.extId === "" ? slot.url : ""
@@ -180,7 +212,8 @@ Item {
             var k = order[i].key
             for (var j = 0; j < all.length; ++j) {
                 var sl = all[j]
-                if (sl.key !== k || sl.wanted || sl.url.toString() === "" || compiled[k]) continue
+                // (`precompile: off` pages are compiled when first visited)
+                if (sl.key !== k || sl.wanted || sl.url.toString() === "" || compiled[k] || sl.load.preload === false) continue
                 compiled[k] = Qt.createComponent(sl.url, Component.Asynchronous)
                 preloadTimer.interval = 300
                 preloadTimer.restart()

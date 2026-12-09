@@ -147,6 +147,32 @@ Item {
             if (app.extFloats.count !== 0) console.error("SMOKE FAIL: the closed extension window is still there")
         })
 
+        // a page's loading: one set to `release: 1` is let go a second after the island leaves it
+        var withRelease = function(base) {
+            var pages = (base.pages || []).map(function(p) {
+                return p.key === "timer" ? Object.assign({}, p, { load: { build: "near", release: 1, preload: true, async: true } }) : p
+            })
+            return Object.assign({}, base, { pages: pages })
+        }
+        var timerSlot = function() {
+            return find(app.islandWindow.contentItem, function(it) { return it.key === "timer" && it.load !== undefined && it.wanted !== undefined })
+        }
+        add(function() {
+            say("page release")
+            Backend.island = Object.assign(withRelease(Backend.islandOpen), { currentPage: "timer" })
+        })
+        add(function() {
+            var sl = timerSlot()
+            if (!sl || !sl.wanted) return false
+            if (sl.load.release !== 1) console.error("SMOKE FAIL: the page's slot didn't take its `release` (" + JSON.stringify(sl.load) + ")")
+            Backend.island = withRelease(Backend.islandClosed)
+        })
+        add(function() {
+            var sl = timerSlot()
+            if (sl && sl.wanted) return false
+        })
+        add(function() { Backend.island = Backend.islandClosed })
+
         ;["launcher", "wallpapers"].forEach(function(ov) {
             add(function() { say("overlay " + ov); Backend.island = Object.assign({}, Backend.islandOpen, { overlay: ov }) })
         })

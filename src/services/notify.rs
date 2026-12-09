@@ -22,6 +22,22 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, ShowWindow, SW_RESTORE,
 };
 
+/// Whether anything wants app notifications read (their notes on the island, or the
+/// Notifications page's history). Off, the listener's thread sleeps (parked, no polling) until
+/// it's wanted again (`set_listening`).
+static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static LISTENER: std::sync::OnceLock<thread::Thread> = std::sync::OnceLock::new();
+
+/// Wakes the listener when it's wanted again; puts it to sleep (at its next look) when not.
+pub fn set_listening(on: bool) {
+    let was = LISTENING.swap(on, std::sync::atomic::Ordering::SeqCst);
+    if on && !was {
+        if let Some(t) = LISTENER.get() {
+            t.unpark();
+        }
+    }
+}
+
 pub struct NotifyService {
     recent_apps: Arc<Mutex<Vec<String>>>,
 }
@@ -86,9 +102,25 @@ impl NotifyService {
                 *recent_c.lock().unwrap() = apps;
             }
 
+            let _ = LISTENER.set(thread::current());
             let mut polled_at = std::time::Instant::now();
             loop {
                 thread::sleep(NOTIFY_POLL);
+                // nothing wants them (notes off and no history): sleep until something does, then
+                // take what arrived meanwhile as already seen (no burst of old notes)
+                if !LISTENING.load(std::sync::atomic::Ordering::SeqCst) {
+                    while !LISTENING.load(std::sync::atomic::Ordering::SeqCst) {
+                        thread::park();
+                    }
+                    if let Ok(list) = nl.GetNotificationsAsync(NotificationKinds::Toast).and_then(|o| o.get()) {
+                        for n in list {
+                            if let Ok(id) = n.Id() {
+                                seen.entry(id).or_insert_with(|| app_of(&n).0);
+                            }
+                        }
+                    }
+                    continue;
+                }
                 // nobody can see the island: look less often (what arrives is still shown and kept),
                 // and again within a tick once the screen is back
                 if crate::services::nobody_watching() && polled_at.elapsed() < NOTIFY_POLL_AWAY {

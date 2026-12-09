@@ -260,7 +260,9 @@ impl AppController {
                 let (lbl, glyph) = label_glyph(&self.pages, k);
                 // unread notifications: a dot on the dock's bell
                 let badge = if k == "notifications" { self.inbox.unread() } else { 0 };
-                json!({ "key": k, "label": lbl, "glyph": glyph, "badge": badge })
+                // how its slot builds and keeps it (its default, the user's `pages:build` … over it)
+                let load = self.pages.get(k).map(|p| crate::features::pages::effective_load(p, s)).unwrap_or_default();
+                json!({ "key": k, "label": lbl, "glyph": glyph, "badge": badge, "load": load.to_json() })
             })
             .collect();
 

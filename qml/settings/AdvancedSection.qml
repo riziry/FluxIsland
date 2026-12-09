@@ -4,12 +4,13 @@ import "../components"
 
 // Settings → Advanced. `win` is the Settings window (its settings slice `s`, `setField`, …).
 ColumnLayout {
+    id: adv
     required property var win
     readonly property string sectionKey: "advanced"
     readonly property var s: win.s
     readonly property var problems: s.configProblems || []
     // open, or matching a search (the Settings window's SectionSlot shows it by this)
-    readonly property bool shown: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready")
+    readonly property bool shown: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready page loading release build visit near ahead keep let go")
     visible: shown
     readonly property var perf: s.perf || ({})
     Layout.fillWidth: true
@@ -38,6 +39,79 @@ ColumnLayout {
                     ? "On screen " + (perf.startupMs / 1000).toFixed(2) + " s after it started"
                     : "Still starting")
                 + (perf.memoryMb ? " · " + perf.memoryMb + " MB of memory in use" : "")
+        }
+    }
+
+    // Each page's loading, the island's own and the extensions' (config `pages:build`, `release`,
+    // `precompile`; docs/extensions/performance.md). Only what differs from a page's own default
+    // is written.
+    readonly property var releaseSteps: [0, 30, 60, 120, 300, 600, 1800]
+    function releaseIndex(secs) {
+        var best = 0
+        for (var i = 1; i < releaseSteps.length; ++i)
+            if (Math.abs(releaseSteps[i] - secs) < Math.abs(releaseSteps[best] - secs)) best = i
+        return best
+    }
+    function timeText(secs) {
+        if (secs <= 0) return "Keep"
+        return secs >= 60 && secs % 60 === 0 ? (secs / 60) + " min" : secs + " s"
+    }
+    function loadText(l) {
+        var b = l.build === "start" ? "Ahead" : l.build === "visit" ? "On visit" : "Near"
+        var parts = [b, l.release > 0 ? "let go " + timeText(l.release) + " after" : "kept"]
+        if (l.preload === false) parts.push("not compiled ahead")
+        if (l.async === false) parts.push("built in one go")
+        return parts.join(" · ")
+    }
+    readonly property var buildModes: ["start", "near", "visit"]
+    SettingCard {
+        header: "PAGE LOADING"
+        SettingRow {
+            title: "How each page loads"
+            desc: "When it's built: Ahead (as the island starts, always ready), Near (when the island is on it or next to it: the usual), or On visit (only when you go to it). And how long it's kept after you leave it: kept, or let go after a while to free its memory (it's built again next time). In the config file: pages:build, pages:release, pages:precompile."
+        }
+        Repeater {
+            model: (s.pageRows || []).length
+            delegate: SettingRow {
+                id: lrow
+                required property int index
+                readonly property var row: (s.pageRows || [])[index] || ({})
+                readonly property var ld: row.load || ({})
+                readonly property var def: row.loadDefault || ({})
+                readonly property bool home: row.key === "home"
+                readonly property bool changed: ld.build !== def.build || ld.release !== def.release || ld.preload !== def.preload
+                function put(f) { Backend.dispatch("settings:pageLoad", Object.assign({ key: lrow.row.key }, f)) }
+                level: 1
+                title: (row.label || row.key || "") + (row.extension ? "  · extension" : "")
+                desc: home ? "Always ready: the island opens on it"
+                    : adv.loadText(ld) + (changed ? "   (its default: " + adv.loadText(def) + ")" : "")
+                SegmentedControl {
+                    visible: !lrow.home
+                    anchors.verticalCenter: parent.verticalCenter
+                    model: ["Ahead", "Near", "Visit"]
+                    segWidth: 54
+                    currentIndex: Math.max(0, adv.buildModes.indexOf(lrow.ld.build || "near"))
+                    onSelected: function(i) { lrow.put({ build: adv.buildModes[i] }) }
+                }
+                NumberStepper {
+                    visible: !lrow.home
+                    anchors.verticalCenter: parent.verticalCenter
+                    from: 0
+                    to: adv.releaseSteps.length - 1
+                    value: adv.releaseIndex(lrow.ld.release || 0)
+                    format: function(v) { return adv.timeText(adv.releaseSteps[v] || 0) }
+                    onChanged: function(v) { lrow.put({ release: adv.releaseSteps[v] }) }
+                }
+                IconButton {
+                    visible: lrow.changed && !lrow.home
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 26
+                    iconSize: 11
+                    glyph: "undo"
+                    tooltipText: "Back to its default"
+                    onClicked: lrow.put({ reset: true })
+                }
+            }
         }
     }
 

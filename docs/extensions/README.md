@@ -28,6 +28,7 @@ repository and share it; the island stays as it is. Think of a Neovim or zsh plu
 | [Floating windows](windows.md) | A window on the desktop that tucks into the screen's edge |
 | [Games](games.md) | A game on the Games page: keys, pause, scores, the game-over card |
 | [Helper programs](helpers.md) | The part in any language: JSON lines over stdin/stdout |
+| [Loading and performance](performance.md) | When pages are built and let go, data limits, helper timings, threads (`Worker`), the switches; every default, and how to change it |
 | [Debugging](debugging.md) | Debug mode, the log, error cards, editor support, common mistakes |
 | [Publishing](publishing.md) | GitHub releases, installs, updates, versions |
 | [Rules](rules.md) | Keeping the island light, trust, what's API and what isn't |

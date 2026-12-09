@@ -221,9 +221,9 @@ impl Helpers {
     }
 
     /// Its output ended (`gen`: which run). True when it was the one running: it stopped by
-    /// itself. A third stop within a minute gives up on it (until its files change or it's
-    /// turned on again); the second value says so.
-    pub fn exited(&mut self, id: &str, gen: u64, now: Instant) -> (bool, bool) {
+    /// itself. The `allowed`-th stop within a minute (its manifest's `restarts`, 3 by default)
+    /// gives up on it (until its files change or it's turned on again); the second value says so.
+    pub fn exited(&mut self, id: &str, gen: u64, now: Instant, allowed: usize) -> (bool, bool) {
         if self.running.get(id).map(|r| r.gen) != Some(gen) {
             return (false, false);
         }
@@ -233,7 +233,7 @@ impl Helpers {
         let times = self.crashes.entry(id.to_string()).or_default();
         times.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
         times.push(now);
-        let give_up = times.len() >= 3;
+        let give_up = times.len() >= allowed.max(1);
         if give_up {
             self.given_up.insert(id.to_string());
         }
@@ -325,7 +325,7 @@ mod tests {
         h.stop("demo");
         assert!(!h.is_running("demo"));
         // a stale end of an old run changes nothing
-        assert_eq!(h.exited("demo", gen, Instant::now()), (false, false));
+        assert_eq!(h.exited("demo", gen, Instant::now(), 3), (false, false));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -341,12 +341,18 @@ mod tests {
         for _ in 0..3 {
             h.start("x", &dir, "cmd /c exit 1", &json!({}), &sink).unwrap();
             let g = h.current_gen("x").unwrap();
-            last = h.exited("x", g, now);
+            last = h.exited("x", g, now, 3);
         }
         assert_eq!(last, (true, true));
         assert!(h.given_up("x"));
         h.forgive("x");
         assert!(!h.given_up("x"));
+        // its manifest allows more (helper.restarts): the third stop isn't the last
+        for i in 0..3 {
+            h.start("x", &dir, "cmd /c exit 1", &json!({}), &sink).unwrap();
+            let g = h.current_gen("x").unwrap();
+            assert_eq!(h.exited("x", g, now, 5), (true, false), "stop {}", i + 1);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

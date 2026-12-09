@@ -24,6 +24,8 @@ pub(super) struct Schedule {
     topology_at: Instant,
     /// Debounced settings.json write (set while a slider is being dragged).
     pub save_due: Option<Instant>,
+    /// Debounced write of the extensions' data (`ext.store`; each extension's `data.save_ms`).
+    pub ext_save_due: Option<Instant>,
     /// Current bridge tick interval (adaptive: fast while something is on screen, slow when idle)
     tick_ms: i32,
     /// the startup timeline notes the first tick
@@ -40,6 +42,7 @@ impl Schedule {
             battery_at: now,
             topology_at: now,
             save_due: None,
+            ext_save_due: None,
             tick_ms: 50,
             first_tick_seen: false,
         }
@@ -123,6 +126,10 @@ impl QtHandler for AppController {
         if self.sched.save_due.is_some_and(|d| now >= d) {
             self.sched.save_due = None;
             self.store.save_settings();
+            self.flush_extension_data();
+        }
+        if self.sched.ext_save_due.is_some_and(|d| now >= d) {
+            self.sched.ext_save_due = None;
             self.flush_extension_data();
         }
         if self.toggles.party_ended(now) {

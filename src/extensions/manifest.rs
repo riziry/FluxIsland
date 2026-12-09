@@ -28,6 +28,24 @@ pub struct Manifest {
     pub tiles: Vec<TileDecl>,
     pub settings: Vec<SettingDecl>,
     pub helper: Option<HelperDecl>,
+    /// what it keeps (`ext.store`): how much, and how soon a change is written
+    pub data: DataDecl,
+}
+
+/// `ext.store`'s limits (docs/extensions/performance.md).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+pub struct DataDecl {
+    /// the most it keeps, KB, 16..4096 (default 256)
+    pub max_kb: f64,
+    /// a change is written this long after the last one, ms, 100..10000 (default 400)
+    pub save_ms: f64,
+}
+
+impl Default for DataDecl {
+    fn default() -> Self {
+        Self { max_kb: 256.0, save_ms: 400.0 }
+    }
 }
 
 /// A program in any language that works with its QML (see `extensions::helper`).
@@ -36,19 +54,24 @@ pub struct Manifest {
 pub struct HelperDecl {
     /// what to run, in the extension's folder: "node helper.js", "python helper.py", "helper.exe"
     pub run: String,
-    /// "open": while its page / window / game is on screen (and a minute after) · "always": while
-    /// the extension is on
+    /// "open": while its page / window / game is on screen (and `stop_after` after) · "always":
+    /// while the extension is on
     pub start: String,
+    /// `start: open`: it stops this many seconds after its UI was last on screen, 0..3600
+    /// (default 60; 0: as soon as it's gone)
+    pub stop_after: f64,
+    /// it may stop by itself this many times in a minute before it's given up on, 1..20 (default 3)
+    pub restarts: f64,
 }
 
 impl Default for HelperDecl {
     fn default() -> Self {
-        Self { run: String::new(), start: "open".into() }
+        Self { run: String::new(), start: "open".into(), stop_after: 60.0, restarts: 3.0 }
     }
 }
 
 /// A page in the open island's carousel.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct PageDecl {
     /// its QML file, relative to the extension's folder
@@ -63,6 +86,46 @@ pub struct PageDecl {
     pub width: f64,
     /// it takes the keyboard as it opens (typing, keys for a game)
     pub keyboard: bool,
+    /// when it's built: "near" (default: when the island is on it or next to it), "visit" (only
+    /// when it's on screen), "start" (as the island starts)
+    pub build: String,
+    /// let go this many seconds after it was last on screen, 0..86400 (default 0: kept)
+    pub release: f64,
+    /// compiled ahead in the background (default true)
+    pub preload: bool,
+    /// built across frames rather than in one go (default true)
+    #[serde(rename = "async")]
+    pub async_build: bool,
+}
+
+impl Default for PageDecl {
+    fn default() -> Self {
+        Self {
+            file: String::new(),
+            label: String::new(),
+            icon: String::new(),
+            height: 0.0,
+            width: 0.0,
+            keyboard: false,
+            build: "near".into(),
+            release: 0.0,
+            preload: true,
+            async_build: true,
+        }
+    }
+}
+
+impl PageDecl {
+    /// Its loading, as the island takes it (checked: `build` is one it knows).
+    pub fn load(&self) -> crate::features::pages::PageLoad {
+        use crate::features::pages::{Build, PageLoad};
+        PageLoad {
+            build: Build::parse(&self.build).unwrap_or(Build::Near),
+            release: self.release.clamp(0.0, 86_400.0).round() as u32,
+            preload: self.preload,
+            async_build: self.async_build,
+        }
+    }
 }
 
 /// A floating window of its own (out on the desktop, tucked into an edge tab when pushed there).
@@ -75,11 +138,13 @@ pub struct FloatDecl {
     pub height: f64,
     /// pushed against a screen edge it tucks into a tab
     pub tuck: bool,
+    /// the user can resize it by its edges (default true)
+    pub resizable: bool,
 }
 
 impl Default for FloatDecl {
     fn default() -> Self {
-        Self { file: String::new(), width: 320.0, height: 380.0, tuck: true }
+        Self { file: String::new(), width: 320.0, height: 380.0, tuck: true, resizable: true }
     }
 }
 
@@ -221,7 +286,16 @@ impl Manifest {
             }
             p.height = clamp_or(p.height, 120.0, 560.0, 240.0);
             p.width = if p.width > 0.0 { p.width.clamp(380.0, 640.0) } else { 0.0 };
+            if p.build.trim().is_empty() {
+                p.build = "near".into();
+            }
+            if crate::features::pages::Build::parse(&p.build).is_none() {
+                problems.push(format!("page: `build` is \"start\", \"near\" or \"visit\", not `{}`", p.build));
+            }
+            p.release = if p.release.is_finite() { p.release.clamp(0.0, 86_400.0) } else { 0.0 };
         }
+        self.data.max_kb = clamp_or(self.data.max_kb, 16.0, 4096.0, 256.0);
+        self.data.save_ms = clamp_or(self.data.save_ms, 100.0, 10_000.0, 400.0);
         if let Some(f) = &mut self.float {
             check_file(dir, "float", &f.file, &mut problems);
             f.width = clamp_or(f.width, 200.0, 900.0, 320.0);
@@ -273,6 +347,8 @@ impl Manifest {
             if h.start != "open" && h.start != "always" {
                 problems.push(format!("helper: `start` is \"open\" or \"always\", not `{}`", h.start));
             }
+            h.stop_after = if h.stop_after.is_finite() { h.stop_after.clamp(0.0, 3600.0) } else { 60.0 };
+            h.restarts = clamp_or(h.restarts, 1.0, 20.0, 3.0).round();
         }
         let mut keys: Vec<String> = Vec::new();
         for s in &self.settings {
@@ -425,6 +501,35 @@ mod tests {
         assert_eq!(s.read(Some("70")), (Value::from(10), None));
         assert_eq!(s.read(None), (Value::from(5), None));
         assert!(s.read(Some("fast")).1.is_some());
+        // what a newcomer leaves out: the island's usual loading, data limits, helper timings
+        assert_eq!(p.load(), crate::features::pages::PageLoad::default());
+        assert_eq!((m.data.max_kb, m.data.save_ms), (256.0, 400.0));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn its_loading_data_and_helper_knobs_are_read_and_kept_in_range() {
+        use crate::features::pages::{Build, PageLoad};
+        let d = folder(
+            "knobs",
+            &[
+                ("extension.json", r#"{ "id": "tuned", "api": 1,
+                    "page": { "file": "Page.qml", "build": "visit", "release": 90, "preload": false, "async": false },
+                    "float": { "file": "Page.qml", "resizable": false },
+                    "data": { "max_kb": 99999, "save_ms": 5 },
+                    "helper": { "run": "node h.js", "stop_after": 0, "restarts": 50 } }"#),
+                ("Page.qml", "import QtQuick\nItem {}"),
+            ],
+        );
+        let m = Manifest::read(&d).expect("valid");
+        assert_eq!(m.page.as_ref().unwrap().load(), PageLoad { build: Build::Visit, release: 90, preload: false, async_build: false });
+        assert!(!m.float.as_ref().unwrap().resizable);
+        assert_eq!((m.data.max_kb, m.data.save_ms), (4096.0, 100.0));
+        let h = m.helper.as_ref().unwrap();
+        assert_eq!((h.stop_after, h.restarts), (0.0, 20.0));
+        let _ = fs::remove_dir_all(&d);
+        let d = folder("knobs-bad", &[("extension.json", r#"{ "id": "tuned", "api": 1, "page": { "file": "Page.qml", "build": "later" } }"#), ("Page.qml", "x")]);
+        assert!(Manifest::read(&d).err().unwrap_or_default().join(" ").contains("`build`"));
         let _ = fs::remove_dir_all(&d);
     }
 

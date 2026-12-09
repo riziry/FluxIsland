@@ -26,7 +26,10 @@ impl AppController {
                 let value = payload.get("value").cloned().unwrap_or(Value::Null);
                 if self.exts.set_store(&self.store.s, &id, key, value) {
                     self.push_extensions();
-                    self.save_soon(400);
+                    // written its `data.save_ms` after the last change (its own timer: the
+                    // settings' writes aren't held up by it)
+                    let ms = self.exts.save_delay_ms(&id);
+                    self.sched.ext_save_due = Some(Instant::now() + std::time::Duration::from_millis(ms));
                 }
             }
             // { key, value }: from its row in Settings → Extensions

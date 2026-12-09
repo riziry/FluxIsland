@@ -17,7 +17,7 @@ Your editor can know them too: see [Debugging → Editor support](debugging.md#e
 - [Theme](#theme) · [Motion](#motion)
 - [Card](#card) · [Icon](#icon) · [Button](#button) · [IconButton](#iconbutton)
 - [Toggle](#toggle) · [Slider](#slider) · [Stepper](#stepper) · [Segmented](#segmented)
-- [CascadeBeats](#cascadebeats) · [RoundedImage](#roundedimage) · [RollingText](#rollingtext)
+- [CascadeBeats](#cascadebeats) · [RoundedImage](#roundedimage) · [RollingText](#rollingtext) · [Worker](#worker)
 
 **The controls don't change themselves.** A `Toggle` says the user flipped it (`toggled(v)`); you
 set `checked`, usually from what you keep. That way what's shown is always what's true:
@@ -201,3 +201,16 @@ Text whose digits roll as they change: a score, a count, a time.
 | `pixelSize`, `weight`, `color`, `fontFamily` | 14, normal, `Theme.text`, the island's | |
 | `direction` | 1 | 1: rolls up, -1: down |
 | `autoDirection` | false | Up when the number grows, down when it shrinks |
+
+## Worker
+
+JavaScript on a thread of its own, for work that would hold up the island if your page did it (Qt's`nWorkerScript under a name that stays put). See [Loading and performance](performance.md#threads-worker).
+
+| | |
+|---|---|
+| `source` | A `.mjs` file in your folder: `page.ext.url("worker.mjs")` |
+| `sendMessage(obj)` | Send it work (copied: plain values, lists, objects) |
+| **signal** `message(obj)` | Its answer (`onMessage: function(answer) {…}`) |
+| `ready` | It's loaded and can take messages |
+
+The worker file is plain JavaScript (no QML, no `ext`): `WorkerScript.onMessage = function(m) {…}` and`n`WorkerScript.sendMessage(answer)`.

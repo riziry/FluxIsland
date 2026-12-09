@@ -570,6 +570,9 @@ Which pages the island has, in what order.
 | `preload` | `true` · `false` | `true` | Get the pages ready (compiled, not built) in the background a few seconds after start, so each opens at once; a page is built only when first opened (false: also compiled then, a short wait the first time after an update) |
 | `order` | comma-separated list | *(empty)* | Page order: home, media, calendar, notifications, ai, timer, todo, shelf, system, games |
 | `hidden` | comma-separated list | *(empty)* | Pages to leave out |
+| `build` | comma-separated list | *(empty)* | When a page is built, over its own default, as page:mode: start (as the island starts, kept ready), near (when the island is on it or next to it: the usual), visit (only when you go to it). Example: ai:visit, games:visit |
+| `release` | comma-separated list | *(empty)* | Let a page go some time after you leave it, to free its memory (it's built again on the next visit), as page:time: seconds, 2m, or keep (the usual). Example: games:120, system:2m |
+| `precompile` | comma-separated list | *(empty)* | Whether a page is compiled ahead in the background (pages:preload), as page:on\|off. Example: ai:off |
 | `home_tiles` | comma-separated list | *(empty)* | Shortcut tiles on Home: search, caffeine, walls, timer, settings, ai, todo, calendar, notifications, shelf, system, games, media, or one of your commands |
 
 ### `shelf`
@@ -598,8 +601,12 @@ Extensions: pages, floating windows and games made by you or others (see docs/ex
 
 | Key | Values | Default | What it does |
 |---|---|---|---|
+| `enabled` | `true` · `false` | `true` | Extensions at all. Off: none is looked for, loaded or run (their pages, windows, games, tiles and helpers are gone; what they keep stays) |
 | `load` | comma-separated list | *(empty)* | The extensions that run, by id, comma-separated (one found but not listed is off) |
 | `dev` | comma-separated list | *(empty)* | Folders with an extension you're writing, comma-separated: loaded from there and reloaded each time you save a file in them |
+| `helpers` | `true` · `false` | `true` | Extensions may run their helper programs (off: none starts; an extension that needs one may not work) |
+| `github` | `true` · `false` | `true` | Installing and updating extensions from GitHub (off: Settings and --ext install / update refuse, and nothing asks GitHub) |
+| `watch` | `true` · `false` | `true` | Reload an extension in a development folder (extensions:dev) each time you save a file in it (off: only the reload button does) |
 | `debug` | `true` · `false` | `false` | For writing extensions: an extension's errors also pop up on the island, its helper's messages go to its log, and its pages and windows get a reload button |
 
 ### `plugin`

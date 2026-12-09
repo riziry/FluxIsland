@@ -313,6 +313,18 @@ pub struct AppSettings {
     /// messages are logged, their pages and windows get a reload button.
     #[serde(rename = "ExtDebug", deserialize_with = "null_default")]
     pub ext_debug: bool,
+    /// Extensions at all (config `extensions:enabled`): off, none is looked for or runs.
+    #[serde(rename = "ExtEnabled")]
+    pub ext_enabled: bool,
+    /// Extensions' helper programs may run (`extensions:helpers`).
+    #[serde(rename = "ExtHelpers")]
+    pub ext_helpers: bool,
+    /// Installing and updating extensions from GitHub (`extensions:github`).
+    #[serde(rename = "ExtGithub")]
+    pub ext_github: bool,
+    /// Development folders reload on save (`extensions:watch`).
+    #[serde(rename = "ExtWatch")]
+    pub ext_watch: bool,
     /// Each extension's floating window: open or not, where, how big, tucked
     #[serde(rename = "ExtFloats", deserialize_with = "null_default")]
     pub ext_floats: HashMap<String, ExtFloatState>,
@@ -449,6 +461,14 @@ pub struct AppSettings {
     pub page_order: Vec<String>,
     #[serde(rename = "HiddenPages", deserialize_with = "null_default")]
     pub hidden_pages: Vec<String>,
+    /// Each page's loading over its own defaults (config `pages:build` / `release` /
+    /// `precompile`): lists of `page:value` (`ai:visit`, `games:120`, `media:off`).
+    #[serde(rename = "PageBuild", deserialize_with = "null_default")]
+    pub page_build: Vec<String>,
+    #[serde(rename = "PageRelease", deserialize_with = "null_default")]
+    pub page_release: Vec<String>,
+    #[serde(rename = "PagePrecompile", deserialize_with = "null_default")]
+    pub page_precompile: Vec<String>,
     #[serde(rename = "HomeTiles", deserialize_with = "null_default")]
     pub home_tiles: Vec<String>,
     #[serde(rename = "OpenTo")]
@@ -590,6 +610,10 @@ impl Default for AppSettings {
             ext_load: Vec::new(),
             ext_dev: Vec::new(),
             ext_debug: false,
+            ext_enabled: true,
+            ext_helpers: true,
+            ext_github: true,
+            ext_watch: true,
             ext_floats: HashMap::new(),
             plugin_settings: Default::default(),
             palette: "oled".to_string(),
@@ -647,6 +671,9 @@ impl Default for AppSettings {
             easter_egg: false,
             page_order: Vec::new(),
             hidden_pages: Vec::new(),
+            page_build: Vec::new(),
+            page_release: Vec::new(),
+            page_precompile: Vec::new(),
             home_tiles: Vec::new(),
             open_to: 0,
             hover_delay: 260,

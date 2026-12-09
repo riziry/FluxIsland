@@ -21,3 +21,6 @@ dist/
 
 # Local Claude notes
 CLAUDE.md
+
+# the island's data folder when APPDATA is missing (a fallback, never part of the repo)
+/FluxIsland/
