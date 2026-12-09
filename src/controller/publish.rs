@@ -39,6 +39,7 @@ impl AppController {
         timed(self, "lyrics", |c| c.push_lyrics());
         timed(self, "calendar", |c| c.push_calendar());
         timed(self, "notifications", |c| c.push_notifications());
+        timed(self, "extensions", |c| c.push_extensions());
         qt::sync_tray(self.store.s.do_not_disturb, self.toggles.caffeine());
     }
 
@@ -73,6 +74,10 @@ impl AppController {
     pub fn push_notifications(&mut self) {
         let v = self.inbox.slice(&self.store.s);
         qt::set_slice(SliceId::Notifications, &v);
+    }
+
+    pub fn push_extensions(&self) {
+        qt::set_slice(SliceId::Extensions, &self.exts.slice(&self.store.s));
     }
 
     /// Rebuilds the Shelf's file list (slow: thumbnails) and sends the slice.
@@ -145,14 +150,14 @@ impl AppController {
             .ordered_pages(true)
             .iter()
             .map(|k| {
-                let (mut lbl, glyph) = label_glyph(k);
+                let (mut lbl, glyph) = label_glyph(&self.pages, k);
                 let note = match k.as_str() {
                     "home" => "Always on",
                     "media" => "Only while something is playing",
                     _ => "",
                 };
                 if k == "ai" {
-                    lbl = "AI chat";
+                    lbl = "AI chat".to_string();
                 }
                 json!({
                     "key": k,
@@ -165,12 +170,15 @@ impl AppController {
             })
             .collect();
 
-        let active_tiles = pages::home_shortcuts(s);
-        // the catalog's tiles, then your commands (config file)
+        let ext_tiles = self.exts.tiles(s);
+        let ext_keys: Vec<String> = ext_tiles.iter().map(|t| t.key.clone()).collect();
+        let active_tiles = pages::home_shortcuts(s, &ext_keys);
+        // the catalog's tiles, then your commands (config file), then the extensions'
         let tile_catalog: Vec<Value> = HOME_SHORTCUT_CATALOG
             .iter()
-            .map(|&(id, glyph, label)| (id.to_string(), glyph, label.to_string()))
-            .chain(s.commands.iter().map(|(name, line)| (name.clone(), pages::command_glyph(line), pages::command_label(name))))
+            .map(|&(id, glyph, label)| (id.to_string(), glyph.to_string(), label.to_string()))
+            .chain(s.commands.iter().map(|(name, line)| (name.clone(), pages::command_glyph(line).to_string(), pages::command_label(name))))
+            .chain(ext_tiles.iter().map(|t| (t.key.clone(), t.icon.clone(), t.label.clone())))
             .map(|(id, glyph, label)| {
                 let order = active_tiles.iter().position(|x| x == &id).map(|i| (i + 1) as i32).unwrap_or(0);
                 json!({ "id": id, "glyph": glyph, "label": label, "selected": order > 0, "order": order })

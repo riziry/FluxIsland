@@ -80,6 +80,37 @@ Item {
         onBesideChanged: if (beside) Qt.callLater(besideStill)
         Component.onCompleted: if (onIt) wanted = true
 
+        // An extension's page (`extId`): built with its `ext` object (its API), and built again
+        // from disk when its files change (`rev` goes up: a development folder was saved into).
+        property string extId: ""
+        property int rev: 0
+        ExtContext {
+            id: extCtx
+            extId: slot.extId
+            onScreen: slot.onIt
+        }
+        function buildExt() {
+            // (after a reload the file's address says which one, so Qt reads it afresh)
+            if (slot.extId !== "" && slot.wanted && slot.url.toString() !== "")
+                ld.setSource(slot.rev > 0 ? slot.url + "?rev=" + slot.rev : slot.url, { ext: extCtx })
+        }
+        onWantedChanged: if (wanted && extId !== "") Qt.callLater(buildExt)
+        onRevChanged: {
+            if (extId === "" || ld.source.toString() === "") return
+            ld.source = ""
+            rebuildSoon.restart()
+        }
+        // the old page is let go a moment after it's taken down: only then can its compiled files
+        // be forgotten (the extension's other files with it), and the page built from disk again
+        Timer {
+            id: rebuildSoon
+            interval: 80
+            onTriggered: {
+                Backend.reloadQml()
+                slot.buildExt()
+            }
+        }
+
         Loader {
             id: ld
             anchors.fill: parent
@@ -88,7 +119,8 @@ Item {
             // frames, compiled off this thread, without a hitch
             asynchronous: !slot.eager && slot.win.currentPage !== slot.key
             sourceComponent: slot.page
-            source: slot.url
+            // (an extension's page is set by buildExt, with its `ext`)
+            source: slot.extId === "" ? slot.url : ""
             // built while on screen: eases in rather than popping
             property real appear: 1
             opacity: appear
@@ -227,6 +259,20 @@ Item {
         PageSlot { id: shelfSlot; key: "shelf"; win: expandedStage.win; url: "../pages/ShelfPage.qml" }
         PageSlot { id: systemSlot; key: "system"; win: expandedStage.win; url: "../pages/SystemPage.qml" }
         PageSlot { id: gamesSlot; key: "games"; win: expandedStage.win; url: "../pages/GamesPage.qml" }
+        // the loaded extensions' pages (docs/extensions.md), after the island's own. By count, not by
+        // the slice's array: a re-published slice (an extension keeping something) rebuilds nothing.
+        Repeater {
+            model: ((Backend.extensions || ({})).pages || []).length
+            PageSlot {
+                required property int index
+                readonly property var info: ((Backend.extensions || ({})).pages || [])[index] || ({})
+                key: info.key || ""
+                win: expandedStage.win
+                url: info.url || ""
+                extId: info.key || ""
+                rev: info.rev || 0
+            }
+        }
 
         // Subtle Left / Right Hover Edge Chevrons for 1-Click Mouse Page Navigation
         Item {

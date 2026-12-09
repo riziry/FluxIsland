@@ -592,6 +592,21 @@ To-do page.
 | `max` | whole number | `20` | Most to-dos the list keeps |
 | `overdue` | `off` · `once` · `daily` | `once` | A note on the island and the Notifications page when a to-do runs past its date: off \| once \| daily (again each morning while it's open). A timed one 15 minutes after its time, a whole-day one the morning after (at calendar:day_reminder_hour, or 9:00) |
 
+### `extensions`
+
+Extensions: pages, floating windows and games made by you or others (see docs/extensions.md). Each lives in a folder of its own in %APPDATA%\FluxIsland\extensions.
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `load` | comma-separated list | *(empty)* | The extensions that run, by id, comma-separated (one found but not listed is off) |
+| `dev` | comma-separated list | *(empty)* | Folders with an extension you're writing, comma-separated: loaded from there and reloaded each time you save a file in them |
+
+### `plugin`
+
+Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Settings → Extensions lists what each has.
+
+None at first: a block per extension, `<extension> { key = value }`, with the keys its manifest lists. See [extensions.md](extensions.md#settings).
+
 ### `ai`
 
 AI chat.

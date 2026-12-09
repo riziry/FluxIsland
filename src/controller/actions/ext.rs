@@ -1,0 +1,233 @@
+//! Extensions: what an extension's QML asks for (`ext:<id>:<verb>`, from its `ext` object) and
+//! Settings → Extensions (`extensions:<verb>`). See docs/extensions.md.
+
+use super::*;
+use crate::extensions::{registry, scaffold};
+use crate::features::extensions as fx;
+use crate::launcher::shell_open;
+
+impl AppController {
+    pub(super) fn act_ext(&mut self, action: &str, payload: Value) {
+        if let Some(rest) = action.strip_prefix("extensions:") {
+            self.act_extensions(rest, payload);
+            return;
+        }
+        // ext:<id>:<verb>
+        let Some((id, verb)) = action.strip_prefix("ext:").and_then(|r| r.split_once(':')) else { return };
+        let id = id.to_string();
+        // only an extension that runs may ask (one turned off a moment ago has nothing to say)
+        if !self.exts.is_loaded(&self.store.s, &id) {
+            return;
+        }
+        match verb {
+            // { key, value }: kept between runs (null removes it)
+            "store" => {
+                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("");
+                let value = payload.get("value").cloned().unwrap_or(Value::Null);
+                if self.exts.set_store(&self.store.s, &id, key, value) {
+                    self.push_extensions();
+                    self.save_soon(400);
+                }
+            }
+            // { key, value }: from its row in Settings → Extensions
+            "setting" => {
+                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("");
+                let value = payload.get("value").cloned().unwrap_or(Value::Null);
+                if self.exts.set_setting(&mut self.store.s, &id, key, &value) {
+                    self.store.save_settings();
+                    self.push_extensions();
+                }
+            }
+            "openPage" => self.open_extension(&id),
+            // true / false (nothing: open it if it's closed, bring it forward if it's out)
+            "float" => {
+                let on = match &payload {
+                    Value::Bool(b) => *b,
+                    _ => true,
+                };
+                if self.exts.set_float_open(&mut self.store.s, &id, on) {
+                    self.store.save_settings();
+                    self.push_extensions();
+                }
+            }
+            // the window was moved or resized (once the drag ends)
+            "floatGeom" => {
+                let g = |k: &str| payload.get(k).and_then(|v| v.as_f64()).map(|f| f.round() as i32).unwrap_or(-1);
+                fx::set_float_geom(&mut self.store.s, &id, g("x"), g("y"), g("w"), g("h"));
+                self.save_soon(400);
+            }
+            "tuck" => {
+                let g = |k: &str| payload.get(k).and_then(|v| v.as_f64()).map(|f| f.round() as i32).unwrap_or(-1);
+                fx::set_float_tuck(&mut self.store.s, &id, true, g("edge"), g("x"), g("y"));
+                self.save_soon(400);
+            }
+            "untuck" => {
+                fx::set_float_tuck(&mut self.store.s, &id, false, 0, 0, 0);
+                self.save_soon(400);
+            }
+            // one of its games (by the id its manifest gives it)
+            "game" => {
+                let key = fx::game_key(&id, &val_str(&payload));
+                self.open_extension_game(&key);
+            }
+            // { title, subtitle, glyph }: a note on the island
+            "toast" => {
+                let s = |k: &str| payload.get(k).and_then(|v| v.as_str()).unwrap_or("").chars().take(160).collect::<String>();
+                let glyph = s("glyph");
+                let note = ToastEvent::system(format!("ext:{}", id), PRI_SYSTEM, self.store.s.system_ms.max(1500) as u64 * 2)
+                    .queueable()
+                    .glyph(if glyph.is_empty() { "extension".to_string() } else { glyph })
+                    .accent(self.accent())
+                    .title(s("title"))
+                    .subtitle(s("subtitle"))
+                    .on_click(ToastAction::OpenExtension(id.clone()));
+                self.post_toast(note);
+            }
+            // { title, body }: kept on the Notifications page, and shown on the island
+            "notify" => {
+                let s = |k: &str| payload.get(k).and_then(|v| v.as_str()).unwrap_or("").chars().take(400).collect::<String>();
+                let name = self.exts.get(&id).map(|e| e.manifest.name.clone()).unwrap_or_else(|| id.clone());
+                if self.inbox.record_ext(&name, &id, &s("title"), &s("body"), &self.store.s) {
+                    self.push_notifications();
+                    self.push_island();
+                }
+                let note = ToastEvent::new(format!("ext:{}", id), "notify", crate::features::toasts::PRI_NOTIFICATION, self.store.s.app_notify_ms.max(1500) as u64)
+                    .queueable()
+                    .glyph("extension")
+                    .accent(self.accent())
+                    .title(s("title"))
+                    .body(s("body"))
+                    .app_name(name)
+                    .on_click(ToastAction::OpenExtension(id.clone()));
+                self.post_toast(note);
+            }
+            // one of your commands (the config file's `commands`)
+            "run" => {
+                let name = val_str(&payload);
+                if !self.run_user_command(&name) {
+                    crate::app_info::log_write(&format!("extension {} asked for a command that isn't there: {}", id, name));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Settings → Extensions and `--ipc ext …`.
+    fn act_extensions(&mut self, verb: &str, payload: Value) {
+        match verb {
+            // { id, on }
+            "load" => {
+                let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let on = payload.get("on").and_then(|v| v.as_bool()).unwrap_or(true);
+                if self.exts.set_loaded(&mut self.store.s, &id, on) {
+                    self.store.save_settings();
+                    self.extensions_changed(false);
+                }
+            }
+            // [id]: look again; an id: build its QML again too
+            "reload" => {
+                let id = val_str(&payload);
+                if !id.is_empty() {
+                    self.exts.bump(&id);
+                }
+                self.extensions_changed(true);
+            }
+            // [id]: its folder (none: where installed extensions live)
+            "openFolder" => {
+                let id = val_str(&payload);
+                let dir = self.exts.found().iter().find(|e| e.id() == id).map(|e| e.dir.clone()).unwrap_or_else(|| {
+                    let root = self.exts.installed_root().to_path_buf();
+                    let _ = std::fs::create_dir_all(&root);
+                    root
+                });
+                shell_open(&dir.to_string_lossy());
+            }
+            // { id, kind }: a starter, loaded as one being developed, its folder opened
+            "new" => {
+                let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
+                let kind = payload.get("kind").and_then(|v| v.as_str()).unwrap_or("page");
+                match scaffold::create(&registry::installed_root(), &id, kind) {
+                    Ok(dir) => {
+                        self.develop_extension(&dir, &id);
+                        shell_open(&dir.to_string_lossy());
+                    }
+                    Err(e) => {
+                        let note = ToastEvent::system("ext-new", PRI_SYSTEM, 5000)
+                            .glyph("extension")
+                            .accent(self.tokens().red.to_qml())
+                            .title("No new extension")
+                            .subtitle(e);
+                        self.post_toast(note);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A folder with an extension being written: loaded from there, and reloaded as its files
+    /// change (`extensions:dev` gets the folder, `extensions:load` its id).
+    pub(crate) fn develop_extension(&mut self, dir: &std::path::Path, id: &str) {
+        let path = dir.to_string_lossy().into_owned();
+        if !self.store.s.ext_dev.iter().any(|d| d.eq_ignore_ascii_case(&path)) {
+            self.store.s.ext_dev.push(path);
+        }
+        self.exts.rescan(&self.store.s);
+        self.exts.set_loaded(&mut self.store.s, id, true);
+        self.store.save_settings();
+        self.extensions_changed(false);
+    }
+
+    /// An extension's page, or (without one) its floating window.
+    pub(crate) fn open_extension(&mut self, id: &str) {
+        if self.page_known(id) {
+            self.expand(Some(id), true);
+        } else if self.exts.set_float_open(&mut self.store.s, id, true) {
+            self.store.save_settings();
+            self.push_extensions();
+        }
+    }
+
+    /// One of a loaded extension's games, on the Games page.
+    pub(crate) fn open_extension_game(&mut self, key: &str) {
+        let Some(height) = self.exts.game(&self.store.s, key).map(|(_, g)| g.height) else { return };
+        self.games.open_external(key, height);
+        self.push_games();
+        if self.shell.showing("games") {
+            self.push_island();
+        } else {
+            self.expand(Some("games"), true);
+        }
+    }
+
+    /// `--ipc ext <verb> …`
+    pub(crate) fn ipc_ext(&mut self, args: &[String]) {
+        let verb = args.first().map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+        let arg = args.get(1).cloned().unwrap_or_default();
+        match verb.as_str() {
+            "load" | "unload" => {
+                self.act_extensions("load", serde_json::json!({ "id": arg, "on": verb == "load" }));
+            }
+            "reload" => self.act_extensions("reload", Value::from(arg)),
+            "dev" => {
+                let dir = std::path::PathBuf::from(&arg);
+                match crate::extensions::manifest::Manifest::read(&dir) {
+                    Ok(m) => self.develop_extension(&dir, &m.id),
+                    Err(p) => crate::app_info::log_write(&format!("--ipc ext dev {}: {}", arg, p.join("; "))),
+                }
+            }
+            "new" => {
+                let kind = args.get(2).cloned().unwrap_or_else(|| "page".into());
+                self.act_extensions("new", serde_json::json!({ "id": arg, "kind": kind }));
+            }
+            "open" => self.open_extension(&arg),
+            "float" => self.act_ext(&format!("ext:{}:float", arg), Value::Null),
+            "game" => {
+                let game = args.get(2).cloned().unwrap_or_default();
+                self.open_extension_game(&fx::game_key(&arg, &game));
+            }
+            "folder" => self.act_extensions("openFolder", Value::from(arg)),
+            _ => {}
+        }
+    }
+}

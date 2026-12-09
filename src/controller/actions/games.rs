@@ -29,6 +29,11 @@ impl AppController {
                     .and_then(|v| v.as_str())
                     .map(String::from)
                     .unwrap_or_else(|| val_str(&payload));
+                // an extension's game: its manifest says how tall the page is
+                if let Some(key) = id.strip_prefix("open:").filter(|k| k.starts_with("ext:")) {
+                    self.open_extension_game(key);
+                    return;
+                }
                 let right = payload.get("right").and_then(|v| v.as_bool()).unwrap_or(false);
                 let prev_best = self.store.s.game_best.clone();
                 if self.games.on_action(&id, right, now, &self.sink, &mut self.store.s) {
@@ -38,6 +43,19 @@ impl AppController {
                     self.push_games();
                     self.push_island();
                 }
+            }
+            // an extension's game ended a round: { score, title, sub }
+            "game:extOver" => {
+                let score = payload.get("score").and_then(|v| v.as_f64()).unwrap_or(0.0).round() as i32;
+                let title = payload.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                let sub = payload.get("sub").and_then(|v| v.as_str()).unwrap_or("");
+                let prev_best = self.store.s.game_best.clone();
+                self.games.external_over(score, title, sub, &mut self.store.s);
+                if self.store.s.game_best != prev_best {
+                    self.store.save_settings();
+                    self.push_extensions();
+                }
+                self.push_games();
             }
             "game:key" => {
                 let vk = qt_key_to_vk(val_i64(&payload, 0) as i32);

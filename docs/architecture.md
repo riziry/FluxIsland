@@ -48,7 +48,7 @@ The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on s
 
 ## How state reaches the screen
 
-**Slices, down.** The core publishes its state as 15 JSON objects ("slices"). Each becomes a property of `Backend` in QML; a property changes only when its slice is published again.
+**Slices, down.** The core publishes its state as 18 JSON objects ("slices"). Each becomes a property of `Backend` in QML; a property changes only when its slice is published again.
 
 | Id | `Backend.` | Built by | What's in it |
 |---|---|---|---|
@@ -69,6 +69,7 @@ The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on s
 | 14 | `lyrics` | `features/lyrics.rs` | The song's lyrics (the Media page works out the current line itself) |
 | 15 | `calendar` | `features/calendar.rs` | The Calendar page: the month's 42 cells, the picked day's entries, what's next |
 | 16 | `notifications` | `features/notif_center.rs` | The notification center: kept notifications (each with its day, for the page's sections), unread count |
+| 17 | `extensions` | `features/extensions.rs` | Extensions ([extensions.md](extensions.md)): every one found (for Settings), and the loaded ones' pages, floating windows, games, and per extension its settings, data and reload count (`ext`) |
 
 Publishing costs a JSON round trip and re-evaluates every binding on that property, so big slices (island, timer, media) are pushed when something visible changed, not on every tick.
 
@@ -85,7 +86,8 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `notif:` | `calendar.rs` | open, dismiss, dismissApp, clear, seen |
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
 | `ai:` | `ai.rs` | send, cancel, newChat, clearError, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, attachPaths (dropped on the floating window), removeImage, toggleBig, openUrl, float ({value, open}), floatGeom, tuck, untuck |
-| `game:` | `games.rs` | action, key |
+| `game:` | `games.rs` | action, key, extOver (an extension's game ended a round) |
+| `ext:<id>:` `extensions:` | `ext.rs` | An extension's `ext` object: store, setting, openPage, float, floatGeom, tuck, untuck, game, toast, notify, run · Settings → Extensions: load, reload, openFolder, new |
 | `launcher:` | `launcher.rs` | query, moveSel, setSel, exec (-1: nothing picked), openApp, browseAll |
 | `wall:` | `wallpaper.rs` | setTab, setProvider, setSort, search, toggleCat, togglePurity, loadMore, retryOnline, downloadOnline, applyLocal, shuffleLocal, cycleFit, openFolder, browseFolder, openPage |
 | `settings:` | `settings.rs` | set, open, close, section, and the Settings window's buttons (reset…, toggle…, movePage, setHotkey, setMoment, resetMoments, …) |
@@ -124,7 +126,8 @@ Each file is one part of the island, with its state in a struct whose fields are
 | `shelf.rs` | The Shelf's file list (cached: thumbnails are slow) |
 | `windows.rs` | Settings / setup wizard / floating To-do windows |
 | `system.rs` | The System page's stats |
-| `pages.rs` | Page order, hidden pages, Home's shortcuts |
+| `pages.rs` | The page registry (`PageInfo`: the built-in pages, then the loaded extensions'; each one's label, icon, height, width, keyboard), page order, hidden pages, Home's shortcuts |
+| `extensions.rs` | Extensions: what was found (`src/extensions/`: manifests, folders, the starter, the dev-folder watcher), which run, their data (`ext.store`), their floating windows, reloads, the Extensions slice |
 | `todos.rs` | To-do edits (due dates too) and the To-do slice |
 | `calendar.rs` | The Calendar page's month and picked day, what's on each day, reminders, Home's next-up card |
 | `notif_center.rs` | The notification center: the kept list (notifications.json, icons in notify-icons), unread |
@@ -232,6 +235,8 @@ Conventions worth knowing before touching a page:
 **A toast:** build it with `ToastEvent::system(key, priority, duration_ms).glyph(..).accent(..).title(..).subtitle(..)` (or `ToastEvent::new` for another kind) and `self.post_toast(ev)`. The key matters: a newer toast with the same key replaces the one on screen in place.
 
 **An `--ipc` command:** a case in `handle_ipc` (`actions/ipc.rs`) and a row in [ipc.md](ipc.md). Prefer dispatching an existing action over a second copy of its logic.
+
+**A page:** a row in `BUILT_IN` (`features/pages.rs`: label, icon, height, min width, keyboard) and its `ALL_PAGES` key, a `PageSlot` in `qml/island/ExpandedStage.qml` (named by `url`), and its page file. Everything that asks "is this a page?" goes through the registry (`AppController::page_known`), which also holds the loaded extensions' pages; they come in through `features/extensions.rs`, never by editing these lists ([extensions.md](extensions.md)).
 
 **Something users can run** (a page, a tile, a hotkey action): the user's own commands from the config file (`commands { … }`, kept in `AppSettings::commands`, never in `settings.json`) run through one place, `run_user_command` (`actions/mod.rs`), which the launcher, Home tiles, hotkeys and `--ipc run` all call. `launcher::parse_command_line` decides what a line is (link, path, program + arguments, `>` terminal). A new built-in name for a tile or hotkey must not collide with users' command names: `config::reserved_name` reserves the hotkey ids and Home tile ids.
 

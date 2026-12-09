@@ -18,11 +18,13 @@
 //! | `wall:`                                 | wallpaper.rs   |
 //! | `settings:`                             | settings.rs    |
 //! | `wizard:` `updater:`                    | setup.rs       |
+//! | `ext:<id>:` `extensions:`               | ext.rs         |
 //!
 //! `--ipc` commands are in ipc.rs; Caffeine / Do Not Disturb in toggles.rs.
 
 mod ai;
 mod calendar;
+mod ext;
 mod games;
 mod ipc;
 mod island;
@@ -38,7 +40,6 @@ mod toggles;
 mod wallpaper;
 
 use super::AppController;
-use crate::features::pages::ALL_PAGES;
 use crate::features::toasts::{ToastAction, ToastEvent, PRI_SYSTEM};
 use crate::qt;
 use serde_json::Value;
@@ -99,6 +100,7 @@ impl AppController {
             "wall" => self.act_wallpaper(action, payload),
             "settings" => self.act_settings(action, payload, now),
             "wizard" | "updater" => self.act_setup(action, payload),
+            "ext" | "extensions" => self.act_ext(action, payload),
             _ => {}
         }
     }
@@ -123,7 +125,7 @@ impl AppController {
                     self.open_settings(None);
                 }
             }
-            page if ALL_PAGES.contains(&page) => {
+            page if self.page_known(page) => {
                 if self.shell.showing(page) {
                     self.collapse();
                 } else {

@@ -24,7 +24,7 @@ use std::sync::Arc;
 pub struct Note {
     #[serde(rename = "Id")]
     pub id: u64,
-    /// "app" | "reminder" | "todo"
+    /// "app" | "reminder" | "todo" | "ext" (an extension's: `aumid` holds its id)
     #[serde(rename = "Kind")]
     pub kind: String,
     #[serde(rename = "App")]
@@ -199,6 +199,19 @@ impl NotifCenter {
     /// Keeps a note about overdue to-dos.
     pub fn record_todo(&mut self, title: &str, body: &str, s: &AppSettings) -> bool {
         self.record_own("todo", "To-do", title, body, s)
+    }
+
+    /// Keeps an extension's note (`ext.notify`); `name` is the extension's, `ext` its id (a click
+    /// opens it).
+    pub fn record_ext(&mut self, name: &str, ext: &str, title: &str, body: &str, s: &AppSettings) -> bool {
+        if !self.record_own("ext", name, title, body, s) {
+            return false;
+        }
+        if let Some(n) = self.notes.first_mut() {
+            n.aumid = ext.to_string();
+            self.save();
+        }
+        true
     }
 
     /// A note of the island's own (it isn't an app's message, so "show the message text" doesn't

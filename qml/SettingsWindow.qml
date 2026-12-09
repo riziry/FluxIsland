@@ -35,6 +35,7 @@ Window {
         { group: "", key: "tools", title: "Timer, To-do & Calendar", glyph: "timer" },
         { group: "", key: "ai", title: "AI chat", glyph: "ai" },
         { group: "", key: "launcher", title: "Launcher & wallpapers", glyph: "search" },
+        { group: "", key: "extensions", title: "Extensions", glyph: "extension" },
         { group: "SYSTEM", key: "shortcuts", title: "Shortcuts", glyph: "keyboard" },
         { group: "", key: "advanced", title: "Advanced", glyph: "settings" },
         { group: "", key: "about", title: "About", glyph: "info" }
@@ -775,6 +776,7 @@ Window {
                         SectionSlot { sectionKey: "tools"; win: settingsWin; sourceComponent: Component { ToolsSection { win: settingsWin } } }
                         SectionSlot { sectionKey: "ai"; win: settingsWin; sourceComponent: Component { AiSection { win: settingsWin } } }
                         SectionSlot { sectionKey: "launcher"; win: settingsWin; sourceComponent: Component { LauncherSection { win: settingsWin } } }
+                        SectionSlot { sectionKey: "extensions"; win: settingsWin; sourceComponent: Component { ExtensionsSection { win: settingsWin } } }
                         SectionSlot { sectionKey: "shortcuts"; win: settingsWin; sourceComponent: Component { ShortcutsSection { win: settingsWin } } }
                         SectionSlot { sectionKey: "advanced"; win: settingsWin; sourceComponent: Component { AdvancedSection { win: settingsWin } } }
                         SectionSlot { sectionKey: "about"; win: settingsWin; sourceComponent: Component { AboutSection { win: settingsWin } } }

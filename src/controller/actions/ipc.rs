@@ -11,9 +11,11 @@ impl AppController {
         let cmd = cmd_raw.trim().to_ascii_lowercase();
         let arg1 = parts.get(1).map(|s| s.as_str()).unwrap_or("");
         let rest = if parts.len() > 1 { parts[1..].join(" ") } else { String::new() };
-        let page_arg = if !arg1.is_empty() && ALL_PAGES.contains(&arg1) { Some(arg1) } else { None };
+        let page_arg = if !arg1.is_empty() && self.page_known(arg1) { Some(arg1) } else { None };
 
         match cmd.as_str() {
+            // extensions: load | unload | reload | dev <folder> | new <id> [kind] | open | float | game <id> <game> | folder
+            "ext" => self.ipc_ext(&parts[1..]),
             "toggle" => self.execute_hotkey_action("toggle"),
             "expand" => self.expand(page_arg, true),
             "show" => self.expand(page_arg, false),

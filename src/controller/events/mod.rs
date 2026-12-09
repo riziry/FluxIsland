@@ -40,6 +40,7 @@ impl AppController {
             | E::OutsideMouseDown { .. }
             | E::WindowTopologyChanged { .. } => self.on_input_event(ev),
             E::ConfigChanged { .. }
+            | E::ExtensionFilesChanged { .. }
             | E::PowerBroadcast { .. }
             | E::DisplayChanged { .. }
             | E::AudioRehook { .. }

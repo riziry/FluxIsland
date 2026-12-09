@@ -7,7 +7,7 @@ impl AppController {
         match action {
             "page:go" => {
                 let target = val_str(&payload);
-                if ALL_PAGES.contains(&target.as_str()) {
+                if self.page_known(&target) {
                     self.expand(Some(&target), true);
                 }
             }
@@ -27,6 +27,19 @@ impl AppController {
             }
             "home:tile" => {
                 let id = val_str(&payload);
+                // an extension's tile: its page or its floating window
+                if let Some(t) = self.exts.tiles(&self.store.s).into_iter().find(|t| t.key == id) {
+                    if t.opens == "float" {
+                        if self.exts.set_float_open(&mut self.store.s, &t.ext, true) {
+                            self.store.save_settings();
+                            self.push_extensions();
+                        }
+                        self.collapse();
+                    } else {
+                        self.expand(Some(&t.ext), true);
+                    }
+                    return;
+                }
                 match id.as_str() {
                     "search" => self.open_overlay("launcher"),
                     "walls" => self.open_overlay("wallpaper"),
@@ -35,7 +48,7 @@ impl AppController {
                         self.collapse();
                         self.open_settings(None);
                     }
-                    other if ALL_PAGES.contains(&other) => self.expand(Some(other), true),
+                    other if self.page_known(other) => self.expand(Some(other), true),
                     // one of your commands as a tile
                     other => {
                         if self.store.s.commands.contains_key(other) {

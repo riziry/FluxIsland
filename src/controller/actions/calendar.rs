@@ -144,6 +144,8 @@ impl AppController {
                 match n.kind.as_str() {
                     "reminder" => self.expand(Some("calendar"), true),
                     "todo" => self.expand(Some("todo"), true),
+                    // an extension's note: the extension (its id is kept as the note's app id)
+                    "ext" => self.open_extension(&n.aumid),
                     _ => {
                         self.collapse();
                         open_notification_app(&n.aumid, &n.app, &self.launcher.apps().aumid_names, std::process::id());

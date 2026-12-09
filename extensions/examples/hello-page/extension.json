@@ -1,0 +1,14 @@
+{
+  "id": "hello-page",
+  "name": "Hello page",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Flux Island",
+  "description": "A starting point: a page that greets you and remembers how often you tapped it.",
+  "page": { "file": "Page.qml", "label": "Hello", "icon": "sparkles", "height": 210 },
+  "tiles": [ { "id": "hello", "label": "Hello", "icon": "sparkles", "opens": "page" } ],
+  "settings": [
+    { "key": "greeting", "type": "text", "label": "Greeting", "desc": "What the page says first", "default": "Hello" },
+    { "key": "accent", "type": "choice", "label": "Color", "choices": ["accent", "green", "orange"], "default": "accent" }
+  ]
+}

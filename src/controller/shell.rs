@@ -132,7 +132,7 @@ impl AppController {
         } else {
             match s.open_to {
                 1 => "home".to_string(),
-                2 if pages::ALL_PAGES.contains(&s.last_page.as_str()) => s.last_page.clone(),
+                2 if self.pages.knows(&s.last_page) => s.last_page.clone(),
                 2 => "home".to_string(),
                 // The page of whatever has the pill, by the pill's own rule: music while it plays
                 // (a running timer then waits in its bubble, which opens the timer itself), else a

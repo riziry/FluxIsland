@@ -337,7 +337,7 @@ Item {
                             radius: 9
                             app: model.app || ""
                             iconUrl: model.iconUrl || ""
-                            glyph: row.reminder ? "calendar" : (row.todo ? "todo" : "")
+                            glyph: row.reminder ? "calendar" : (row.todo ? "todo" : (model.kind === "ext" ? "extension" : ""))
                             // overdue: red, like the to-do itself on the To-do page
                             glyphColor: row.todo ? (Backend.theme.red || "#ff453a") : (Backend.theme.accent || "#0a84ff")
                             glyphFill: row.todo ? (Backend.theme.redSoft || "#2eff453a") : (Backend.theme.accentSoft || "#2e0a84ff")

@@ -2,27 +2,52 @@ import QtQuick
 import QtQuick.Layouts
 import "../../components"
 
-// Games page → the four game cards.
+// Games page → the game cards: the island's four, then the loaded extensions' games
+// (docs/extensions.md). Up to four share the row; more scroll sideways (drag or wheel).
 // `page` is the Games page: the games slice (`g`, `blocks`, …) and the shared effects.
-RowLayout {
+Item {
+    id: menu
     required property Item page
     anchors.fill: parent
     anchors.topMargin: 4
     anchors.bottomMargin: 6
-    spacing: 8
     visible: page.activeGame === ""
 
-    Repeater {
-        model: [
-            { id: "blocks", title: "Blocks", sub: "Stack & clear", glyph: "\uE74C", best: page.g.bestBlocks || "Play", col: "#7aa2f7" },
-            { id: "sudoku", title: "Sudoku", sub: "9×9 logic", glyph: "\uE80A", best: page.g.bestSudoku || "Play", col: "#bb9af7" },
-            { id: "mines", title: "Mines", sub: "16×9 sweep", glyph: "\uE7C1", best: page.g.bestMines || "Play", col: "#ff9e64" },
-            { id: "merge", title: "Merge", sub: "2048 slide", glyph: "\uE8B1", best: page.g.bestMerge || "Play", col: "#9ece6a" }
-        ]
+    readonly property var builtIn: [
+        { id: "blocks", title: "Blocks", sub: "Stack & clear", glyph: "\uE74C", best: page.g.bestBlocks || "Play", col: "#7aa2f7" },
+        { id: "sudoku", title: "Sudoku", sub: "9×9 logic", glyph: "\uE80A", best: page.g.bestSudoku || "Play", col: "#bb9af7" },
+        { id: "mines", title: "Mines", sub: "16×9 sweep", glyph: "\uE7C1", best: page.g.bestMines || "Play", col: "#ff9e64" },
+        { id: "merge", title: "Merge", sub: "2048 slide", glyph: "\uE8B1", best: page.g.bestMerge || "Play", col: "#9ece6a" }
+    ]
+    readonly property var cards: builtIn.concat(((Backend.extensions || ({})).games || []).map(function(x) {
+        return { id: x.key, title: x.title, sub: x.sub || "", glyph: x.icon || "games",
+                 best: x.best > 0 ? "Best " + x.best : "Play", col: x.color || "#7dcfff" }
+    }))
+    readonly property int perRow: Math.max(1, Math.min(4, cards.length))
+    readonly property real gap: 8
+
+    ListView {
+        id: row
+        anchors.fill: parent
+        orientation: ListView.Horizontal
+        spacing: menu.gap
+        clip: menu.cards.length > 4
+        interactive: menu.cards.length > 4
+        boundsBehavior: Flickable.StopAtBounds
+        // by count: a re-published slice updates the cards in place
+        model: menu.cards.length
+        WheelHandler {
+            enabled: row.interactive
+            onWheel: function(event) {
+                var d = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+                row.contentX = Math.max(0, Math.min(row.contentWidth - row.width, row.contentX - d * 0.6))
+            }
+        }
 
         delegate: Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            readonly property var modelData: menu.cards[index] || menu.builtIn[0]
+            width: (row.width - (menu.perRow - 1) * menu.gap) / menu.perRow
+            height: row.height
             radius: 16
             color: gCardMa.containsMouse ? "#1affffff" : "#0dffffff"
             border.width: 1
@@ -30,13 +55,14 @@ RowLayout {
                 ? Qt.rgba(Qt.color(modelData.col).r, Qt.color(modelData.col).g, Qt.color(modelData.col).b, 0.55)
                 : "#16ffffff"
             scale: gCardMa.pressed ? 0.95 : 1.0
-            opacity: page.cascade.beat(1 + index)
+            // (the cascade has a beat for the first four; the rest come in with the fourth)
+            opacity: page.cascade.beat(1 + Math.min(index, 3))
             transform: [
                 Translate {
                     y: (!gCardMa.pressed && gCardMa.containsMouse) ? -2.5 : 0.0
                     Behavior on y { NumberAnimation { duration: Motion.ms(150); easing.type: Motion.enter } }
                 },
-                Translate { y: page.cascade.lift(1 + index) * 1.4 }
+                Translate { y: page.cascade.lift(1 + Math.min(index, 3)) * 1.4 }
             ]
 
             Behavior on color { ColorAnimation { duration: Motion.ms(140) } }

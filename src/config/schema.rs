@@ -50,6 +50,8 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("pages", "Which pages the island has, in what order"),
     ("shelf", "Shelf page and clipboard history"),
     ("todo", "To-do page"),
+    ("extensions", "Extensions: pages, floating windows and games made by you or others (see docs/extensions.md). Each lives in a folder of its own in %APPDATA%\\FluxIsland\\extensions"),
+    ("plugin", "Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Settings → Extensions lists what each has"),
     ("ai", "AI chat"),
     ("launcher", "The launcher (Alt+Space)"),
     ("wallpaper", "Wallpaper picker"),
@@ -189,6 +191,8 @@ pub const KEYS: &[Key] = &[
     k!("shelf", "keep_after_drag", "ShelfKeepAfterDrag", Bool, "Keep a file on the Shelf after dragging it out"),
     k!("shelf", "clip_history", "ClipHistory", Bool, "Remember copied text (in memory only)"),
     // todo
+    k!("extensions", "load", "ExtLoad", List, "The extensions that run, by id, comma-separated (one found but not listed is off)"),
+    k!("extensions", "dev", "ExtDev", List, "Folders with an extension you're writing, comma-separated: loaded from there and reloaded each time you save a file in them"),
     k!("todo", "max", "TodoMax", Int, "Most to-dos the list keeps"),
     k!("todo", "overdue", "TodoOverdue", Enum(&["off", "once", "daily"]), "A note on the island and the Notifications page when a to-do runs past its date: off | once | daily (again each morning while it's open). A timed one 15 minutes after its time, a whole-day one the morning after (at calendar:day_reminder_hour, or 9:00)"),
     // ai

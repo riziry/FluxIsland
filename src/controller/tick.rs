@@ -80,6 +80,8 @@ impl QtHandler for AppController {
             crate::services::power_sys::set_caffeine_execution_state(true);
         }
         self.start_config();
+        // extensions being written: their folders are watched (nothing runs without one)
+        self.watch_dev_folders();
         // development: the repo's FluxIsland.exe is behind target\release (the build is still
         // running, failed half-way, or the exe wasn't copied): it runs, as the build it is, and says so
         if qt::running_older_build() {
@@ -118,6 +120,7 @@ impl QtHandler for AppController {
         if self.sched.save_due.is_some_and(|d| now >= d) {
             self.sched.save_due = None;
             self.store.save_settings();
+            self.flush_extension_data();
         }
         if self.toggles.party_ended(now) {
             self.push_island();

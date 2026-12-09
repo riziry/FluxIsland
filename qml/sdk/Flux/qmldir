@@ -1,0 +1,20 @@
+module Flux
+# The extension SDK: `import Flux` in an extension's QML. These names are the public API (they
+# stay put across versions); the island's own components behind them may change. See
+# docs/extensions.md.
+singleton Theme 1.0 Theme.qml
+singleton Motion 1.0 ../../components/Motion.qml
+Card 1.0 Card.qml
+ExtPage 1.0 ExtPage.qml
+ExtFloat 1.0 ExtFloat.qml
+GameStage 1.0 GameStage.qml
+Icon 1.0 ../../components/FluentIcon.qml
+Button 1.0 ../../components/PillButton.qml
+IconButton 1.0 ../../components/IconButton.qml
+Toggle 1.0 ../../components/ToggleSwitch.qml
+Slider 1.0 ../../components/SliderBar.qml
+Stepper 1.0 ../../components/NumberStepper.qml
+Segmented 1.0 ../../components/SegmentedControl.qml
+CascadeBeats 1.0 ../../components/CascadeBeats.qml
+RoundedImage 1.0 ../../components/RoundedImage.qml
+RollingText 1.0 ../../components/RollingText.qml

@@ -419,6 +419,8 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut paths = Vec::new();
         walk(&root.join("qml"), &mut paths);
+        // the example extensions too: they're what people copy
+        walk(&root.join("extensions"), &mut paths);
         paths
             .into_iter()
             .map(|p| {

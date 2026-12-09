@@ -223,8 +223,16 @@ int flux_qt_run(const FluxRustCallbacks* cb, int32_t renderer_mode) {
     });
     engine.addImageProvider(QStringLiteral("flux"), new FluxImageProvider(cb));
     engine.rootContext()->setContextProperty(QStringLiteral("Backend"), &bridge);
+    bridge.setEngine(&engine);
 
     const bool devQml = qEnvironmentVariableIntValue("FLUX_DEV_QML") == 1;
+    // `import Flux` (the extension SDK, qml/sdk/Flux): from the bundled QML, or from disk with the
+    // rest of the QML under FLUX_DEV_QML
+    if (devQml && QFileInfo::exists(QStringLiteral("qml/sdk/Flux/qmldir"))) {
+        engine.addImportPath(QFileInfo(QStringLiteral("qml/sdk")).absoluteFilePath());
+    } else {
+        engine.addImportPath(QStringLiteral("qrc:/qml/sdk"));
+    }
     QUrl mainUrl(QStringLiteral("qrc:/qml/Main.qml"));
     if (devQml && QFileInfo::exists(QStringLiteral("qml/Main.qml"))) {
         mainUrl = QUrl::fromLocalFile(QFileInfo(QStringLiteral("qml/Main.qml")).absoluteFilePath());

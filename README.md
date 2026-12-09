@@ -44,6 +44,7 @@ More options (portable zip, silent install, uninstalling) are under [Install](#i
 - [Setting up the extras](#setting-up-the-extras)
 - [Settings](#settings)
 - [Config file](#config-file)
+- [Extensions](#extensions)
 - [Command line (IPC)](#command-line-ipc)
 - [From Dynamic Island v1 to Flux Island](#from-dynamic-island-v1-to-flux-island)
 - [Building from source](#building-from-source)
@@ -54,7 +55,7 @@ More options (portable zip, silent install, uninstalling) are under [Install](#i
 - [Credits](#credits)
 - [License](#license)
 
-Going deeper: the [documentation](docs/README.md) has the full [config file reference](docs/config.md), every [command line](docs/ipc.md) command, the [architecture](docs/architecture.md) and the [development guide](docs/development.md).
+Going deeper: the [documentation](docs/README.md) has the full [config file reference](docs/config.md), every [command line](docs/ipc.md) command, the [extensions guide](docs/extensions.md), the [architecture](docs/architecture.md) and the [development guide](docs/development.md).
 
 ---
 
@@ -385,6 +386,18 @@ source = ~/island-themes/night.conf   # read another file here
 What stays out of the file: API keys (they stay DPAPI-encrypted in `settings.json`), and things the app keeps track of by itself (window positions, launch counts, game scores, the Shelf's files).
 
 The full guide, with every key, its values and its default, is in [docs/config.md](docs/config.md).
+
+---
+
+## Extensions
+
+Make the island your own without touching its code: an extension adds a **page**, a **floating window**, **games** on the Games page, **Home tiles** and its own **settings**, written in QML. It's a folder with an `extension.json`; keep it in your own repository and share it.
+
+- **Start one:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new my-thing page`). It opens in its folder, already running, and the island reloads it every time you save a file in it.
+- **Turn them on and off** in Settings → Extensions, or in the config file: `extensions { load = snake, my-thing }`. Their settings go in `plugin { snake { speed = 7 } }`.
+- **Examples** to start from: [extensions/examples](extensions/examples) (a page, a floating window, and a game with a page of its own).
+
+Extensions run as part of the island, like Neovim or zsh plugins: turn on only the ones you trust. The guide, with the manifest, the `Flux` SDK and the rules that keep the island light, is [docs/extensions.md](docs/extensions.md).
 
 ---
 

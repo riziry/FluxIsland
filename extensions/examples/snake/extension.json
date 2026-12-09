@@ -1,0 +1,17 @@
+{
+  "id": "snake",
+  "name": "Snake",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Flux Island",
+  "description": "Eat, grow, don't bite yourself. A game on the Games page, and a page with your last runs.",
+  "page": { "file": "Page.qml", "label": "Snake", "icon": "games", "height": 200 },
+  "games": [
+    { "id": "classic", "title": "Snake", "sub": "Eat & grow", "stage": "Snake.qml", "height": 272, "color": "#9ece6a", "icon": "games" }
+  ],
+  "tiles": [ { "id": "snake", "label": "Snake", "icon": "games", "opens": "page" } ],
+  "settings": [
+    { "key": "speed", "type": "int", "label": "Speed", "desc": "Steps a second", "default": 8, "min": 4, "max": 16 },
+    { "key": "walls", "type": "bool", "label": "Walls", "desc": "Hitting the edge ends the round (off: you come out the other side)", "default": false }
+  ]
+}

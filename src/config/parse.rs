@@ -182,7 +182,9 @@ fn parse_text(
         let mut full: Vec<&str> = sections.iter().map(|(s, _)| s.as_str()).collect();
         let lower = key.to_ascii_lowercase();
         full.extend(lower.split(':'));
-        if full.len() != 2 {
+        // an extension's own settings go one level deeper: plugin { snake { speed = 7 } }
+        let plugin_key = full.len() == 3 && full[0] == "plugin";
+        if full.len() != 2 && !plugin_key {
             problem(
                 out,
                 i,

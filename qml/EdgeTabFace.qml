@@ -8,8 +8,11 @@ import "components"
 // pixel-identical.
 Item {
     id: face
-    // "todo" | "ai"
+    // "todo" | "ai" | an extension's window ("ext:<id>": `label` and `glyph` say what it is)
     property string kind: "todo"
+    property string label: ""
+    property string glyph: ""
+    readonly property bool isExt: kind.indexOf("ext:") === 0
     // which screen edge it sits on: 0 left, 1 right (rounded on the inside, square on the edge)
     property int edge: 1
     property bool showSurface: true
@@ -69,7 +72,7 @@ Item {
         FluentIcon {
             visible: !face.isAi
             anchors.horizontalCenter: parent.horizontalCenter
-            glyph: "todo"
+            glyph: face.isExt ? (face.glyph || "extension") : "todo"
             iconSize: 13
             iconColor: Backend.theme.accent || "#0a84ff"
         }
@@ -101,7 +104,7 @@ Item {
                 id: label
                 anchors.centerIn: parent
                 rotation: face.edge === 1 ? 90 : -90
-                text: face.isAi ? "AI chat" : "To-do"
+                text: face.isAi ? "AI chat" : (face.isExt ? face.label : "To-do")
                 font.family: Backend.theme.fontFamily || "Segoe UI"
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -113,7 +116,7 @@ Item {
         // To-do: how many are still open
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: !face.isAi && face.openCount > 0
+            visible: face.kind === "todo" && face.openCount > 0
             width: Math.max(18, countText.implicitWidth + 8)
             height: 18
             radius: 9

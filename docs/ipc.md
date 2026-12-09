@@ -113,7 +113,24 @@ They act on the player the Media page shows, like its buttons. In demo mode (`FL
 | `config` | Read the config file again now (it also reloads by itself when saved) |
 | `config open` | Open the config file in your editor |
 
-Settings sections: `general`, `look`, `size`, `visibility`, `mouse`, `motion`, `events`, `pages`, `media`, `tools`, `ai`, `launcher`, `shortcuts`, `advanced`, `about`. Older and everyday names work too: `theme` and `appearance` open *look*, `notifications` opens *events*, `animation` opens *motion*, `weather` and `home` open *pages*, `timer`, `todo` and `shelf` open *tools*, `hotkeys` opens *shortcuts*, `config` opens *advanced*. `about` also checks for updates.
+Settings sections: `general`, `look`, `size`, `visibility`, `mouse`, `motion`, `events`, `pages`, `media`, `tools`, `ai`, `launcher`, `extensions`, `shortcuts`, `advanced`, `about`. Older and everyday names work too: `theme` and `appearance` open *look*, `notifications` opens *events*, `animation` opens *motion*, `weather` and `home` open *pages*, `timer`, `todo` and `shelf` open *tools*, `hotkeys` opens *shortcuts*, `config` opens *advanced*. `about` also checks for updates.
+
+## Extensions
+
+See [extensions.md](extensions.md). `<id>` is an extension's id (its manifest's `id`).
+
+| Command | Does |
+|---|---|
+| `ext load <id>` · `ext unload <id>` | Turn an extension on or off (as Settings → Extensions does) |
+| `ext reload [id]` | Look for extensions again; with an id, build its QML again from its files |
+| `ext dev <folder>` | Load the extension in `folder` as one being written: it's reloaded every time you save a file in it |
+| `ext new <id> [page\|float\|game]` | Make a starter extension, load it as one being written, open its folder |
+| `ext open <id>` | Its page (or, without one, its floating window) |
+| `ext float <id>` | Open its floating window |
+| `ext game <id> <game>` | One of its games on the Games page |
+| `ext folder [id]` | Open its folder (none: the folder installed extensions live in) |
+
+From a terminal, without a running island: `FluxIsland.exe --ext new <id> [kind]`, `--ext list`, `--ext path`.
 
 ## Toggles
 

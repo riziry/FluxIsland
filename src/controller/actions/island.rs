@@ -187,6 +187,11 @@ impl AppController {
                     self.open_config_file();
                     return;
                 }
+                ToastAction::OpenExtension(id) => {
+                    self.dismiss_toast();
+                    self.open_extension(&id);
+                    return;
+                }
                 ToastAction::None if urgent => {
                     self.dismiss_toast();
                     return;

@@ -18,6 +18,7 @@
 //! | media.rs        | the song ↔ lyrics glue (lookups, the pill's line, nudges)             |
 //! | timer.rs        | countdown glue (start, pause, Focus phases, time's up)                |
 //! | config_sync.rs  | the config file (fluxisland.conf): load, hot reload, problems      |
+//! | extensions.rs   | extensions glue: rescans, the page registry, dev-folder reloads         |
 //! | events/         | background `AppEvent`s from the services, one file per domain         |
 //! | actions/        | QML actions (`Backend.dispatch`) and `--ipc`, one file per page       |
 //! | util.rs         | sounds and the boot id                                                 |
@@ -25,6 +26,7 @@
 pub mod actions;
 mod config_sync;
 mod events;
+mod extensions;
 mod island_view;
 mod media;
 mod publish;
@@ -41,7 +43,9 @@ mod util;
 
 pub(crate) use util::*;
 
+use crate::extensions::watch::DevWatch;
 use crate::features::ai_chat::AiChat;
+use crate::features::extensions::Extensions;
 use crate::features::calendar::Calendar;
 use crate::features::notif_center::NotifCenter;
 use crate::features::clipboard::Clipboard;
@@ -49,7 +53,7 @@ use crate::features::launcher::Launcher;
 use crate::features::lyrics::LyricsState;
 use crate::features::media::MediaState;
 use crate::features::notifications::Notifications;
-use crate::features::pages::{self, PageContext};
+use crate::features::pages::{self, PageContext, PageRegistry};
 use crate::features::power::PowerState;
 use crate::features::presence::Presence;
 use crate::features::privacy_dots::PrivacyDots;
@@ -111,6 +115,12 @@ pub struct AppController {
     windows: AuxWindows,
     system: SystemPage,
     games: GamesState,
+    /// every page there is: the built-in ones and the loaded extensions'
+    pages: PageRegistry,
+    /// extensions: found, loaded, their data and windows
+    exts: Extensions,
+    /// the development folders being watched (empty: no watcher runs)
+    ext_watch: std::sync::Arc<std::sync::Mutex<DevWatch>>,
     /// the "config file has a mistake" note is up (a clean reload takes it away)
     config_problem_shown: bool,
 }
@@ -120,6 +130,8 @@ impl AppController {
         let (tx, rx) = mpsc::channel::<AppEvent>();
         let now = Instant::now();
         let timer = Timer::new(store.s.timer_last_minutes);
+        let exts = Extensions::new(&store.s);
+        let pages = PageRegistry::with_extensions(exts.page_infos(&store.s));
         Self {
             sink: EventSink::new(tx),
             rx,
@@ -149,6 +161,9 @@ impl AppController {
             windows: AuxWindows::new(),
             system: SystemPage::new(),
             games: GamesState::new(),
+            pages,
+            exts,
+            ext_watch: Default::default(),
             config_problem_shown: false,
             store,
         }
@@ -169,7 +184,12 @@ impl AppController {
             media_session: self.media.has_session(),
             transient: self.shell.transient_page.as_deref(),
         };
-        pages::ordered(&self.store.s, &ctx, include_hidden)
+        pages::ordered(&self.pages, &self.store.s, &ctx, include_hidden)
+    }
+
+    /// Whether `key` is a page the island has (built in, or from a loaded extension).
+    pub fn page_known(&self, key: &str) -> bool {
+        self.pages.knows(key)
     }
 
     /// The island would be the mini tab now (see `Presence::want_tab`).
@@ -236,6 +256,7 @@ impl AppController {
     fn quit(&mut self) {
         self.store.save_settings();
         self.store.save_todos();
+        self.exts.flush();
         qt::quit_app();
     }
 }

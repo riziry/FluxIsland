@@ -83,7 +83,7 @@ impl AppController {
             }
             "settings:togglePageVis" => {
                 let k = val_str(&payload);
-                if k != "home" && ALL_PAGES.contains(&k.as_str()) {
+                if k != "home" && self.page_known(&k) {
                     let hidden = &mut self.store.s.hidden_pages;
                     if let Some(pos) = hidden.iter().position(|x| x == &k) {
                         hidden.remove(pos);
@@ -100,7 +100,8 @@ impl AppController {
             }
             "settings:toggleHomeTile" => {
                 let id = val_str(&payload);
-                let mut tiles = crate::features::pages::home_shortcuts(&self.store.s);
+                let ext_keys: Vec<String> = self.exts.tiles(&self.store.s).into_iter().map(|t| t.key).collect();
+                let mut tiles = crate::features::pages::home_shortcuts(&self.store.s, &ext_keys);
                 if let Some(pos) = tiles.iter().position(|x| x == &id) {
                     if tiles.len() > 1 {
                         tiles.remove(pos);

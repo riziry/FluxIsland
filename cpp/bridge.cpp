@@ -187,6 +187,13 @@ void IslandBridge::copyText(const QString& text) {
     }
 }
 
+void IslandBridge::reloadQml() {
+    // trim, never clear: clearing drops the type data of objects still alive (the whole island)
+    if (m_engine) {
+        m_engine->trimComponentCache();
+    }
+}
+
 void IslandBridge::updateSlice(int32_t sliceId, const QByteArray& jsonUtf8) {
     QJsonParseError err;
     QJsonDocument doc = QJsonDocument::fromJson(jsonUtf8, &err);
@@ -258,6 +265,10 @@ void IslandBridge::updateSlice(int32_t sliceId, const QByteArray& jsonUtf8) {
         case SLICE_CALENDAR:
             m_calendar = std::move(map);
             emit calendarChanged();
+            break;
+        case SLICE_EXTENSIONS:
+            m_extensions = std::move(map);
+            emit extensionsChanged();
             break;
         case SLICE_NOTIFICATIONS:
             m_notifications = std::move(map);

@@ -28,6 +28,7 @@ impl AppController {
         let colors_before = self.store.s.color_overrides.clone();
         let commands_before = (self.store.s.commands.clone(), self.store.s.command_hotkeys.clone());
         let curves_before = self.store.s.curves.clone();
+        let plugin_before = self.store.s.plugin_settings.clone();
         let problems = self.store.conf.load(&mut self.store.s);
         let after = serde_json::to_value(&self.store.s).unwrap_or(Value::Null);
 
@@ -48,6 +49,9 @@ impl AppController {
         }
         if self.store.s.curves != curves_before {
             changed.push("curves".into());
+        }
+        if self.store.s.plugin_settings != plugin_before {
+            changed.push("plugin".into());
         }
         if !changed.is_empty() {
             log_write(&format!("config reloaded: {}", changed.join(", ")));
@@ -97,6 +101,11 @@ impl AppController {
         }
         if has("filesearch") || has("filesearchfolders") {
             self.launcher.reset_files(now);
+        }
+        // which extensions run, or where one is being written (push_all_slices below shows the
+        // rest; a changed `plugin` block only needs that)
+        if has("extload") || has("extdev") {
+            self.extensions_changed(true);
         }
         let online = [
             "onlineprovider",

@@ -237,6 +237,9 @@ Item {
             return { d: "M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 3.5V6.5M12 17.5V20.5M3.5 12H6.5M17.5 12H20.5M6 6L8.2 8.2M15.8 15.8L18 18M18 6L15.8 8.2M8.2 15.8L6 18", filled: false }
         case "\uE750": case "eraser":
             return { d: "M19.5 19.5H10M6.5 19.5L2.8 15.8A1.8 1.8 0 0 1 2.8 13.2L13.2 2.8A1.8 1.8 0 0 1 15.8 2.8L20.5 7.5A1.8 1.8 0 0 1 20.5 10.1L11.1 19.5Z", filled: false }
+        // an extension's default icon: a puzzle piece
+        case "extension": case "puzzle":
+            return { d: "M5 7.5H9V6.5A2 2 0 1 1 13 6.5V7.5H17V11.5H18A2 2 0 1 1 18 15.5H17V19.5H5Z", filled: false }
         case "\uE734": case "star":
             return { d: "M12 3L14.8 8.6L21 9.5L16.5 13.9L17.6 20.1L12 17.2L6.4 20.1L7.5 13.9L3 9.5L9.2 8.6Z", filled: true }
         default:

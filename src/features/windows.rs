@@ -45,6 +45,7 @@ pub fn settings_section_for(name: &str) -> String {
         "wallpaper" | "wallpapers" => "launcher",
         "hotkeys" | "keys" => "shortcuts",
         "config" | "renderer" | "data" => "advanced",
+        "extension" | "ext" | "plugins" | "plugin" => "extensions",
         other => other,
     };
     norm.to_string()

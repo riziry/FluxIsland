@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QPointer>
+#include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickWindow>
 #include <QRectF>
@@ -62,6 +63,7 @@ enum FluxSliceId : int32_t {
     SLICE_LYRICS = 14,
     SLICE_CALENDAR = 15,
     SLICE_NOTIFICATIONS = 16,
+    SLICE_EXTENSIONS = 17,
 };
 
 class FluxImageProvider : public QQuickImageProvider {
@@ -93,6 +95,7 @@ class IslandBridge : public QObject {
     Q_PROPERTY(QVariantMap lyrics READ lyrics NOTIFY lyricsChanged)
     Q_PROPERTY(QVariantMap calendar READ calendar NOTIFY calendarChanged)
     Q_PROPERTY(QVariantMap notifications READ notifications NOTIFY notificationsChanged)
+    Q_PROPERTY(QVariantMap extensions READ extensions NOTIFY extensionsChanged)
     Q_PROPERTY(bool cursorInside READ cursorInside NOTIFY cursorInsideChanged)
     // which bubble beside the pill the cursor is on (0 clock, right · 1 timer, left), or -1
     Q_PROPERTY(int cursorBubble READ cursorBubble NOTIFY cursorBubbleChanged)
@@ -124,6 +127,7 @@ public:
     QVariantMap lyrics() const { return m_lyrics; }
     QVariantMap calendar() const { return m_calendar; }
     QVariantMap notifications() const { return m_notifications; }
+    QVariantMap extensions() const { return m_extensions; }
     bool cursorInside() const { return m_cursorInside; }
     int cursorBubble() const { return m_cursorBubble; }
     QVariantList vizLevels() const { return m_vizLevels; }
@@ -158,6 +162,11 @@ public:
     Q_INVOKABLE void startWindowDrag(QQuickWindow* win);
     Q_INVOKABLE void openContextMenu();
     Q_INVOKABLE void copyText(const QString& text);
+    // An extension's files changed: forget the compiled QML nothing uses any more, so its page /
+    // window / game is read from disk again when it's rebuilt (call after taking it down). Only
+    // what's unused goes: the island's own live objects are untouched.
+    Q_INVOKABLE void reloadQml();
+    void setEngine(QQmlEngine* engine) { m_engine = engine; }
 
     void updateSlice(int32_t sliceId, const QByteArray& jsonUtf8);
     void syncTray(bool dndOn, bool caffeineOn);
@@ -192,6 +201,7 @@ signals:
     void lyricsChanged();
     void calendarChanged();
     void notificationsChanged();
+    void extensionsChanged();
     void cursorInsideChanged();
     void cursorBubbleChanged();
     void vizChanged();
@@ -223,6 +233,8 @@ private:
     QVariantMap m_lyrics;
     QVariantMap m_calendar;
     QVariantMap m_notifications;
+    QVariantMap m_extensions;
+    QQmlEngine* m_engine = nullptr;
     QVariantList m_vizLevels;
     bool m_vizLive = false;
     unsigned long long m_lastTopmostMs = 0;

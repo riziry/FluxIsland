@@ -1,0 +1,495 @@
+//! Extensions: pages, floating windows, games and Home tiles made by anyone (see
+//! docs/extensions.md). Which were found and which run, what each keeps between runs, their
+//! floating windows, and the Extensions slice.
+//!
+//! Owns what was found on disk (`extensions::registry`), the loaded extensions' data
+//! (`ext.store`, written a moment after it changes), and a reload count per extension (its QML is
+//! built again when that goes up: a file in its development folder changed). Which run, their
+//! settings and their windows' places are settings (`ext_load`, `plugin_settings`, `ext_floats`).
+
+use crate::extensions::manifest::{GameDecl, SettingDecl};
+use crate::extensions::registry::{self, file_url, Ext};
+use crate::extensions::store;
+use crate::features::pages::{PageInfo, HOME_SHORTCUT_CATALOG};
+use crate::store::{AppSettings, ExtFloatState};
+use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// The key an extension's game goes by (Games page, best scores): `ext:<extension>/<game>`.
+pub fn game_key(ext: &str, game: &str) -> String {
+    format!("ext:{}/{}", ext, game)
+}
+
+/// One of a loaded extension's Home tiles.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExtTile {
+    /// what `pages:home_tiles` calls it
+    pub key: String,
+    pub label: String,
+    pub icon: String,
+    pub ext: String,
+    /// "page" | "float"
+    pub opens: String,
+}
+
+pub struct Extensions {
+    found: Vec<Ext>,
+    /// each loaded extension's data (`ext.store`)
+    data: HashMap<String, Map<String, Value>>,
+    /// data changed since it was last written
+    dirty: HashSet<String>,
+    /// how many times each one's files were reloaded
+    revs: HashMap<String, u32>,
+    installed_root: PathBuf,
+    data_root: PathBuf,
+}
+
+impl Extensions {
+    pub fn new(s: &AppSettings) -> Self {
+        Self::with_roots(s, registry::installed_root(), store::data_root())
+    }
+
+    pub fn with_roots(s: &AppSettings, installed_root: PathBuf, data_root: PathBuf) -> Self {
+        let mut e = Self {
+            found: Vec::new(),
+            data: HashMap::new(),
+            dirty: HashSet::new(),
+            revs: HashMap::new(),
+            installed_root,
+            data_root,
+        };
+        e.rescan(s);
+        e
+    }
+
+    pub fn installed_root(&self) -> &Path {
+        &self.installed_root
+    }
+
+    /// Looks for extensions again (installed or development folders added, removed or changed).
+    pub fn rescan(&mut self, s: &AppSettings) {
+        let dev: Vec<PathBuf> = s.ext_dev.iter().map(|d| PathBuf::from(d.trim())).filter(|d| !d.as_os_str().is_empty()).collect();
+        self.found = registry::scan(&self.installed_root, &dev);
+        let ids: Vec<String> = self.loaded(s).map(|e| e.id().to_string()).collect();
+        for id in ids {
+            if !self.data.contains_key(&id) {
+                let d = store::load(&self.data_root, &id);
+                self.data.insert(id, d);
+            }
+        }
+    }
+
+    pub fn found(&self) -> &[Ext] {
+        &self.found
+    }
+
+    /// The loadable extension with this id.
+    pub fn get(&self, id: &str) -> Option<&Ext> {
+        self.found.iter().find(|e| e.id() == id && e.ok())
+    }
+
+    pub fn is_loaded(&self, s: &AppSettings, id: &str) -> bool {
+        s.ext_load.iter().any(|x| x == id) && self.get(id).is_some()
+    }
+
+    /// The extensions that run: found, without a problem, and turned on.
+    pub fn loaded<'a>(&'a self, s: &'a AppSettings) -> impl Iterator<Item = &'a Ext> + 'a {
+        self.found.iter().filter(move |e| e.ok() && s.ext_load.iter().any(|x| x == e.id()))
+    }
+
+    /// The loaded extensions' pages, for the page registry.
+    pub fn page_infos(&self, s: &AppSettings) -> Vec<PageInfo> {
+        self.loaded(s)
+            .filter_map(|e| {
+                let p = e.manifest.page.as_ref()?;
+                Some(PageInfo {
+                    key: e.id().to_string(),
+                    label: p.label.clone(),
+                    glyph: p.icon.clone(),
+                    height: p.height,
+                    min_width: p.width,
+                    keyboard: p.keyboard,
+                    extension: e.id().to_string(),
+                })
+            })
+            .collect()
+    }
+
+    /// A loaded extension's game by its key (`ext:<extension>/<game>`).
+    pub fn game(&self, s: &AppSettings, key: &str) -> Option<(&Ext, &GameDecl)> {
+        let (ext, game) = key.strip_prefix("ext:")?.split_once('/')?;
+        let e = self.found.iter().find(|e| e.ok() && e.id() == ext && s.ext_load.iter().any(|x| x == ext))?;
+        let g = e.manifest.games.iter().find(|g| g.id == game)?;
+        Some((e, g))
+    }
+
+    /// The loaded extensions' Home tiles. One whose id the island or one of your commands already
+    /// uses is left out (theirs wins).
+    pub fn tiles(&self, s: &AppSettings) -> Vec<ExtTile> {
+        let mut out: Vec<ExtTile> = Vec::new();
+        for e in self.loaded(s) {
+            for t in &e.manifest.tiles {
+                let taken = HOME_SHORTCUT_CATALOG.iter().any(|(k, _, _)| *k == t.id)
+                    || s.commands.contains_key(&t.id)
+                    || out.iter().any(|o| o.key == t.id);
+                if !taken {
+                    out.push(ExtTile {
+                        key: t.id.clone(),
+                        label: t.label.clone(),
+                        icon: t.icon.clone(),
+                        ext: e.id().to_string(),
+                        opens: t.opens.clone(),
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    /// Keeps `value` under `key` in a loaded extension's data (null removes it). False when it
+    /// isn't loaded or nothing changed. Written a moment later (`flush`).
+    pub fn set_store(&mut self, s: &AppSettings, id: &str, key: &str, value: Value) -> bool {
+        if !self.is_loaded(s, id) || key.is_empty() || key.len() > 128 {
+            return false;
+        }
+        let d = self.data.entry(id.to_string()).or_default();
+        let changed = if value.is_null() {
+            d.remove(key).is_some()
+        } else if d.get(key) != Some(&value) {
+            d.insert(key.to_string(), value);
+            true
+        } else {
+            false
+        };
+        if changed {
+            self.dirty.insert(id.to_string());
+        }
+        changed
+    }
+
+    pub fn store_of(&self, id: &str) -> Option<&Map<String, Value>> {
+        self.data.get(id)
+    }
+
+    /// Writes the data that changed. An extension keeping more than `store::MAX_BYTES`: not
+    /// written (its last good copy stays), and false.
+    pub fn flush(&mut self) -> bool {
+        let mut ok = true;
+        for id in std::mem::take(&mut self.dirty) {
+            if let Some(d) = self.data.get(&id) {
+                ok &= store::save(&self.data_root, &id, d);
+            }
+        }
+        ok
+    }
+
+    pub fn has_unsaved(&self) -> bool {
+        !self.dirty.is_empty()
+    }
+
+    /// An extension's settings, each read as its type (missing or wrong: its default), and what
+    /// was wrong with the config file's values.
+    pub fn settings_of(&self, e: &Ext, s: &AppSettings) -> (Map<String, Value>, Vec<String>) {
+        let raw = s.plugin_settings.get(e.id());
+        let mut out = Map::new();
+        let mut notes = Vec::new();
+        for d in &e.manifest.settings {
+            let (v, problem) = d.read(raw.and_then(|r| r.get(&d.key)).map(String::as_str));
+            if let Some(p) = problem {
+                notes.push(format!("plugin {{ {} {{ … }} }}: {}", e.id(), p));
+            }
+            out.insert(d.key.clone(), v);
+        }
+        (out, notes)
+    }
+
+    /// A setting changed in Settings → Extensions: kept in the settings (the config file gets it
+    /// written back). False when there's no such setting.
+    pub fn set_setting(&self, s: &mut AppSettings, id: &str, key: &str, value: &Value) -> bool {
+        let Some(decl) = self.found.iter().find(|e| e.id() == id).and_then(|e| e.manifest.settings.iter().find(|d| d.key == key))
+        else {
+            return false;
+        };
+        let written = decl.format(value);
+        // read back the way the config file would be, so a value out of range is kept in range
+        let (v, _) = decl.read(Some(&written));
+        let written = decl.format(&v);
+        let entry = s.plugin_settings.entry(id.to_string()).or_default();
+        if entry.get(key) == Some(&written) {
+            return false;
+        }
+        entry.insert(key.to_string(), written);
+        true
+    }
+
+    /// Turns an extension on or off. False when nothing changed (or it can't be loaded).
+    pub fn set_loaded(&mut self, s: &mut AppSettings, id: &str, on: bool) -> bool {
+        let has = s.ext_load.iter().any(|x| x == id);
+        if on == has || (on && self.get(id).is_none()) {
+            return false;
+        }
+        if on {
+            s.ext_load.push(id.to_string());
+            if !self.data.contains_key(id) {
+                let d = store::load(&self.data_root, id);
+                self.data.insert(id.to_string(), d);
+            }
+        } else {
+            s.ext_load.retain(|x| x != id);
+            if let Some(f) = s.ext_floats.get_mut(id) {
+                f.open = false;
+            }
+        }
+        true
+    }
+
+    /// Opens or closes a loaded extension's floating window. False when nothing changed.
+    pub fn set_float_open(&self, s: &mut AppSettings, id: &str, on: bool) -> bool {
+        if on && !self.loaded(s).any(|e| e.id() == id && e.manifest.float.is_some()) {
+            return false;
+        }
+        let st = s.ext_floats.entry(id.to_string()).or_default();
+        if st.open == on {
+            return false;
+        }
+        st.open = on;
+        if on {
+            st.tucked = false;
+        }
+        true
+    }
+
+    pub fn float_open(&self, s: &AppSettings, id: &str) -> bool {
+        s.ext_floats.get(id).is_some_and(|f| f.open) && self.loaded(s).any(|e| e.id() == id && e.manifest.float.is_some())
+    }
+
+    /// Its files changed: build its QML again.
+    pub fn bump(&mut self, id: &str) {
+        *self.revs.entry(id.to_string()).or_insert(0) += 1;
+    }
+
+    fn rev(&self, id: &str) -> u32 {
+        self.revs.get(id).copied().unwrap_or(0)
+    }
+
+    /// The loaded extensions being developed, with their folders (their files are watched).
+    pub fn dev_folders(&self, s: &AppSettings) -> Vec<(String, PathBuf)> {
+        self.found
+            .iter()
+            .filter(|e| e.dev && e.ok() && s.ext_load.iter().any(|x| x == e.id()))
+            .map(|e| (e.id().to_string(), e.dir.clone()))
+            .collect()
+    }
+
+    /// The Extensions slice.
+    pub fn slice(&self, s: &AppSettings) -> Value {
+        let mut list = Vec::new();
+        let mut info = Map::new();
+        let mut pages = Vec::new();
+        let mut floats = Vec::new();
+        let mut games = Vec::new();
+        for e in &self.found {
+            let id = e.id();
+            let loaded = e.ok() && s.ext_load.iter().any(|x| x == id);
+            let (values, notes) = if e.ok() { self.settings_of(e, s) } else { (Map::new(), Vec::new()) };
+            let settings: Vec<Value> = e.manifest.settings.iter().map(|d| setting_row(d, values.get(&d.key))).collect();
+            list.push(json!({
+                "id": id,
+                "name": e.manifest.name,
+                "version": e.manifest.version,
+                "author": e.manifest.author,
+                "description": e.manifest.description,
+                "repo": e.manifest.repo,
+                "folder": e.dir.to_string_lossy(),
+                "dev": e.dev,
+                "ok": e.ok(),
+                "loaded": loaded,
+                "problems": e.problems,
+                "notes": notes,
+                "contributes": e.manifest.contributes(),
+                "settings": settings,
+            }));
+            if !loaded {
+                continue;
+            }
+            let rev = self.rev(id);
+            info.insert(
+                id.to_string(),
+                json!({
+                    "name": e.manifest.name,
+                    "version": e.manifest.version,
+                    "dir": file_url(&e.dir),
+                    "settings": values,
+                    "store": self.data.get(id).cloned().unwrap_or_default(),
+                    "rev": rev,
+                }),
+            );
+            if let Some(p) = &e.manifest.page {
+                pages.push(json!({ "key": id, "url": e.url(&p.file), "rev": rev }));
+            }
+            if let Some(f) = &e.manifest.float {
+                let st = s.ext_floats.get(id).cloned().unwrap_or_default();
+                floats.push(json!({
+                    "id": id,
+                    "title": e.manifest.name,
+                    "url": e.url(&f.file),
+                    "open": st.open,
+                    "w": if st.w > 0 { st.w as f64 } else { f.width },
+                    "h": if st.h > 0 { st.h as f64 } else { f.height },
+                    "x": st.x,
+                    "y": st.y,
+                    "tuck": f.tuck,
+                    "tucked": st.tucked,
+                    "edge": st.edge,
+                    "tabX": st.tab_x,
+                    "tabY": st.tab_y,
+                    "rev": rev,
+                }));
+            }
+            for g in &e.manifest.games {
+                let key = game_key(id, &g.id);
+                games.push(json!({
+                    "key": key,
+                    "ext": id,
+                    "id": g.id,
+                    "title": g.title,
+                    "sub": g.sub,
+                    "url": e.url(&g.stage),
+                    "height": g.height,
+                    "color": g.color,
+                    "icon": g.icon,
+                    "best": s.game_best.get(&key).copied().unwrap_or(0),
+                    "rev": rev,
+                }));
+            }
+        }
+        json!({
+            "list": list,
+            "ext": info,
+            "pages": pages,
+            "floats": floats,
+            "games": games,
+            "folder": self.installed_root.to_string_lossy(),
+        })
+    }
+}
+
+/// A setting's row for Settings → Extensions.
+fn setting_row(d: &SettingDecl, value: Option<&Value>) -> Value {
+    json!({
+        "key": d.key,
+        "kind": d.kind,
+        "label": if d.label.is_empty() { d.key.clone() } else { d.label.clone() },
+        "desc": d.desc,
+        "value": value.cloned().unwrap_or_else(|| d.default_value()),
+        "min": d.min,
+        "max": d.max,
+        "step": d.step,
+        "choices": d.choices,
+    })
+}
+
+/// Where a floating window was left (from its window's own report). Sizes are kept in range.
+pub fn set_float_geom(s: &mut AppSettings, id: &str, x: i32, y: i32, w: i32, h: i32) {
+    let st: &mut ExtFloatState = s.ext_floats.entry(id.to_string()).or_default();
+    st.x = x;
+    st.y = y;
+    st.w = w.clamp(160, 1600);
+    st.h = h.clamp(120, 1600);
+}
+
+/// Tucked into an edge tab (or the tab moved), or back out.
+pub fn set_float_tuck(s: &mut AppSettings, id: &str, tucked: bool, edge: i32, tab_x: i32, tab_y: i32) {
+    let st = s.ext_floats.entry(id.to_string()).or_default();
+    st.tucked = tucked;
+    if tucked {
+        st.edge = edge.clamp(0, 1);
+        st.tab_x = tab_x;
+        st.tab_y = tab_y;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!("flux-ext-feature-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let inst = root.join("extensions");
+        let d = inst.join("snake");
+        fs::create_dir_all(&d).unwrap();
+        fs::write(
+            d.join("extension.json"),
+            r#"{ "id": "snake", "name": "Snake", "api": 1,
+                 "page": { "file": "Page.qml", "height": 230, "keyboard": true },
+                 "float": { "file": "Float.qml" },
+                 "games": [ { "id": "classic", "stage": "Snake.qml", "height": 260 } ],
+                 "tiles": [ { "id": "snake", "opens": "page" }, { "id": "search", "opens": "float" } ],
+                 "settings": [ { "key": "speed", "type": "int", "default": 8, "min": 4, "max": 16 } ] }"#,
+        )
+        .unwrap();
+        for f in ["Page.qml", "Float.qml", "Snake.qml"] {
+            fs::write(d.join(f), "import QtQuick\nItem {}").unwrap();
+        }
+        (root.clone(), inst, root.join("data"))
+    }
+
+    #[test]
+    fn only_loaded_extensions_add_pages_games_tiles_and_windows() {
+        let (root, inst, data) = setup("load");
+        let mut s = AppSettings::default();
+        let mut x = Extensions::with_roots(&s, inst, data.clone());
+        assert_eq!(x.found().len(), 1);
+        assert!(x.page_infos(&s).is_empty(), "found but not turned on");
+        assert!(x.set_loaded(&mut s, "snake", true));
+        assert!(!x.set_loaded(&mut s, "snake", true));
+        assert!(!x.set_loaded(&mut s, "nope", true));
+        let pages = x.page_infos(&s);
+        assert_eq!((pages[0].key.as_str(), pages[0].height, pages[0].keyboard), ("snake", 230.0, true));
+        assert!(x.game(&s, "ext:snake/classic").is_some());
+        assert!(x.game(&s, "ext:snake/other").is_none());
+        // the island's own "search" tile wins
+        assert_eq!(x.tiles(&s).iter().map(|t| t.key.as_str()).collect::<Vec<_>>(), ["snake"]);
+        assert!(x.set_float_open(&mut s, "snake", true));
+        assert!(x.float_open(&s, "snake"));
+        // its data: kept, written a moment later, read back next time
+        assert!(x.set_store(&s, "snake", "best", Value::from(12)));
+        assert!(!x.set_store(&s, "snake", "best", Value::from(12)));
+        assert!(x.has_unsaved());
+        assert!(x.flush());
+        let again = Extensions::with_roots(&s, root.join("extensions"), data);
+        assert_eq!(again.store_of("snake").and_then(|d| d.get("best")), Some(&Value::from(12)));
+        // turned off: its window closes, its page goes
+        assert!(x.set_loaded(&mut s, "snake", false));
+        assert!(!x.float_open(&s, "snake"));
+        assert!(x.page_infos(&s).is_empty());
+        assert!(!x.set_store(&s, "snake", "best", Value::from(1)));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn settings_come_from_the_config_file_and_go_back_to_it() {
+        let (root, inst, data) = setup("settings");
+        let mut s = AppSettings::default();
+        let mut x = Extensions::with_roots(&s, inst, data);
+        x.set_loaded(&mut s, "snake", true);
+        let e = x.get("snake").unwrap().clone();
+        assert_eq!(x.settings_of(&e, &s).0.get("speed"), Some(&Value::from(8)));
+        s.plugin_settings.entry("snake".into()).or_default().insert("speed".into(), "fast".into());
+        let (v, notes) = x.settings_of(&e, &s);
+        assert_eq!(v.get("speed"), Some(&Value::from(8)));
+        assert!(notes[0].contains("isn't a whole number"));
+        assert!(x.set_setting(&mut s, "snake", "speed", &Value::from(40)));
+        assert_eq!(s.plugin_settings["snake"]["speed"], "16", "kept in range");
+        assert!(!x.set_setting(&mut s, "snake", "nope", &Value::from(1)));
+        let slice = x.slice(&s);
+        assert_eq!(slice["ext"]["snake"]["settings"]["speed"], 16);
+        assert_eq!(slice["games"][0]["key"], "ext:snake/classic");
+        assert_eq!(slice["pages"][0]["key"], "snake");
+        assert_eq!(slice["list"][0]["loaded"], true);
+        let _ = fs::remove_dir_all(&root);
+    }
+}

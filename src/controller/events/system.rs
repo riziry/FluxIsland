@@ -1,4 +1,4 @@
-//! System events: the config file saved, power, displays, audio / mic, brightness, network, Bluetooth, CPU temperature, privacy (camera / mic), the updater and weather.
+//! System events: the config file saved, an extension's files saved, power, displays, audio / mic, brightness, network, Bluetooth, CPU temperature, privacy (camera / mic), the updater and weather.
 
 use super::*;
 use crate::features::toasts::{ToastAction, ToastEvent, PRI_SYSTEM};
@@ -15,6 +15,7 @@ impl AppController {
         let s = &self.store.s;
         match ev {
             AppEvent::ConfigChanged => self.reload_config(),
+            AppEvent::ExtensionFilesChanged(ids) => self.extension_files_changed(&ids),
             AppEvent::PowerBroadcast => {
                 self.check_battery_events(true);
                 // after a resume the reading can be hours old: refresh soon (once the network is up)

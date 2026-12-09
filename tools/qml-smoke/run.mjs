@@ -30,6 +30,19 @@ const fail = (msg) => { console.error(`qml-smoke: ${msg}`); if (keep) console.er
 // ---- 1. the slices ---------------------------------------------------------------------------
 const appdata = appdataArg || path.join(work, 'appdata');
 fs.mkdirSync(path.join(appdata, 'FluxIsland'), { recursive: true });
+
+// The example extensions (extensions/examples), installed and turned on, so their page, window and
+// game are driven too. (A --appdata folder is a copy: it gets them as well.)
+const exRoot = path.join(repo, 'extensions', 'examples');
+const exIds = fs.existsSync(exRoot) ? fs.readdirSync(exRoot).filter((d) => fs.existsSync(path.join(exRoot, d, 'extension.json'))) : [];
+for (const id of exIds) fs.cpSync(path.join(exRoot, id), path.join(appdata, 'FluxIsland', 'extensions', id), { recursive: true });
+{
+  const sp = path.join(appdata, 'FluxIsland', 'settings.json');
+  let s = {};
+  try { s = JSON.parse(fs.readFileSync(sp, 'utf8').replace(/^﻿/, '')); } catch {}
+  s.ExtLoad = [...new Set([...(s.ExtLoad || []), ...exIds])];
+  fs.writeFileSync(sp, JSON.stringify(s, null, 2));
+}
 const slicesDir = path.join(work, 'slices');
 console.log('qml-smoke: slices from a real controller…');
 const dump = spawnSync('cargo', ['test', '--bin', 'FluxIsland', 'dump_slices_for_qml_sims', '--', '--ignored', '--quiet'], {
@@ -59,7 +72,7 @@ fs.copyFileSync(path.join(here, 'smoke.qml'), path.join(sim, 'smoke.qml'));
 
 const slice = (n) => { try { return fs.readFileSync(path.join(slicesDir, n + '.json'), 'utf8'); } catch { return '({})'; } };
 const names = ['theme', 'settings', 'island', 'activeEvent', 'media', 'timer', 'todos', 'shelf', 'stats', 'ai',
-  'games', 'launcher', 'wallpapers', 'windows', 'lyrics', 'calendar', 'notifications'];
+  'games', 'launcher', 'wallpapers', 'windows', 'lyrics', 'calendar', 'notifications', 'extensions'];
 // The bridge's API (cpp/qt_bridge.h): the slices, the cursor and visualizer properties, its
 // signals, and its invokables (answering like an idle desktop would).
 const mock = `pragma Singleton
@@ -91,6 +104,7 @@ ${names.map((n) => `    property var ${n}: ${slice(n)}`).join('\n')}
     function startWindowDrag(w) {}
     function openContextMenu() {}
     function copyText(t) {}
+    function reloadQml() {}
 }
 `;
 fs.mkdirSync(path.join(sim, 'mock'), { recursive: true });
@@ -114,7 +128,8 @@ if (!qml) fail('qml.exe not found (set QT_DIR to Qt\\6.x\\mingw_64)');
 
 // ---- 4. run it --------------------------------------------------------------------------------
 console.log(`qml-smoke: ${path.relative(repo, path.join(repo, 'qml'))} with ${qml}`);
-const run = spawnSync(qml, [path.join(sim, 'smoke.qml')], {
+// (-I: `import Flux`, the extension SDK, as the app adds it)
+const run = spawnSync(qml, ['-I', path.join(sim, 'qml', 'sdk'), path.join(sim, 'smoke.qml')], {
   cwd: sim,
   env: {
     ...process.env,

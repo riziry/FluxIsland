@@ -118,6 +118,7 @@ impl Config {
                 updated.commands = file_only.commands;
                 updated.command_hotkeys = file_only.command_hotkeys;
                 updated.curves = file_only.curves;
+                updated.plugin_settings = file_only.plugin;
                 *s = updated;
             }
             Err(e) => problems.push(format!("couldn't apply the values: {}", e)),
@@ -190,7 +191,8 @@ impl Config {
         in_place.sort_by(|a, b| (&b.2 .0, b.2 .1).cmp(&(&a.2 .0, a.2 .1)));
         for (path, val, (file, line, end)) in in_place {
             let written = quote_if_needed(val);
-            let name = path.split(':').nth(1).unwrap_or("");
+            // (the last part: `plugin:snake:speed` is written `speed = …` inside its block)
+            let name = path.rsplit(':').next().unwrap_or("");
             load(file, &mut files);
             let lines = &mut files.get_mut(file).unwrap().0;
             let replaced = lines.get(*line).and_then(|l| {
@@ -296,6 +298,8 @@ struct FileOnly {
     curves: std::collections::BTreeMap<String, [f64; 4]>,
     /// every curve the file defines (animations may name one before its line)
     curve_names: std::collections::HashSet<String>,
+    /// `plugin { <extension> { key = value } }`: id → key → the value as written
+    plugin: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
 }
 
 /// A command name the island already uses for something (a hotkey action, a Home tile).
@@ -326,6 +330,26 @@ fn apply_entry(
     let (section, name) = path.split_once(':').unwrap_or(("", path));
     let colors = &mut file_only.colors;
     match section {
+        // an extension's own setting (checked against its manifest when the extension loads: the
+        // config file can name extensions that aren't installed yet)
+        "plugin" => {
+            let Some((ext, key)) = name.split_once(':') else {
+                return Err(format!(
+                    "`{}` needs the extension's name first: plugin {{ <extension> {{ {} = … }} }}",
+                    name, name
+                ));
+            };
+            let ok = |s: &str| {
+                !s.is_empty()
+                    && s.len() <= 32
+                    && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+            };
+            if !ok(ext) || !ok(key) {
+                return Err(format!("`{}:{}` isn't an extension's setting (lower-case letters, digits, - and _)", ext, key));
+            }
+            file_only.plugin.entry(ext.to_string()).or_default().insert(key.to_string(), raw.trim().to_string());
+            Ok(())
+        }
         "commands" => {
             if name.is_empty()
                 || name.len() > 32
@@ -537,6 +561,12 @@ fn snapshot_of(s: &AppSettings) -> HashMap<String, String> {
         let line = s.animations.get(m.name).cloned().unwrap_or_default();
         out.insert(format!("animations:{}", m.name), line);
     }
+    // extensions' settings, as the file has them (Settings → Extensions changes one here)
+    for (ext, keys) in &s.plugin_settings {
+        for (k, v) in keys {
+            out.insert(format!("plugin:{}:{}", ext, k), v.clone());
+        }
+    }
     out
 }
 
@@ -623,6 +653,39 @@ mod tests {
         assert_eq!(s.hidden_pages, vec!["games".to_string(), "ai".to_string()]);
         assert_eq!(s.hotkeys.get("toggle").map(String::as_str), Some("Ctrl+Shift+Space"));
         assert_eq!(s.color_overrides.get("accent").map(String::as_str), Some("#80ff0000"));
+    }
+
+    #[test]
+    fn extensions_and_their_settings_round_trip() {
+        let p = temp_conf(
+            "plugin",
+            "extensions {\n    load = snake, notes\n}\nplugin {\n    snake {\n        speed = 7   # fast\n    }\n    notes:paper = pink\n}\n",
+        );
+        let c = Config::new(p.clone());
+        let mut s = AppSettings::default();
+        let problems = c.load(&mut s);
+        assert!(problems.is_empty(), "{:?}", problems);
+        assert_eq!(s.ext_load, vec!["snake".to_string(), "notes".to_string()]);
+        assert_eq!(s.plugin_settings["snake"]["speed"], "7");
+        assert_eq!(s.plugin_settings["notes"]["paper"], "pink");
+
+        // Settings → Extensions changes one and adds another: written back in their places
+        s.plugin_settings.get_mut("snake").unwrap().insert("speed".into(), "9".into());
+        s.plugin_settings.get_mut("snake").unwrap().insert("walls".into(), "on".into());
+        c.sync(&s);
+        let text = fs::read_to_string(&p).unwrap();
+        assert!(text.contains("        speed = 9   # fast"), "{}", text);
+        let mut again = AppSettings::default();
+        assert!(Config::new(p.clone()).load(&mut again).is_empty());
+        assert_eq!(again.plugin_settings["snake"]["speed"], "9");
+        assert_eq!(again.plugin_settings["snake"]["walls"], "on");
+
+        // a plugin key without its extension, or one level too deep elsewhere
+        let bad = temp_conf("plugin-bad", "plugin {\n    speed = 7\n}\nisland:a:b = 1\n");
+        let problems = Config::new(bad).load(&mut AppSettings::default());
+        assert_eq!(problems.len(), 2, "{:?}", problems);
+        assert!(problems.iter().any(|p| p.contains("extension's name first")), "{:?}", problems);
+        assert!(problems.iter().any(|p| p.contains("needs a section")), "{:?}", problems);
     }
 
     #[test]

@@ -20,6 +20,8 @@ pub const PRI_TRACK: i32 = 40;
 pub enum ToastAction {
     None,
     OpenPage(&'static str),
+    /// An extension's page (by its id), or its floating window when it has no page.
+    OpenExtension(String),
     OpenApp { aumid: String, app: String },
     OpenSettings(&'static str),
     StopAlarm,

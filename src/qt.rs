@@ -36,6 +36,7 @@ pub enum SliceId {
     Lyrics = 14,
     Calendar = 15,
     Notifications = 16,
+    Extensions = 17,
 }
 
 type FluxImageWriteFn = unsafe extern "C" fn(

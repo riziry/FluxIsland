@@ -12,8 +12,10 @@ import QtQuick.Window
 Window {
     id: tabWin
     property var morph: null
-    // what it stands for: "todo" | "ai" (see EdgeTabFace)
+    // what it stands for: "todo" | "ai" | "ext:<id>" (see EdgeTabFace; an extension's names itself)
     property string kind: "todo"
+    property string label: ""
+    property string glyph: ""
     property bool unread: false
     property int edge: 1
     readonly property real faceW: 34
@@ -41,8 +43,8 @@ Window {
     height: faceH
     visible: false
     color: "transparent"
-    objectName: kind === "ai" ? "aiTabWindow" : "todoTabWindow"
-    title: kind === "ai" ? "AI chat tab" : "To-do tab"
+    objectName: kind === "ai" ? "aiTabWindow" : (kind === "todo" ? "todoTabWindow" : "extTabWindow")
+    title: kind === "ai" ? "AI chat tab" : (kind === "todo" ? "To-do tab" : label + " tab")
     // never takes focus: it is a handle, not a place to type
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
     transientParent: null
@@ -132,6 +134,8 @@ Window {
     EdgeTabFace {
         id: face
         kind: tabWin.kind
+        label: tabWin.label
+        glyph: tabWin.glyph
         unread: tabWin.unread
         edge: tabWin.edge
         width: tabWin.faceW + tabWin.peekShown

@@ -103,7 +103,13 @@ impl AppController {
                 return ClickTarget::Elsewhere;
             }
             let root = GetAncestor(hit, GA_ROOT);
-            if OWN_WINDOWS_ELSEWHERE.iter().any(|k| self.shell.live_aux(k) == Some(root)) {
+            // (extensions' floating windows register as "ext:<id>")
+            let ext_window = self
+                .shell
+                .aux_hwnds
+                .iter()
+                .any(|(k, h)| k.starts_with("ext:") && *h == root && self.shell.live_aux(k) == Some(root));
+            if ext_window || OWN_WINDOWS_ELSEWHERE.iter().any(|k| self.shell.live_aux(k) == Some(root)) {
                 ClickTarget::OurWindow
             } else {
                 ClickTarget::Island

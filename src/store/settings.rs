@@ -17,6 +17,28 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// An extension's floating window, as it was left: open or not, where and how big (−1: not placed
+/// yet), and tucked into an edge tab (edge 0 left · 1 right, the tab's place).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct ExtFloatState {
+    pub open: bool,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub tucked: bool,
+    pub edge: i32,
+    pub tab_x: i32,
+    pub tab_y: i32,
+}
+
+impl Default for ExtFloatState {
+    fn default() -> Self {
+        Self { open: false, x: -1, y: -1, w: 0, h: 0, tucked: false, edge: 1, tab_x: -1, tab_y: -1 }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -279,6 +301,22 @@ pub struct AppSettings {
     pub game_best: HashMap<String, i32>,
     #[serde(rename = "ShelfItems", deserialize_with = "null_default")]
     pub shelf_items: Vec<String>,
+
+    /// Extensions that run (their ids; config `extensions:load`). Found but not here: off.
+    #[serde(rename = "ExtLoad", deserialize_with = "null_default")]
+    pub ext_load: Vec<String>,
+    /// Folders with an extension being written (config `extensions:dev`): loaded from there, and
+    /// reloaded as their files change.
+    #[serde(rename = "ExtDev", deserialize_with = "null_default")]
+    pub ext_dev: Vec<String>,
+    /// Each extension's floating window: open or not, where, how big, tucked
+    #[serde(rename = "ExtFloats", deserialize_with = "null_default")]
+    pub ext_floats: HashMap<String, ExtFloatState>,
+    /// Extensions' own settings from the config file's `plugin { <id> { key = value } }` (id →
+    /// key → the value as written). Only the config file sets these, so they aren't kept in
+    /// settings.json; Settings → Extensions writes them there.
+    #[serde(skip)]
+    pub plugin_settings: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
 
     #[serde(rename = "Palette", deserialize_with = "null_default")]
     pub palette: String,
@@ -545,6 +583,10 @@ impl Default for AppSettings {
             shelf_drag_mode: "copy".to_string(),
             game_best: HashMap::new(),
             shelf_items: Vec::new(),
+            ext_load: Vec::new(),
+            ext_dev: Vec::new(),
+            ext_floats: HashMap::new(),
+            plugin_settings: Default::default(),
             palette: "oled".to_string(),
             custom_accent: "#7aa2f7".to_string(),
             custom_accent2: "#bb9af7".to_string(),

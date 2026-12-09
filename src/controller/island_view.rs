@@ -207,24 +207,15 @@ impl AppController {
         } else if self.shell.overlay == "wallpaper" {
             (668.0, 480.0)
         } else if self.shell.expanded {
+            let info = self.pages.get(page);
             let pw = match page {
                 "ai" if self.ai.big() => 628.0,
-                "games" => exp_base_w.max(444.0),
-                _ => exp_base_w,
+                _ => exp_base_w.max(info.map_or(0.0, |p| p.min_width)),
             };
             let page_h = match page {
-                "home" => 222.0,
-                "media" => 212.0,
                 "ai" if self.ai.big() => 530.0,
-                "ai" => 382.0,
-                "timer" => 228.0,
-                "todo" => 270.0,
-                "shelf" => 218.0,
-                "system" => 252.0,
-                "calendar" => 286.0,
-                "notifications" => 262.0,
                 "games" => self.games.height().max(216.0),
-                _ => 222.0,
+                _ => info.map_or(222.0, |p| p.height),
             };
             (pw, page_h + 40.0)
         } else {
@@ -266,7 +257,7 @@ impl AppController {
             .ordered_pages(false)
             .iter()
             .map(|k| {
-                let (lbl, glyph) = label_glyph(k);
+                let (lbl, glyph) = label_glyph(&self.pages, k);
                 // unread notifications: a dot on the dock's bell
                 let badge = if k == "notifications" { self.inbox.unread() } else { 0 };
                 json!({ "key": k, "label": lbl, "glyph": glyph, "badge": badge })
@@ -275,7 +266,7 @@ impl AppController {
 
         let wants_focus = !self.shell.overlay.is_empty()
             || (self.shell.expanded
-                && (self.shell.pinned || matches!(page, "ai" | "todo" | "games" | "calendar")));
+                && (self.shell.pinned || self.pages.get(page).is_some_and(|p| p.keyboard)));
 
         qt::set_slice(
             SliceId::Island,
@@ -383,15 +374,18 @@ impl AppController {
             .iter()
             .filter(|e| !e.done)
             .count();
-        let tiles: Vec<Value> = pages::home_shortcuts(s)
+        let ext_tiles = self.exts.tiles(s);
+        let ext_keys: Vec<String> = ext_tiles.iter().map(|t| t.key.clone()).collect();
+        let tiles: Vec<Value> = pages::home_shortcuts(s, &ext_keys)
             .into_iter()
             .map(|id| {
                 let (glyph, label) = match HOME_SHORTCUT_CATALOG.iter().find(|&&(k, _, _)| k == id) {
-                    Some(&(_, glyph, label)) => (glyph, label.to_string()),
-                    // one of your commands
-                    None => match s.commands.get(&id) {
-                        Some(line) => (pages::command_glyph(line), pages::command_label(&id)),
-                        None => ("search", "Search".to_string()),
+                    Some(&(_, glyph, label)) => (glyph.to_string(), label.to_string()),
+                    // one of your commands, or an extension's tile
+                    None => match (s.commands.get(&id), ext_tiles.iter().find(|t| t.key == id)) {
+                        (Some(line), _) => (pages::command_glyph(line).to_string(), pages::command_label(&id)),
+                        (None, Some(t)) => (t.icon.clone(), t.label.clone()),
+                        (None, None) => ("search".to_string(), "Search".to_string()),
                     },
                 };
                 let caffeine = self.toggles.caffeine();

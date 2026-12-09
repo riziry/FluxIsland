@@ -58,6 +58,57 @@ Item {
                 if (!app.cardMorph.visible) console.error("SMOKE FAIL: the morph surface isn't shown on the To-do page")
             })
         })
+        // the example extensions (run.mjs turns them on): their pages were visited above; built
+        // with their `ext`, through `import Flux`?
+        var find = function(it, test) {
+            if (test(it)) return it
+            var kids = it.children || []
+            for (var i = 0; i < kids.length; ++i) { var r = find(kids[i], test); if (r) return r }
+            return null
+        }
+        add(function() {
+            say("extension page")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "hello-page" })
+        })
+        add(function() {
+            var p = find(app.islandWindow.contentItem, function(it) { return it.taps !== undefined && it.ext !== undefined })
+            if (!p) return false
+            if (!p.ext || p.ext.id !== "hello-page") console.error("SMOKE FAIL: the extension's page has no `ext` (" + p.ext + ")")
+        })
+        // its game on the Games page, a key in, a round over
+        add(function() {
+            say("extension game")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "games" })
+            patch("games", { activeGame: "ext:snake/classic" })
+        })
+        add(function() {
+            var gp = find(app.islandWindow.contentItem, function(it) { return it.extGame !== undefined && it.extItem !== undefined })
+            if (!gp || !gp.extItem) return false
+            var g = gp.extItem
+            if (!g.key({ key: Qt.Key_Right })) console.error("SMOKE FAIL: the extension game didn't take an arrow key")
+            if (g.status !== "Score 0") console.error("SMOKE FAIL: the extension game's status is \"" + g.status + "\"")
+            g.die()
+        })
+        add(function() { patch("games", { activeGame: "" }); Backend.island = Backend.islandClosed })
+        // its floating window: made while it's open, gone when it closes
+        add(function() {
+            say("extension window")
+            var x = Object.assign({}, Backend.extensions)
+            x.floats = (x.floats || []).map(function(f) { return Object.assign({}, f, { open: true }) })
+            Backend.extensions = x
+        })
+        add(function() {
+            if (app.extFloats.count < 1 || !app.extFloats.objectAt(0).item) return false
+        })
+        add(function() {
+            var x = Object.assign({}, Backend.extensions)
+            x.floats = (x.floats || []).map(function(f) { return Object.assign({}, f, { open: false }) })
+            Backend.extensions = x
+        })
+        add(function() {
+            if (app.extFloats.count !== 0) console.error("SMOKE FAIL: the closed extension window is still there")
+        })
+
         ;["launcher", "wallpapers"].forEach(function(ov) {
             add(function() { say("overlay " + ov); Backend.island = Object.assign({}, Backend.islandOpen, { overlay: ov }) })
         })
@@ -100,7 +151,7 @@ Item {
         })
         add(function() { app.settingsLoader.item.searchQuery = "" })
         var secs = ["general", "look", "size", "visibility", "mouse", "motion", "events", "pages", "media",
-                    "tools", "ai", "launcher", "shortcuts", "advanced", "about"]
+                    "tools", "ai", "launcher", "extensions", "shortcuts", "advanced", "about"]
         secs.forEach(function(key) {
             add(function() {
                 var w = app.settingsLoader.item

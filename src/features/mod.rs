@@ -25,13 +25,15 @@
 //! | shelf.rs        | the Shelf's file list (cached: thumbnails are slow)                     |
 //! | windows.rs      | Settings / setup wizard / floating To-do windows                        |
 //! | system.rs       | the System page's stats                                                 |
-//! | pages.rs        | page order, hidden pages, Home shortcuts                                |
+//! | pages.rs        | the page registry (built-in + extensions), order, hidden, Home tiles    |
+//! | extensions.rs   | extensions: found / loaded, their data, windows, reloads, the slice     |
 //! | todos.rs        | to-do list edits and the To-do slice                                    |
 //! | theme.rs        | theme tokens, fonts and the Theme slice                                 |
 
 pub mod ai_chat;
 pub mod calendar;
 pub mod clipboard;
+pub mod extensions;
 pub mod launcher;
 pub mod lyrics;
 pub mod media;

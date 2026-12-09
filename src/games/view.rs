@@ -184,6 +184,7 @@ impl GamesState {
 
         json!({
             "activeGame": self.active_game.clone().unwrap_or_default(),
+            "extRestart": self.ext_restart,
             "pageHeight": self.height(),
             "bestBlocks": if best_blocks > 0 { format!("Best {}", fmt_thousands(best_blocks)) } else { "Play".to_string() },
             "bestSudoku": if best_sd > 0 { format!("Best {}", mmss(best_sd)) } else { "Play".to_string() },

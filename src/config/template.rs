@@ -74,6 +74,19 @@ pub fn render(s: &AppSettings) -> String {
                     out.push_str(&format!("    {} = {}\n", name, quote_if_needed(line)));
                 }
             }
+            "plugin" => {
+                out.push_str("    # One block per extension, with the keys it lists in Settings → Extensions:\n");
+                out.push_str("    #   snake {\n");
+                out.push_str("    #       speed = 7\n");
+                out.push_str("    #   }\n");
+                for (ext, keys) in &s.plugin_settings {
+                    out.push_str(&format!("    {} {{\n", ext));
+                    for (k, v) in keys {
+                        out.push_str(&format!("        {} = {}\n", k, quote_if_needed(v)));
+                    }
+                    out.push_str("    }\n");
+                }
+            }
             "animations" => render_animations(s, &mut out),
             "curves" => {
                 out.push_str("    # Shape one at https://cubic-bezier.com, then use its name in `animations`:

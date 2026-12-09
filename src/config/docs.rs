@@ -61,6 +61,9 @@ pub fn reference() -> String {
             "commands" => {
                 out.push_str("None at first: each line is `name = what to run`. See [Your own commands](#your-own-commands).\n");
             }
+            "plugin" => {
+                out.push_str("None at first: a block per extension, `<extension> { key = value }`, with the keys its manifest lists. See [extensions.md](extensions.md#settings).\n");
+            }
             "animations" => {
                 out.push_str("Nothing set at first: every moment plays as designed. Each line is `name = on|off, pace, curve, style`; see [Animations](#animations).
 

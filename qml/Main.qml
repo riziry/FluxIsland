@@ -1,4 +1,6 @@
 import QtQuick
+import QtQml
+import "components/listsync.js" as ListSync
 
 QtObject {
     id: appRoot
@@ -76,4 +78,27 @@ QtObject {
         active: (Backend.windows.wizardOpen || false)
         source: "WizardWindow.qml"
     }
+
+    // Extensions' floating windows (docs/extensions.md): one window each, made while it's open and
+    // gone when it closes. Kept by the extension's id, so one opening or closing leaves the others be.
+    property var extFloatRows: ListModel {}
+    function syncExtFloats() {
+        var open = ((Backend.extensions || ({})).floats || [])
+            .filter(function(f) { return f.open })
+            .map(function(f) { return { ext: f.id } })
+        ListSync.sync(extFloatRows, open, "ext")
+    }
+    property var extFloatSync: Connections {
+        target: Backend
+        function onExtensionsChanged() { appRoot.syncExtFloats() }
+    }
+    // (named by file: not even compiled until an extension's window first opens)
+    property var extFloats: Instantiator {
+        model: appRoot.extFloatRows
+        delegate: Loader {
+            required property string ext
+            Component.onCompleted: setSource("ExtFloatWindow.qml", { extKey: ext, island: appRoot.islandWindow })
+        }
+    }
+    Component.onCompleted: syncExtFloats()
 }

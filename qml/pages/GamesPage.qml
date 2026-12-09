@@ -13,6 +13,21 @@ Item {
     readonly property var mines: g.mines || ({})
     readonly property var merge: g.merge || ({})
 
+    // An extension's game (docs/extensions.md): its own QML plays it (`extStage` below). This page
+    // gives it the header (its title, its `status` and `detail`), the keys, the pause while you're
+    // not looking, the best score and the game-over card.
+    readonly property bool extGame: activeGame.indexOf("ext:") === 0
+    readonly property var extInfo: {
+        var gs = (Backend.extensions || ({})).games || []
+        for (var i = 0; i < gs.length; ++i)
+            if (gs[i].key === activeGame) return gs[i]
+        return ({})
+    }
+    readonly property Item extItem: extStage.item
+    // "Play again" (the game-over card, the restart button): Rust counts it, the game starts over
+    readonly property int extRestart: g.extRestart || 0
+    onExtRestartChanged: if (extGame && extItem) extItem.restart()
+
     CascadeBeats { id: beats; pageKey: "games"; count: 5; stagger: 40 }
     // the stagger the game cards (pages/games/GameMenu.qml) fade in with
     property alias cascade: beats
@@ -268,6 +283,10 @@ Item {
 
     focus: visible
     Keys.onPressed: function(event) {
+        if (gamesPage.extGame) {
+            if (gamesPage.extItem && gamesPage.extItem.key(event)) event.accepted = true
+            return
+        }
         if (gamesPage.activeGame !== "") {
             Backend.dispatch("game:key", event.key)
             event.accepted = true
@@ -300,6 +319,7 @@ Item {
 
             Text {
                 text: {
+                    if (gamesPage.extGame) return gamesPage.extInfo.title || "Game"
                     if (gamesPage.activeGame === "blocks") return "Blocks"
                     if (gamesPage.activeGame === "sudoku") return "Sudoku"
                     if (gamesPage.activeGame === "mines") return "Mines"
@@ -327,6 +347,7 @@ Item {
                     id: chip1Txt
                     anchors.centerIn: parent
                     text: {
+                        if (gamesPage.extGame) return gamesPage.extItem ? gamesPage.extItem.status : ""
                         if (gamesPage.activeGame === "blocks") return "Level " + (gamesPage.blocks.level || 1)
                         if (gamesPage.activeGame === "sudoku") return gamesPage.sudoku.timeText || "0:00"
                         if (gamesPage.activeGame === "mines") return gamesPage.mines.timeText || "0:00"
@@ -365,6 +386,7 @@ Item {
                         id: chip2Txt
                         anchors.verticalCenter: parent.verticalCenter
                         text: {
+                            if (gamesPage.extGame) return gamesPage.extItem ? gamesPage.extItem.detail : ""
                             if (gamesPage.activeGame === "blocks") return "Best " + (gamesPage.blocks.bestText || "0")
                             if (gamesPage.activeGame === "sudoku") return gamesPage.sudoku.diffLabel || "Easy"
                             if (gamesPage.activeGame === "mines") return (gamesPage.mines.flagsLeft !== undefined ? gamesPage.mines.flagsLeft : 22) + " left"
@@ -400,6 +422,50 @@ Item {
             SudokuStage { id: sudokuStage; page: gamesPage }
             MinesStage { id: minesStage; page: gamesPage }
             MergeStage { id: mergeStage; page: gamesPage }
+
+            // an extension's game: its QML with its `ext`, built again when its files change
+            Loader {
+                id: extStage
+                anchors.fill: parent
+                visible: gamesPage.extGame
+                readonly property string key: gamesPage.extGame ? gamesPage.activeGame : ""
+                readonly property int rev: gamesPage.extInfo.rev || 0
+                function build() {
+                    source = ""
+                    var url = gamesPage.extInfo.url || ""
+                    if (key !== "" && url !== "")
+                        setSource(rev > 0 ? url + "?rev=" + rev : url, { ext: extGameCtx })
+                }
+                // (a moment later: its `ext` first catches up with the game that opened)
+                onKeyChanged: { source = ""; Qt.callLater(build) }
+                onRevChanged: if (item) { source = ""; rebuildSoon.restart() }
+            }
+            // (the old game is let go a moment later: only then can its compiled files be forgotten)
+            Timer {
+                id: rebuildSoon
+                interval: 80
+                onTriggered: {
+                    Backend.reloadQml()
+                    extStage.build()
+                }
+            }
+            ExtContext {
+                id: extGameCtx
+                // "ext:<extension>/<game>" → the extension
+                extId: gamesPage.extGame ? gamesPage.activeGame.slice(4).split("/")[0] : ""
+                onScreen: beats.openHere
+            }
+            // paused while the page isn't the one on screen; the best score kept by the island
+            Binding { target: extStage.item; property: "paused"; value: !beats.openHere; when: extStage.item !== null }
+            Binding { target: extStage.item; property: "best"; value: gamesPage.extInfo.best || 0; when: extStage.item !== null }
+            Connections {
+                target: extStage.item
+                ignoreUnknownSignals: true
+                function onFinished(score, title, subtitle) {
+                    Backend.dispatch("game:extOver", { score: score, title: title, sub: subtitle })
+                }
+            }
+
             GameOverlay { page: gamesPage }
         }
     }

@@ -66,6 +66,8 @@ pub fn nobody_watching() -> bool {
 pub enum AppEvent {
     /// The config file (or a file it sources) was saved.
     ConfigChanged,
+    /// Files changed in these extensions' development folders (their QML is built again).
+    ExtensionFilesChanged(Vec<String>),
     Ipc(Vec<String>),
     HotkeyPressed(i32),
     BounceHotkey,

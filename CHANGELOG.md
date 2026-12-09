@@ -7,6 +7,20 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Added
+
+- **Extensions: your own pages, floating windows and games.** Make the island your own without touching its code, the way you would Hyprland, zsh or Neovim. See [docs/extensions.md](docs/extensions.md).
+  - **What one is:** a folder with an `extension.json` and QML files. It can add a page to the open island, a floating window (dragged, resized, tucked into a screen edge, remembered), games on the Games page, Home tiles, and its own settings.
+  - **Writing one:** its QML uses `import Flux`, the island's own controls, colors and animation under names that stay put, and gets `ext`. Through `ext` it reads its settings, keeps data between runs, and opens its page, window or games. It can also show notes and notifications, and run your commands.
+  - **Starting:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new <id> page|float|game`) makes a working starter and opens its folder. The island reloads it every time you save a file in it.
+  - **Turning them on:** Settings → Extensions, or `extensions { load = … }` in the config file. Their settings go in `plugin { <extension> { key = value } }`. `--ext list` and `--ipc ext …` work from a terminal.
+  - **Examples:** three in `extensions/examples`: a page, a sticky note, and Snake (a game with a page of its own).
+  - **Trust:** extensions run as part of the island, like Neovim or zsh plugins. Each one is off until you turn it on.
+
+### Changed
+
+- **The Games page scrolls sideways** when there are more than four games.
+
 ## [2.13.0] - 2026-12-09
 
 ### Added

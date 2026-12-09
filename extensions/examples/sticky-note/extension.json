@@ -1,0 +1,13 @@
+{
+  "id": "sticky-note",
+  "name": "Sticky note",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Flux Island",
+  "description": "A note that floats on your desktop. Push it against the screen's edge and it tucks into a tab.",
+  "float": { "file": "Note.qml", "width": 280, "height": 260 },
+  "tiles": [ { "id": "note", "label": "Note", "icon": "edit", "opens": "float" } ],
+  "settings": [
+    { "key": "paper", "type": "choice", "label": "Paper", "choices": ["yellow", "pink", "blue", "green"], "default": "yellow" }
+  ]
+}

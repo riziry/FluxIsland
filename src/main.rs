@@ -12,6 +12,7 @@ mod config;
 mod controller;
 mod crash;
 mod dragdrop;
+mod extensions;
 mod features;
 mod games;
 mod gfx;
@@ -115,6 +116,11 @@ fn run() {
                 std::process::exit(1);
             }
         }
+    }
+
+    // 1c. `--ext new|list|path`: extensions from a terminal (extensions/cli.rs)
+    if let Some(pos) = args.iter().position(|a| a.eq_ignore_ascii_case("--ext")) {
+        std::process::exit(extensions::cli::run(&args[pos + 1..]));
     }
 
     // 2. `--ipc <cmd> [args...]`

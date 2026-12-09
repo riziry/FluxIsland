@@ -71,8 +71,14 @@ struct MergeTile {
 }
 
 pub struct GamesState {
-    pub active_game: Option<String>, // None = 4-card menu, Some("blocks"|"sudoku"|"mines"|"merge")
+    /// None = the menu; Some("blocks"|"sudoku"|"mines"|"merge"), or an extension's game
+    /// ("ext:<extension>/<game>": its QML plays it, this only knows it's open)
+    pub active_game: Option<String>,
     overlay: Option<(String, String, String, String)>, // (title, sub, btn_label, action_id)
+    /// an extension's game: the page's height (from its manifest)
+    ext_height: f64,
+    /// bumped to start an extension's game again (its QML watches it and calls `restart()`)
+    ext_restart: u32,
 
     // Blocks
     b_board: [[u8; BW]; BH],
@@ -143,6 +149,8 @@ impl GamesState {
         let now = Instant::now();
         Self {
             active_game: None,
+            ext_height: 240.0,
+            ext_restart: 0,
             overlay: None,
             b_board: [[0; BW]; BH],
             b_type: 1,
@@ -205,8 +213,31 @@ impl GamesState {
             Some("sudoku") => 284.0,
             Some("mines") => 272.0,
             Some("merge") => 330.0,
+            Some(g) if g.starts_with("ext:") => self.ext_height,
             _ => 200.0,
         }
+    }
+
+    /// An extension's game opens (`key`: "ext:<extension>/<game>", `height` from its manifest).
+    pub fn open_external(&mut self, key: &str, height: f64) {
+        self.overlay = None;
+        self.active_game = Some(key.to_string());
+        self.ext_height = height;
+    }
+
+    /// An extension's game ended a round: the best score is kept (higher is better) and the
+    /// game-over card shows. True when it's a new best.
+    pub fn external_over(&mut self, score: i32, title: &str, sub: &str, s: &mut AppSettings) -> bool {
+        let Some(key) = self.active_game.clone().filter(|g| g.starts_with("ext:")) else { return false };
+        let best = s.game_best.get(&key).copied().unwrap_or(0);
+        let record = score > best;
+        if record {
+            s.game_best.insert(key, score);
+        }
+        let sub = if record && score > 0 { format!("{} · new best", sub) } else { sub.to_string() };
+        let title = if title.is_empty() { "Game over" } else { title };
+        self.overlay = Some((title.to_string(), sub, "Play again".to_string(), "restart".to_string()));
+        record
     }
 
     /// Queue a one-shot visual effect for the UI. `power` (0..1) scales shake / flash strength;
@@ -257,6 +288,8 @@ impl GamesState {
         }
         self.active_game = Some(id.to_string());
         match id {
+            // an extension's game playing again: its QML starts over when this goes up
+            g if g.starts_with("ext:") => self.ext_restart = self.ext_restart.wrapping_add(1),
             "blocks" => self.blocks_start(now),
             "sudoku" => self.sudoku_new(sink),
             "mines" => self.mines_new(),
