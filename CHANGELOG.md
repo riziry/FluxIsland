@@ -7,6 +7,8 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-09
+
 ### Added
 
 - **A record beside the artwork on the Media page.** A vinyl record sits half out of the album art, like out of its sleeve, with the artwork as its label.
@@ -466,7 +468,8 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.12.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.13.0...HEAD
+[2.13.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.13.0
 [2.12.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.12.0
 [2.11.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.11.0
 [2.10.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.10.0
