@@ -1,6 +1,6 @@
 //! The notification center: app notifications kept for the Notifications page, newest first,
 //! saved in notifications.json (with each app's icon in notify-icons\, so the list looks the same
-//! after a restart). Reminders from the calendar are kept here too.
+//! after a restart). Reminders from the calendar and notes about overdue to-dos are kept here too.
 //!
 //! Owns the list, what's unread, and which icons the image store has this session. Muted apps
 //! aren't kept; with "show the message text" off only the app's name is (nothing of the message
@@ -24,7 +24,7 @@ use std::sync::Arc;
 pub struct Note {
     #[serde(rename = "Id")]
     pub id: u64,
-    /// "app" | "reminder"
+    /// "app" | "reminder" | "todo"
     #[serde(rename = "Kind")]
     pub kind: String,
     #[serde(rename = "App")]
@@ -193,13 +193,24 @@ impl NotifCenter {
 
     /// Keeps a calendar reminder.
     pub fn record_reminder(&mut self, title: &str, body: &str, s: &AppSettings) -> bool {
+        self.record_own("reminder", "Calendar", title, body, s)
+    }
+
+    /// Keeps a note about overdue to-dos.
+    pub fn record_todo(&mut self, title: &str, body: &str, s: &AppSettings) -> bool {
+        self.record_own("todo", "To-do", title, body, s)
+    }
+
+    /// A note of the island's own (it isn't an app's message, so "show the message text" doesn't
+    /// apply).
+    fn record_own(&mut self, kind: &str, app: &str, title: &str, body: &str, s: &AppSettings) -> bool {
         if !s.notify_history {
             return false;
         }
         self.push(
             Note {
-                kind: "reminder".into(),
-                app: "Calendar".into(),
+                kind: kind.into(),
+                app: app.into(),
                 title: title.to_string(),
                 body: body.to_string(),
                 time: Local::now().timestamp(),
@@ -358,6 +369,25 @@ mod tests {
         assert!(!raw.contains("Secret"));
         s.notify_history = false;
         assert!(!c.record_app("WhatsApp", "", "a", "b", None, &s));
+    }
+
+    #[test]
+    fn the_islands_own_notes_are_kept_whole() {
+        let dir = temp_dir("own");
+        let mut s = AppSettings::default();
+        // (their text is the island's own, not an app's message)
+        s.notify_show_text = false;
+        let mut c = NotifCenter::load_from(dir.clone());
+        assert!(c.record_reminder("Dentist", "Calendar · In 10 min · 15:00", &s));
+        assert!(c.record_todo("pay rent", "Overdue · was due yesterday", &s));
+        let n = &c.notes[0];
+        assert_eq!((n.kind.as_str(), n.app.as_str(), n.title.as_str()), ("todo", "To-do", "pay rent"));
+        assert_eq!(c.notes[1].kind, "reminder");
+        let v = c.slice(&s);
+        assert_eq!(v["items"][0]["kind"], "todo");
+        assert_eq!(v["unread"], 2);
+        s.notify_history = false;
+        assert!(!c.record_todo("x", "y", &s));
     }
 
     #[test]

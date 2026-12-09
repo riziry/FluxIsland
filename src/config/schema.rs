@@ -189,6 +189,7 @@ pub const KEYS: &[Key] = &[
     k!("shelf", "clip_history", "ClipHistory", Bool, "Remember copied text (in memory only)"),
     // todo
     k!("todo", "max", "TodoMax", Int, "Most to-dos the list keeps"),
+    k!("todo", "overdue", "TodoOverdue", Enum(&["off", "once", "daily"]), "A note on the island and the Notifications page when a to-do runs past its date: off | once | daily (again each morning while it's open). A timed one 15 minutes after its time, a whole-day one the morning after (at calendar:day_reminder_hour, or 9:00)"),
     // ai
     k!("ai", "provider", "AiProvider", Str, "claude | gemini | gpt"),
     k!("ai", "method", "AiMethod", Str, "auto | key (API key) | cli (the provider's command-line tool)"),

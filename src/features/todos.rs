@@ -1,10 +1,11 @@
 //! The to-do list: edits (open items stay above done ones), the To-do slice and Home's card. The
 //! list itself lives in the store (todos.json); these functions work on it.
 
+use crate::features::toasts::{ToastAction, ToastEvent, PRI_SYSTEM};
 use crate::store::{due_of, due_string, AppSettings, TodoItem};
 use crate::theme::ThemeTokens;
 use crate::when::{self, fmt_day, fmt_time, Repeat};
-use chrono::{Duration, NaiveDateTime};
+use chrono::{Duration, NaiveDate, NaiveDateTime, NaiveTime};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
@@ -21,6 +22,7 @@ pub fn add(list: &mut Vec<TodoItem>, text: &str, max: i32, now: NaiveDateTime) -
         if w.repeat == Repeat::None {
             item.text = title;
             item.due = due_string(w.date, w.time);
+            item.overdue_noted = noted_if_past(&item.due, now);
         }
     }
     let first_done = list.iter().position(|t| t.done).unwrap_or(list.len());
@@ -47,8 +49,28 @@ pub fn schedule(list: &mut [TodoItem], idx: usize, when_text: &str, now: NaiveDa
             None => return false,
         },
     };
+    // a new date: its "overdue" note can come again
+    it.overdue_noted = noted_if_past(&due, now);
     it.due = due;
     true
+}
+
+/// Whether a due date has passed at `now`: a timed one at its time, a whole day once it's over.
+fn is_past(due: &str, now: NaiveDateTime) -> bool {
+    due_of(due).is_some_and(|(d, t)| match t {
+        Some(t) => d.and_time(t) < now,
+        None => d < now.date(),
+    })
+}
+
+/// A due date that's already past as it's set ("pay rent yesterday") counts as noted today: no
+/// "overdue" note for what was just typed (with `daily`, one comes the next morning).
+fn noted_if_past(due: &str, now: NaiveDateTime) -> String {
+    if is_past(due, now) {
+        now.date().format("%Y-%m-%d").to_string()
+    } else {
+        String::new()
+    }
 }
 
 /// "Today 15:00", "Tomorrow", "Fri 12 Dec", and whether it's overdue / today.
@@ -59,7 +81,7 @@ fn due_label(due: &str, now: NaiveDateTime, clock24: bool) -> (String, &'static 
         Some(t) => format!("{} {}", fmt_day(d, today), fmt_time(t, clock24)),
         None => fmt_day(d, today),
     };
-    let state = if d < today || t.is_some_and(|t| d.and_time(t) < now) {
+    let state = if is_past(due, now) {
         "overdue"
     } else if d == today {
         "today"
@@ -167,6 +189,120 @@ impl Trash {
 
 pub fn open_count(list: &[TodoItem]) -> usize {
     list.iter().filter(|t| !t.done).count()
+}
+
+// ---- overdue -------------------------------------------------------------------------------------
+
+/// `todo_overdue`: no note · one note per due date · one each morning while it's open
+pub const OVERDUE_OFF: i32 = 0;
+pub const OVERDUE_ONCE: i32 = 1;
+pub const OVERDUE_DAILY: i32 = 2;
+
+/// How long a timed to-do's "overdue" note waits after its time: its due-time reminder can still
+/// show up to 15 minutes late (calendar::due_reminders), and the two shouldn't land together.
+const OVERDUE_GRACE_MINS: i64 = 15;
+
+/// The hour of the morning overdue notes go out: the whole-day reminders' hour, else 9:00.
+pub fn overdue_morning(day_reminder_hour: i32) -> NaiveTime {
+    let h = if (0..24).contains(&day_reminder_hour) { day_reminder_hour as u32 } else { 9 };
+    NaiveTime::from_hms_opt(h, 0, 0).unwrap_or(NaiveTime::MIN)
+}
+
+/// Open to-dos whose "overdue" note is due at `now`. The first once it has run past its date (a
+/// timed one 15 minutes after its time, a whole-day one at `morning` the day after); with
+/// `OVERDUE_DAILY`, another each morning after that while it stays open.
+pub fn overdue_notes_due(list: &[TodoItem], now: NaiveDateTime, mode: i32, morning: NaiveTime) -> Vec<usize> {
+    if mode <= OVERDUE_OFF {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (i, t) in list.iter().enumerate() {
+        if t.done {
+            continue;
+        }
+        let Some((d, time)) = due_of(&t.due) else { continue };
+        let first = match time {
+            Some(tm) => d.and_time(tm) + Duration::minutes(OVERDUE_GRACE_MINS),
+            None => (d + Duration::days(1)).and_time(morning),
+        };
+        if now < first {
+            continue;
+        }
+        let due_now = match NaiveDate::parse_from_str(&t.overdue_noted, "%Y-%m-%d") {
+            Err(_) => true,
+            Ok(_) if mode == OVERDUE_ONCE => false,
+            Ok(last) => last < now.date() && now.time() >= morning,
+        };
+        if due_now {
+            out.push(i);
+        }
+    }
+    out
+}
+
+/// Remembers that `idxs` had their note today.
+pub fn mark_overdue_noted(list: &mut [TodoItem], idxs: &[usize], today: NaiveDate) {
+    let day = today.format("%Y-%m-%d").to_string();
+    for &i in idxs {
+        if let Some(t) = list.get_mut(i) {
+            t.overdue_noted = day.clone();
+        }
+    }
+}
+
+/// One note about overdue to-dos (several at once make one note, not a stack of them).
+#[derive(Debug, PartialEq)]
+pub struct OverdueNote {
+    /// one to-do: its own (a newer note for it replaces this one on the island)
+    pub key: String,
+    pub title: String,
+    pub body: String,
+}
+
+/// "Overdue · was due yesterday" for one, "pay rent, call bank + 2 more" for several.
+pub fn overdue_note(list: &[TodoItem], idxs: &[usize], now: NaiveDateTime, clock24: bool) -> Option<OverdueNote> {
+    let items: Vec<&TodoItem> = idxs.iter().filter_map(|&i| list.get(i)).collect();
+    match items.as_slice() {
+        [] => None,
+        [t] => {
+            let today = now.date();
+            let when = match due_of(&t.due) {
+                Some((d, Some(tm))) if d == today => format!("at {}", fmt_time(tm, clock24)),
+                Some((d, tm)) => {
+                    let day = if d == today - Duration::days(1) { "yesterday".to_string() } else { fmt_day(d, today) };
+                    match tm {
+                        Some(tm) => format!("{} {}", day, fmt_time(tm, clock24)),
+                        None => day,
+                    }
+                }
+                None => String::new(),
+            };
+            Some(OverdueNote {
+                key: format!("overdue:t{}", t.created),
+                title: t.text.clone(),
+                body: format!("Overdue · was due {}", when),
+            })
+        }
+        many => {
+            let shown = if many.len() > 3 { 2 } else { many.len() };
+            let mut body = many[..shown].iter().map(|t| t.text.as_str()).collect::<Vec<_>>().join(", ");
+            if many.len() > shown {
+                body += &format!(" + {} more", many.len() - shown);
+            }
+            Some(OverdueNote { key: "overdue".to_string(), title: format!("{} to-dos overdue", many.len()), body })
+        }
+    }
+}
+
+/// The note on the island (red, like an overdue to-do on the page); clicking it opens the list.
+pub fn overdue_toast(note: &OverdueNote, s: &AppSettings, red: String) -> ToastEvent {
+    ToastEvent::system(note.key.clone(), PRI_SYSTEM, (s.system_ms.max(1500) as u64 * 2).max(6000))
+        .queueable()
+        .glyph("\u{E9D5}")
+        .accent(red)
+        .title(note.title.clone())
+        .subtitle(note.body.clone())
+        .on_click(ToastAction::OpenPage("todo"))
 }
 
 /// The To-do slice.
@@ -326,5 +462,76 @@ mod tests {
         assert_eq!(due_label("2026-12-05", now(), true).1, "overdue");
         let v = slice(&l, &AppSettings::default(), now());
         assert_eq!(v["items"][0]["due"], "Today");
+    }
+
+    fn at(day: u32, h: u32, m: u32) -> NaiveDateTime {
+        chrono::NaiveDate::from_ymd_opt(2026, 12, day).unwrap().and_hms_opt(h, m, 0).unwrap()
+    }
+
+    #[test]
+    fn overdue_notes_come_once_or_each_morning() {
+        let morning = overdue_morning(9);
+        let mut l = vec![TodoItem::new("call bank".into()), TodoItem::new("pay rent".into()), TodoItem::new("no date".into())];
+        l[0].due = "2026-12-06 15:00".into();
+        l[1].due = "2026-12-06".into();
+        // a timed one waits 15 minutes past its time (its reminder's window), a whole-day one for
+        // the next morning
+        assert!(overdue_notes_due(&l, at(6, 15, 14), OVERDUE_ONCE, morning).is_empty());
+        assert_eq!(overdue_notes_due(&l, at(6, 15, 15), OVERDUE_ONCE, morning), [0]);
+        mark_overdue_noted(&mut l, &[0], at(6, 15, 15).date());
+        assert!(overdue_notes_due(&l, at(7, 8, 59), OVERDUE_ONCE, morning).is_empty());
+        assert_eq!(overdue_notes_due(&l, at(7, 9, 0), OVERDUE_ONCE, morning), [1]);
+        mark_overdue_noted(&mut l, &[1], at(7, 9, 0).date());
+        // once: never again (a PC that was off for days too); daily: each morning after
+        assert!(overdue_notes_due(&l, at(20, 10, 0), OVERDUE_ONCE, morning).is_empty());
+        // (the timed one had its first note the day before, the whole-day one this morning)
+        assert_eq!(overdue_notes_due(&l, at(7, 23, 0), OVERDUE_DAILY, morning), [0]);
+        mark_overdue_noted(&mut l, &[0], at(7, 23, 0).date());
+        assert!(overdue_notes_due(&l, at(8, 8, 59), OVERDUE_DAILY, morning).is_empty());
+        assert_eq!(overdue_notes_due(&l, at(8, 9, 0), OVERDUE_DAILY, morning), [0, 1]);
+        assert!(overdue_notes_due(&l, at(8, 9, 0), OVERDUE_OFF, morning).is_empty());
+        // done ones never
+        l[0].done = true;
+        assert_eq!(overdue_notes_due(&l, at(8, 9, 0), OVERDUE_DAILY, morning), [1]);
+        // a new date starts over
+        assert!(schedule(&mut l, 1, "tomorrow", at(9, 10, 0)));
+        assert_eq!((l[1].due.as_str(), l[1].overdue_noted.as_str()), ("2026-12-10", ""));
+        assert!(overdue_notes_due(&l, at(10, 23, 0), OVERDUE_ONCE, morning).is_empty());
+        assert_eq!(overdue_notes_due(&l, at(11, 9, 0), OVERDUE_ONCE, morning), [1]);
+        // a date already past as it's set is no news: no note for it (daily: from the next morning)
+        assert!(schedule(&mut l, 1, "today 8am", at(11, 10, 0)));
+        assert_eq!(l[1].overdue_noted, "2026-12-11");
+        assert!(overdue_notes_due(&l, at(11, 10, 1), OVERDUE_DAILY, morning).is_empty());
+        assert_eq!(overdue_notes_due(&l, at(12, 9, 0), OVERDUE_DAILY, morning), [1]);
+        // the morning hour falls back to 9:00 when whole-day reminders are off
+        assert_eq!(overdue_morning(-1), overdue_morning(9));
+        assert_eq!(overdue_morning(7), NaiveTime::from_hms_opt(7, 0, 0).unwrap());
+    }
+
+    #[test]
+    fn overdue_notes_read_well() {
+        let mut l: Vec<TodoItem> = ["call bank", "pay rent", "book dentist", "renew passport", "water plants"]
+            .iter()
+            .map(|t| TodoItem::new(t.to_string()))
+            .collect();
+        l[0].due = "2026-12-09 15:00".into();
+        l[1].due = "2026-12-08".into();
+        l[2].due = "2026-12-08 14:30".into();
+        l[3].due = "2026-12-01".into();
+        let now = at(9, 16, 0);
+        let one = |i: usize| overdue_note(&l, &[i], now, true).unwrap();
+        assert_eq!(one(0).body, "Overdue · was due at 15:00");
+        assert_eq!(one(1).body, "Overdue · was due yesterday");
+        assert_eq!(one(2).body, "Overdue · was due yesterday 14:30");
+        assert_eq!(one(3).body, "Overdue · was due Tue 1 Dec");
+        assert_eq!((one(0).title.as_str(), one(0).key.as_str()), ("call bank", format!("overdue:t{}", l[0].created).as_str()));
+        let two = overdue_note(&l, &[0, 1], now, true).unwrap();
+        assert_eq!((two.key.as_str(), two.title.as_str(), two.body.as_str()), ("overdue", "2 to-dos overdue", "call bank, pay rent"));
+        assert_eq!(overdue_note(&l, &[0, 1, 2], now, true).unwrap().body, "call bank, pay rent, book dentist");
+        assert_eq!(overdue_note(&l, &[0, 1, 2, 3, 4], now, true).unwrap().body, "call bank, pay rent + 3 more");
+        assert!(overdue_note(&l, &[], now, true).is_none());
+        let toast = overdue_toast(&two, &AppSettings::default(), "#ff453a".into());
+        assert!(matches!(toast.click_action, ToastAction::OpenPage("todo")));
+        assert!(toast.queueable);
     }
 }

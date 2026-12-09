@@ -7,6 +7,10 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Added
+
+- **Overdue to-dos tell you.** When a to-do with a date runs past it, a note shows on the island and stays on the Notifications page (in red, like the to-do on the list). Clicking it opens the To-do list. A timed to-do gets its note 15 minutes after its time, so it doesn't land on top of its reminder. A whole-day one gets it the morning after, at the hour set for whole-day reminders (9:00 if those are off). Several at once make one note ("3 to-dos overdue"). Settings → Tools → *Overdue to-dos*: **Off**, **Once** (the default; once per due date, so a new date brings a new note) or **Daily** (again each morning until it's done). Config: `todo:overdue = off | once | daily`. A date that has already passed when you set it doesn't bring a note.
+
 ### Changed
 
 - **The island costs less while it waits.** Measured on a Wi-Fi laptop with a 100 Hz screen, an idle island took about 2 % of a CPU core and woke its threads about 850 times a second. It also started a hidden `netsh` every 3 seconds to read the Wi-Fi name, which on recent Windows 11 says nothing without location access. Now:

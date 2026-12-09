@@ -103,7 +103,8 @@ impl AppController {
     }
 
     /// Once a minute: reminders that are due go on the island (and into the notification center),
-    /// and a new day moves the page and the to-dos' "Today" / "Tomorrow" along.
+    /// so do to-dos that ran past their date, and a new day moves the page and the to-dos'
+    /// "Today" / "Tomorrow" along.
     pub(crate) fn check_reminders(&mut self) {
         let now = chrono::Local::now().naive_local();
         if self.calendar.roll_day(now.date()) {
@@ -114,32 +115,39 @@ impl AppController {
             self.push_calendar();
         }
         let due = calendar::due_reminders(now, &self.store.schedule, &self.store.todos, &self.store.s);
-        if due.is_empty() {
-            return;
+        let mut noted = false;
+        if !due.is_empty() {
+            let keys: Vec<String> = due.iter().map(|r| r.key.clone()).collect();
+            calendar::mark_reminded(&mut self.store.schedule, &keys, now.date());
+            self.store.save_schedule();
+            for r in &due {
+                let toast = calendar::reminder_toast(r, now, &self.store.s, self.accent());
+                self.inbox.record_reminder(&toast.title, &toast.subtitle, &self.store.s);
+                self.post_toast(toast);
+            }
+            noted = true;
         }
-        let keys: Vec<String> = due.iter().map(|r| r.key.clone()).collect();
-        calendar::mark_reminded(&mut self.store.schedule, &keys, now.date());
-        self.store.save_schedule();
-        for r in &due {
-            let toast = calendar::reminder_toast(r, now, &self.store.s, self.accent());
-            self.inbox.record_reminder(&toast.title, &toast.subtitle, &self.store.s);
-            self.post_toast(toast);
+        noted |= self.note_overdue_todos(now);
+        if noted {
+            self.push_notifications();
+            self.push_island();
         }
-        self.push_notifications();
-        self.push_island();
     }
 
     pub(super) fn act_notifications(&mut self, action: &str, payload: Value) {
         let changed = match action {
-            // a click on one: its app comes to the front (a reminder opens the calendar)
+            // a click on one: its app comes to the front (a reminder opens the calendar, an
+            // overdue to-do the list)
             "notif:open" => {
                 let id = val_i64(&payload, -1).max(0) as u64;
                 let Some(n) = self.inbox.get(id).cloned() else { return };
-                if n.kind == "reminder" {
-                    self.expand(Some("calendar"), true);
-                } else {
-                    self.collapse();
-                    open_notification_app(&n.aumid, &n.app, &self.launcher.apps().aumid_names, std::process::id());
+                match n.kind.as_str() {
+                    "reminder" => self.expand(Some("calendar"), true),
+                    "todo" => self.expand(Some("todo"), true),
+                    _ => {
+                        self.collapse();
+                        open_notification_app(&n.aumid, &n.app, &self.launcher.apps().aumid_names, std::process::id());
+                    }
                 }
                 self.inbox.mark_read()
             }

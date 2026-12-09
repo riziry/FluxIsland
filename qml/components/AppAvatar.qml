@@ -2,12 +2,15 @@ import QtQuick
 
 // An app's picture beside one of its notifications: its icon when Windows gave one, else its
 // initial on a soft colour of its own (the same app always gets the same colour, so a list is easy
-// to scan). `glyph` shows a symbol instead (a calendar reminder: "calendar", in the accent).
+// to scan). `glyph` shows a symbol instead (a calendar reminder: "calendar", in the accent; an
+// overdue to-do: "todo", in red via `glyphColor` / `glyphFill`).
 Item {
     id: av
     property string app: ""
     property string iconUrl: ""
     property string glyph: ""
+    property color glyphColor: Backend.theme.accent || "#0a84ff"
+    property color glyphFill: Backend.theme.accentSoft || "#2e0a84ff"
     property real radius: Math.round(width * 0.3)
     implicitWidth: 32
     implicitHeight: 32
@@ -31,7 +34,7 @@ Item {
         anchors.fill: parent
         radius: av.radius
         color: av.hasIcon ? (Backend.theme.raised || "#17171b")
-            : av.hasGlyph ? (Backend.theme.accentSoft || "#2e0a84ff")
+            : av.hasGlyph ? av.glyphFill
             : Qt.rgba(av.tone.r, av.tone.g, av.tone.b, 0.2)
         border.width: 1
         border.color: av.hasIcon || av.hasGlyph ? "#18ffffff" : Qt.rgba(av.tone.r, av.tone.g, av.tone.b, 0.38)
@@ -50,7 +53,7 @@ Item {
             visible: av.hasGlyph && !av.hasIcon
             glyph: av.glyph
             iconSize: Math.round(av.height * 0.44)
-            iconColor: Backend.theme.accent || "#0a84ff"
+            iconColor: av.glyphColor
         }
     }
     RoundedImage {

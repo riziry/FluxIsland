@@ -589,6 +589,7 @@ To-do page.
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `max` | whole number | `20` | Most to-dos the list keeps |
+| `overdue` | `off` · `once` · `daily` | `once` | A note on the island and the Notifications page when a to-do runs past its date: off \| once \| daily (again each morning while it's open). A timed one 15 minutes after its time, a whole-day one the morning after (at calendar:day_reminder_hour, or 9:00) |
 
 ### `ai`
 

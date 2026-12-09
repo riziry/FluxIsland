@@ -91,6 +91,22 @@ impl AppController {
         }
     }
 
+    /// To-dos that ran past their date: one note on the island and in the notification center
+    /// (several at once share it). Run once a minute with the reminders; true when the
+    /// notification center changed (publishing is the caller's).
+    pub(crate) fn note_overdue_todos(&mut self, now: chrono::NaiveDateTime) -> bool {
+        let s = &self.store.s;
+        let morning = todos::overdue_morning(s.cal_day_reminder_hour);
+        let idxs = todos::overdue_notes_due(&self.store.todos, now, s.todo_overdue, morning);
+        let Some(note) = todos::overdue_note(&self.store.todos, &idxs, now, s.clock_24h) else { return false };
+        todos::mark_overdue_noted(&mut self.store.todos, &idxs, now.date());
+        self.store.save_todos();
+        let kept = self.inbox.record_todo(&note.title, &note.body, &self.store.s);
+        let toast = todos::overdue_toast(&note, &self.store.s, self.tokens().red.to_qml());
+        self.post_toast(toast);
+        kept
+    }
+
     fn set_todo_float(&mut self, on: bool) {
         if on != self.store.s.todo_float {
             self.store.s.todo_float = on;

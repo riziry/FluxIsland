@@ -114,6 +114,20 @@ ColumnLayout {
                 onMoved: function(v) { win.setField("TodoMax", Math.round(v)) }
             }
         }
+        SettingRow {
+            id: overdueRow
+            readonly property int mode: s.TodoOverdue !== undefined ? s.TodoOverdue : 1
+            title: "Overdue to-dos"
+            desc: mode === 0 ? "A to-do past its date is only marked red on the list."
+                : mode === 1 ? "A note on the island and in Notifications once a to-do runs past its date."
+                : "A note once a to-do runs past its date, and again each morning until it's done."
+            SegmentedControl {
+                model: ["Off", "Once", "Daily"]
+                segWidth: 56
+                currentIndex: overdueRow.mode
+                onSelected: function(i) { win.setField("TodoOverdue", i) }
+            }
+        }
     }
 
     SettingCard {

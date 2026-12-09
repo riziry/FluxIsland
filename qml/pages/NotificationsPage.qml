@@ -3,8 +3,9 @@ import QtQuick.Layouts
 import "../components"
 import "../components/listsync.js" as ListSync
 
-// The notification center: app notifications (and calendar reminders) the island kept, newest
-// first, under the day they came in. Click one to bring its app to the front; × removes it and
+// The notification center: app notifications (and calendar reminders, overdue to-dos) the island
+// kept, newest first, under the day they came in. Click one to bring its app to the front (a
+// reminder opens the Calendar, a to-do the list); × removes it and
 // Clear all removes them all (they leave one after another). A message too long for its line
 // opens with the chevron, which also offers to clear everything from that app. Whatever was on
 // screen for a moment counts as read (the dock's dot and Home's count go).
@@ -260,6 +261,7 @@ Item {
                 delegate: Item {
                     id: row
                     readonly property bool reminder: model.kind === "reminder"
+                    readonly property bool todo: model.kind === "todo"
                     readonly property bool unread: !(model.read || false)
                     readonly property bool hovered: rowHover.hovered
                     property bool expanded: false
@@ -335,7 +337,10 @@ Item {
                             radius: 9
                             app: model.app || ""
                             iconUrl: model.iconUrl || ""
-                            glyph: row.reminder ? "calendar" : ""
+                            glyph: row.reminder ? "calendar" : (row.todo ? "todo" : "")
+                            // overdue: red, like the to-do itself on the To-do page
+                            glyphColor: row.todo ? (Backend.theme.red || "#ff453a") : (Backend.theme.accent || "#0a84ff")
+                            glyphFill: row.todo ? (Backend.theme.redSoft || "#2eff453a") : (Backend.theme.accentSoft || "#2e0a84ff")
                         }
 
                         ColumnLayout {

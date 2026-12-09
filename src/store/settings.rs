@@ -258,6 +258,10 @@ pub struct AppSettings {
 
     #[serde(rename = "TodoMax")]
     pub todo_max: i32,
+    /// A note (island + Notifications page) when a dated to-do runs past its date: 0 off · 1 once
+    /// · 2 daily (again each morning while it's open)
+    #[serde(rename = "TodoOverdue")]
+    pub todo_overdue: i32,
     #[serde(rename = "ShelfMax")]
     pub shelf_max: i32,
     #[serde(rename = "ShelfKeepAfterDrag")]
@@ -529,6 +533,7 @@ impl Default for AppSettings {
             weather_fahrenheit: false,
             clip_history: true,
             todo_max: 20,
+            todo_overdue: 1,
             shelf_max: 30,
             shelf_keep_after_drag: false,
             shelf_copy_on_drag: false,
@@ -640,6 +645,7 @@ impl AppSettings {
         self.cal_week_start = self.cal_week_start.clamp(0, 1);
         self.cal_view = self.cal_view.clamp(0, 1);
         self.notify_history_max = self.notify_history_max.clamp(10, 1000);
+        self.todo_overdue = self.todo_overdue.clamp(0, 2);
         crate::motion::normalize(&mut self.animations);
         self.focus_mins = self.focus_mins.clamp(1, 180);
         self.break_mins = self.break_mins.clamp(1, 60);

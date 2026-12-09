@@ -15,16 +15,15 @@ pub struct TodoItem {
     /// Calendar page and reminds you (see `schedule::due_of`).
     #[serde(rename = "Due", deserialize_with = "null_default", skip_serializing_if = "String::is_empty")]
     pub due: String,
+    /// The day the last "overdue" note for it went out ("2026-12-09"; empty: none yet for this
+    /// due date). A new due date clears it (see `features::todos::overdue_notes_due`).
+    #[serde(rename = "OverdueNoted", deserialize_with = "null_default", skip_serializing_if = "String::is_empty")]
+    pub overdue_noted: String,
 }
 
 impl Default for TodoItem {
     fn default() -> Self {
-        Self {
-            text: String::new(),
-            done: false,
-            created: dotnet_now_ticks(),
-            due: String::new(),
-        }
+        Self::new(String::new())
     }
 }
 
@@ -45,6 +44,7 @@ impl TodoItem {
             done: false,
             created: dotnet_now_ticks(),
             due: String::new(),
+            overdue_noted: String::new(),
         }
     }
 
