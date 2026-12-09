@@ -48,7 +48,12 @@ Item {
         case "\uE721": case "search":
             return { d: "M17 11A6 6 0 1 1 5 11A6 6 0 1 1 17 11ZM15.5 15.5L20.5 20.5", filled: false }
         case "\u2615": case "caffeine":
-            return { d: "M4 9H16V15A5 5 0 0 1 11 20H9A5 5 0 0 1 4 15ZM16 10H18.5A2.5 2.5 0 0 1 18.5 15H16M7.5 3.5V6M11.5 3.5V6", filled: false }
+            return { d: "M5 9.5H16.5V14.5A4.5 4.5 0 0 1 12 19H9.5A4.5 4.5 0 0 1 5 14.5ZM16.5 11H18A2.5 2.5 0 0 1 18 16H16.5M8.5 7.2Q6.5 5.9 8.5 4.6T8.5 2M12.75 7.2Q10.75 5.9 12.75 4.6T12.75 2", filled: false }
+        // the caffeine mug in two parts, so the steam can rise on its own (Home's status chip)
+        case "mug":
+            return { d: "M5 9.5H16.5V14.5A4.5 4.5 0 0 1 12 19H9.5A4.5 4.5 0 0 1 5 14.5ZM16.5 11H18A2.5 2.5 0 0 1 18 16H16.5", filled: false }
+        case "steam":
+            return { d: "M8.5 7.2Q6.5 5.9 8.5 4.6T8.5 2M12.75 7.2Q10.75 5.9 12.75 4.6T12.75 2", filled: false }
         case "\uE91B": case "walls": case "wallpaper":
             return { d: "M4 5H20A1.5 1.5 0 0 1 21.5 6.5V17.5A1.5 1.5 0 0 1 20 19H4A1.5 1.5 0 0 1 2.5 17.5V6.5A1.5 1.5 0 0 1 4 5ZM8.5 10A1.5 1.5 0 1 1 8.5 9.99M21 15.5L16 11L6.5 19", filled: false }
         case "\uE713": case "settings":

@@ -156,6 +156,10 @@ pub struct AppSettings {
 
     #[serde(rename = "Waveform")]
     pub waveform: i32,
+    /// A record half out of the artwork on the Media page: 0 off · 1 still · 2 turns while a song
+    /// plays (only while the page is on screen)
+    #[serde(rename = "MediaVinyl")]
+    pub media_vinyl: i32,
     #[serde(rename = "AmbientMedia")]
     pub ambient_media: bool,
 
@@ -492,6 +496,7 @@ impl Default for AppSettings {
             invert_swipe: false,
             loop_pages: true,
             waveform: 1,
+            media_vinyl: 2,
             ambient_media: true,
             osd_ms: 1600,
             system_ms: 3500,
@@ -646,6 +651,7 @@ impl AppSettings {
         self.cal_view = self.cal_view.clamp(0, 1);
         self.notify_history_max = self.notify_history_max.clamp(10, 1000);
         self.todo_overdue = self.todo_overdue.clamp(0, 2);
+        self.media_vinyl = self.media_vinyl.clamp(0, 2);
         crate::motion::normalize(&mut self.animations);
         self.focus_mins = self.focus_mins.clamp(1, 180);
         self.break_mins = self.break_mins.clamp(1, 60);

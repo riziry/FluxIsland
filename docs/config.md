@@ -477,6 +477,7 @@ Music on the island.
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `bars` | `full` · `light` · `off` | `light` | Sound bars while music plays: full \| light \| off |
+| `vinyl` | `off` · `still` · `spin` | `spin` | A record half out of the artwork on the Media page, like out of its sleeve: off \| still \| spin (turns while a song plays, only while the page is open; the island then redraws every frame) |
 | `glow` | `true` · `false` | `false` | The island glows in the colors of the album art |
 | `ambient` | `true` · `false` | `true` | Blurred artwork behind the Media page |
 | `lyrics` | `true` · `false` | `false` | Synced lyrics from LRCLIB (sends title, artist, length) |

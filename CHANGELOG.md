@@ -7,6 +7,27 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Added
+
+- **A record beside the artwork on the Media page.** A vinyl record sits half out of the album art, like out of its sleeve, with the artwork as its label.
+  - It rolls out when a song plays and slides partway back in when you pause, and the title and artist move along with it. With no song it's put away.
+  - A new song: the record dips back into the sleeve and comes out with the new label.
+  - While a song plays it turns, and when you pause it coasts to a stop. It turns only while the Media page is open; the island then redraws every frame, as it does for any animation.
+  - Click it to play or pause, like the artwork.
+  - Settings → Media → *Record beside the artwork*: **Off**, **Still** or **Spin** (the default). Config: `media:vinyl = off | still | spin`. With song animations off (`animations` → `track`) it doesn't roll or turn.
+
+### Changed
+
+- **Caffeine and Do Not Disturb on Home look and move better.** The marks beside the battery are now small round chips, centered with the battery instead of sitting high, with a redrawn mug.
+  - Each grows in as it turns on and shrinks away as it turns off, and the battery glides over instead of jumping.
+  - As it arrives (and when you point at it), the mug's steam rises and the moon rocks once.
+  - Click one to turn it off.
+
+### Fixed
+
+- **A click in Settings closes the open island**, like a click anywhere else. The same goes for the setup and the floating To-do and AI chat. Clicks on any of the island's own windows used to count as on the island, so it stayed open. The window you click keeps the focus; the island doesn't hand it back to the app from before. Its right-click menu and a folder picker opened from it still keep it open.
+- **The Media page's top row fits again with a long player name.** With "Mozilla Firefox · 2 players" and the lyrics timing showing, the sound bars were pushed off the edge. The player name now ends in "…" when space runs short.
+
 ## [2.12.0] - 2026-12-09
 
 ### Added

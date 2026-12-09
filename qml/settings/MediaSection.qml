@@ -12,7 +12,7 @@ ColumnLayout {
     readonly property real delay: s.LyricsDelay || 0
     readonly property int bars: s.Waveform !== undefined ? s.Waveform : 1
     // open, or matching a search (the Settings window's SectionSlot shows it by this)
-    readonly property bool shown: win.showSec("media", "media music song playing bars waveform visualizer equalizer glow album art artwork cover ambient lyrics lrclib words karaoke timing delay bluetooth title artist name closed pill track bubble timer")
+    readonly property bool shown: win.showSec("media", "media music song playing bars waveform visualizer equalizer glow album art artwork cover vinyl record disc spin turntable ambient lyrics lrclib words karaoke timing delay bluetooth title artist name closed pill track bubble timer")
     visible: shown
     Layout.fillWidth: true
     spacing: 14
@@ -36,6 +36,22 @@ ColumnLayout {
                 segWidth: 66
                 currentIndex: bars
                 onSelected: function(i) { win.setField("Waveform", i) }
+            }
+        }
+        SettingRow {
+            id: vinylRow
+            readonly property int mode: s.MediaVinyl !== undefined ? s.MediaVinyl : 2
+            title: "Record beside the artwork"
+            desc: [
+                "Just the artwork on the Media page.",
+                "A record half out of the artwork, like out of its sleeve. It stays still.",
+                "A record half out of the artwork, turning while a song plays."
+            ][mode] || ""
+            SegmentedControl {
+                model: ["Off", "Still", "Spin"]
+                segWidth: 56
+                currentIndex: vinylRow.mode
+                onSelected: function(i) { win.setField("MediaVinyl", i) }
             }
         }
         SettingRow {

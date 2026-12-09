@@ -3,9 +3,11 @@
 use super::*;
 use crate::features::clipboard::{copied_summary, copied_toast};
 use chrono::Local;
-use windows::Win32::Foundation::{POINT, RECT};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, GetWindowThreadProcessId, WindowFromPoint};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetAncestor, GetWindowRect, GetWindowThreadProcessId, WindowFromPoint, GA_ROOT,
+};
 
 impl AppController {
     pub(super) fn on_input_event(&mut self, ev: AppEvent) {
@@ -43,8 +45,18 @@ impl AppController {
                 }
             }
             AppEvent::OutsideMouseDown { x, y } => {
-                if self.shell.is_open() && !self.shell.island_hwnd.0.is_null() && self.is_outside_click(x, y) {
-                    self.collapse();
+                if self.shell.is_open() && !self.shell.island_hwnd.0.is_null() {
+                    match self.click_target(x, y) {
+                        ClickTarget::Island => {}
+                        ClickTarget::Elsewhere => self.collapse(),
+                        // Settings, the setup or a floating window: the island closes as for any
+                        // other window, and the window clicked keeps the focus it's taking (the
+                        // app from before the island doesn't get it back)
+                        ClickTarget::OurWindow => {
+                            self.shell.prev_foreground = HWND::default();
+                            self.collapse();
+                        }
+                    }
                 }
             }
             AppEvent::WindowTopologyChanged => self.update_topology(),
@@ -60,23 +72,17 @@ impl AppController {
         }
     }
 
-    /// A click at (x, y) (physical px) that should close the island: not on one of our own windows
-    /// (the island, its menu, Settings, the wizard), and clear of the island's content (with a
-    /// margin, so a click while it morphs between page heights doesn't count).
-    fn is_outside_click(&self, x: i32, y: i32) -> bool {
+    /// Where a click at (x, y) (physical px) landed, for closing the island. Near the island's
+    /// content (with a margin, so a click while it morphs between page heights doesn't count) it's
+    /// the island's. Settings, the setup wizard and the floating To-do / AI chat are windows of
+    /// their own: a click there closes the island like one on any other app. The island's other
+    /// windows don't: its right-click menu, a folder picker opened from it, the morph overlay.
+    fn click_target(&self, x: i32, y: i32) -> ClickTarget {
         let hwnd = self.shell.island_hwnd;
         unsafe {
-            let hit_hwnd = WindowFromPoint(POINT { x, y });
-            if !hit_hwnd.0.is_null() {
-                let mut hit_pid = 0u32;
-                GetWindowThreadProcessId(hit_hwnd, Some(&mut hit_pid));
-                if hit_pid == std::process::id() {
-                    return false;
-                }
-            }
             let mut wr = RECT::default();
             if GetWindowRect(hwnd, &mut wr).is_err() {
-                return false;
+                return ClickTarget::Island;
             }
             let dpr = (GetDpiForWindow(hwnd) as f64 / 96.0).max(1.0);
             let (ix, iy, iw, ih) = self.shell.interactive_rect;
@@ -84,7 +90,36 @@ impl AppController {
             let top = wr.top + ((iy - 14.0) * dpr) as i32;
             let right = left + ((iw + 28.0) * dpr) as i32;
             let bottom = top + ((ih + 42.0) * dpr) as i32;
-            x < left || x > right || y < top || y > bottom
+            if x >= left && x <= right && y >= top && y <= bottom {
+                return ClickTarget::Island;
+            }
+            let hit = WindowFromPoint(POINT { x, y });
+            if hit.0.is_null() {
+                return ClickTarget::Elsewhere;
+            }
+            let mut hit_pid = 0u32;
+            GetWindowThreadProcessId(hit, Some(&mut hit_pid));
+            if hit_pid != std::process::id() {
+                return ClickTarget::Elsewhere;
+            }
+            let root = GetAncestor(hit, GA_ROOT);
+            if OWN_WINDOWS_ELSEWHERE.iter().any(|k| self.shell.live_aux(k) == Some(root)) {
+                ClickTarget::OurWindow
+            } else {
+                ClickTarget::Island
+            }
         }
     }
+}
+
+/// The registered windows (`registerAuxWindow`) that are somewhere else than the island.
+const OWN_WINDOWS_ELSEWHERE: [&str; 4] = ["settings", "wizard", "todo", "ai"];
+
+enum ClickTarget {
+    /// the island, or one of its own windows: it stays open
+    Island,
+    /// Settings, the setup, a floating window
+    OurWindow,
+    /// anything else
+    Elsewhere,
 }

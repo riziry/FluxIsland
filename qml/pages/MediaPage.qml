@@ -30,6 +30,59 @@ Item {
         ColorAnimation { duration: Motion.dur("track", 600) }
     }
 
+    // ---- The record beside the artwork (Settings → Media, config media:vinyl) ---------------
+    // 0 off · 1 still · 2 turns while a song plays (only while this page is on screen)
+    readonly property int vinylMode: Backend.settings.MediaVinyl !== undefined ? Backend.settings.MediaVinyl : 2
+    readonly property bool vinylOn: vinylMode > 0
+    // a song is there; a moment with none (players switching songs) doesn't put the record away
+    readonly property bool hasNow: m.hasMedia || false
+    property bool vinylHas: false
+    onHasNowChanged: {
+        if (hasNow) {
+            vinylGone.stop()
+            vinylHas = true
+        } else {
+            vinylGone.restart()
+        }
+    }
+    Timer {
+        id: vinylGone
+        interval: 700
+        onTriggered: mediaPage.vinylHas = false
+    }
+    // The label: the song's artwork. A new song swaps it while the record is tucked in (it dips
+    // into the sleeve and comes back out); a sharper picture for the same song just replaces it.
+    readonly property string songKey: (m.title || "") + "\u0001" + (m.artist || "")
+    readonly property string artNow: m.artUrl || ""
+    property string vinylArt: ""
+    property bool vinylSwap: false
+    onSongKeyChanged: {
+        if (!hasNow)
+            return
+        if (vinylOn && vinylArt !== "" && beats.openHere && Motion.enabled("track")) {
+            vinylSwap = true
+            vinylSwapTimer.restart()
+        }
+        Qt.callLater(syncVinylArt)
+    }
+    onArtNowChanged: Qt.callLater(syncVinylArt)
+    function syncVinylArt() {
+        if (!vinylSwap && hasNow)
+            vinylArt = artNow
+    }
+    Timer {
+        id: vinylSwapTimer
+        interval: Motion.dur("track", 320)
+        onTriggered: {
+            mediaPage.vinylSwap = false
+            mediaPage.syncVinylArt()
+        }
+    }
+    Component.onCompleted: {
+        vinylHas = hasNow
+        vinylArt = artNow
+    }
+
     // Which way a new song comes in: +1 (next, or the song ran out), −1 just after ‹ was clicked
     // here (the artwork and title slide in from the left then).
     property int songDir: 1
@@ -138,7 +191,11 @@ Item {
             transform: Translate { y: beats.lift(0) }
 
             Item {
-                Layout.preferredWidth: 74
+                // Room for what the record shows out of the sleeve where it rests, so the title
+                // and artist move along with it as it rolls out (play) and back in (pause). Not
+                // for its dip on a new song: the words stay put while the new title slides in.
+                // (3 px less: its round edge leaves room of its own)
+                Layout.preferredWidth: 74 + (mediaPage.vinylOn ? Math.max(0, vinyl.rest - (74 - vinyl.width) / 2 - 3) : 0)
                 Layout.preferredHeight: 74
 
                 MultiEffect {
@@ -157,9 +214,60 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: Motion.slow } }
                 }
 
+                // The record, half out of the artwork like out of its sleeve while a song plays
+                // (it rolls out), further in while paused, tucked away with no song. A new song:
+                // it dips back in and comes out with the new label. Spins while playing here.
+                VinylDisc {
+                    id: vinyl
+                    readonly property real full: 74 / 2
+                    // where it rests (the words beside it follow this), and where it is
+                    readonly property real restAt: !mediaPage.vinylHas ? 0
+                        : ((mediaPage.m.playing || false) ? full : full * 0.6)
+                    property real rest: restAt
+                    Behavior on rest {
+                        enabled: beats.openHere && Motion.enabled("track")
+                        NumberAnimation { duration: Motion.dur("track", 620); easing.type: Motion.settle }
+                    }
+                    property real slide: mediaPage.vinylSwap ? 0 : restAt
+                    Behavior on slide {
+                        enabled: beats.openHere && Motion.enabled("track")
+                        NumberAnimation { duration: Motion.dur("track", 620); easing.type: Motion.settle }
+                    }
+                    visible: mediaPage.vinylOn && opacity > 0.01
+                    opacity: mediaPage.vinylHas ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.normal } }
+                    width: 66
+                    height: 66
+                    x: (74 - width) / 2 + slide
+                    y: (74 - height) / 2
+                    // rolls as it slides, like a wheel: the distance over the radius
+                    roll: slide / (width / 2) * 180 / Math.PI
+                    spinning: mediaPage.vinylMode === 2 && (mediaPage.m.playing || false) && mediaPage.vinylHas
+                        && beats.openHere && Motion.enabled("track")
+                    art: mediaPage.vinylArt
+                    tint: mediaPage.songColor
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Backend.dispatch("media:playPause")
+                    }
+                }
+                // the sleeve's shadow on the record
+                RectangularShadow {
+                    visible: vinyl.visible
+                    anchors.fill: artCard
+                    scale: artCard.scale
+                    radius: 16
+                    blur: 8
+                    offset.x: 2
+                    color: "#99000000"
+                }
+
                 Rectangle {
                     id: artCard
-                    anchors.fill: parent
+                    // (the box is wider than the card when the record is on)
+                    width: 74
+                    height: 74
                     radius: 16
                     color: Backend.theme.raised || "#17171b"
                     border.width: 1
@@ -207,9 +315,16 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
 
+                    // (gives way first when the row is short: a long player name and "2 players"
+                    // beside the lyrics timing; its text then ends in "…")
                     Rectangle {
+                        id: srcPill
+                        readonly property real naturalW: srcIcon.width + srcRow.spacing + srcText.implicitWidth + 16
                         implicitHeight: 22
-                        implicitWidth: srcRow.implicitWidth + 16
+                        implicitWidth: naturalW
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 64
+                        Layout.maximumWidth: naturalW
                         radius: 11
                         color: srcMa.containsMouse ? "#28ffffff" : "#14ffffff"
                         border.width: 1
@@ -225,6 +340,7 @@ Item {
                             spacing: 5
 
                             FluentIcon {
+                                id: srcIcon
                                 glyph: "music"
                                 iconSize: 10
                                 iconColor: mediaPage.songColor
@@ -232,6 +348,9 @@ Item {
                             }
 
                             Text {
+                                id: srcText
+                                width: Math.max(0, Math.min(implicitWidth, srcPill.width - 16 - srcIcon.width - srcRow.spacing))
+                                elide: Text.ElideRight
                                 text: {
                                     var src = mediaPage.m.sourceName || "Media"
                                     var cnt = mediaPage.m.sessionCount || 0

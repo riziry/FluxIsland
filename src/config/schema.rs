@@ -125,6 +125,7 @@ pub const KEYS: &[Key] = &[
     k!("clock", "bubble", "ClockBubble", Bool, "While music or a timer has the island, keep the clock in a bubble beside it"),
     // media
     k!("media", "bars", "Waveform", Enum(&["full", "light", "off"]), "Sound bars while music plays: full | light | off"),
+    k!("media", "vinyl", "MediaVinyl", Enum(&["off", "still", "spin"]), "A record half out of the artwork on the Media page, like out of its sleeve: off | still | spin (turns while a song plays, only while the page is open; the island then redraws every frame)"),
     k!("media", "glow", "ExtraMotion", Bool, "The island glows in the colors of the album art"),
     k!("media", "ambient", "AmbientMedia", Bool, "Blurred artwork behind the Media page"),
     k!("media", "lyrics", "Lyrics", Bool, "Synced lyrics from LRCLIB (sends title, artist, length)"),

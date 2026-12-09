@@ -108,48 +108,83 @@ Item {
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
                 spacing: 4
 
+            // Caffeine and Do Not Disturb grow in beside the battery (and shrink away, the battery
+            // gliding over); each plays its little move as it arrives and when hovered, and a
+            // click turns it off.
             Row {
-                spacing: 6
+                id: statusRow
                 anchors.right: parent.right
+                height: 22
                 // nothing to show on a desktop with caffeine and DND off: no gap above the weather
-                visible: (Backend.island.caffeine || false) || (Backend.island.doNotDisturb || false)
-                    || !(homePage.batt.noBattery || false)
+                visible: cafChip.visible || dndChip.visible || !(homePage.batt.noBattery || false)
 
-                Rectangle {
-                    visible: Backend.island.caffeine || false
-                    height: 24
-                    width: 28
-                    radius: 12
-                    color: Backend.theme.orangeSoft || "#33ff9f0a"
-                    border.width: 1
-                    border.color: "#44ff9f0a"
+                StatusChip {
+                    id: cafChip
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: Backend.island.caffeine || false
+                    tint: Backend.theme.orange || "#ff9f0a"
+                    onClicked: Backend.dispatch("tray:caffeine", false)
+                    onPlayed: if (Motion.enabled("effects")) steamPuff.restart()
 
                     FluentIcon {
                         anchors.centerIn: parent
-                        glyph: "caffeine"
-                        iconSize: 13
-                        iconColor: Backend.theme.orange || "#ff9f0a"
+                        anchors.verticalCenterOffset: 1
+                        glyph: "mug"
+                        iconSize: 14
+                        iconColor: cafChip.tint
+                    }
+                    // the steam rises out of the cup and settles
+                    FluentIcon {
+                        id: steam
+                        property real rise: 1
+                        property real sway: 0
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: 1
+                        glyph: "steam"
+                        iconSize: 14
+                        strokeWeight: 1.7
+                        iconColor: cafChip.tint
+                        opacity: rise
+                        transform: Translate { x: steam.sway * 0.8; y: (1 - steam.rise) * 3.5 }
+                    }
+                    ParallelAnimation {
+                        id: steamPuff
+                        NumberAnimation { target: steam; property: "rise"; from: 0; to: 1; duration: Motion.ms(700); easing.type: Motion.enter }
+                        SequentialAnimation {
+                            NumberAnimation { target: steam; property: "sway"; from: 0; to: 1; duration: Motion.ms(230); easing.type: Motion.wave }
+                            NumberAnimation { target: steam; property: "sway"; to: -0.7; duration: Motion.ms(280); easing.type: Motion.wave }
+                            NumberAnimation { target: steam; property: "sway"; to: 0; duration: Motion.ms(260); easing.type: Motion.wave }
+                        }
                     }
                 }
 
-                Rectangle {
-                    visible: Backend.island.doNotDisturb || false
-                    height: 24
-                    width: 28
-                    radius: 12
-                    color: "#28a78bfa"
-                    border.width: 1
-                    border.color: "#44a78bfa"
+                StatusChip {
+                    id: dndChip
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: Backend.island.doNotDisturb || false
+                    tint: "#a78bfa"
+                    onClicked: Backend.dispatch("tray:dnd", false)
+                    onPlayed: if (Motion.enabled("effects")) moonSwing.restart()
 
                     FluentIcon {
+                        id: moon
                         anchors.centerIn: parent
                         glyph: "moon"
                         iconSize: 12
                         iconColor: "#c4b5fd"
                     }
+                    // the moon rocks once, like it's settling in for the night
+                    SequentialAnimation {
+                        id: moonSwing
+                        NumberAnimation { target: moon; property: "rotation"; to: -22; duration: Motion.ms(160); easing.type: Motion.enter }
+                        NumberAnimation { target: moon; property: "rotation"; to: 12; duration: Motion.ms(230); easing.type: Motion.wave }
+                        NumberAnimation { target: moon; property: "rotation"; to: -5; duration: Motion.ms(200); easing.type: Motion.wave }
+                        NumberAnimation { target: moon; property: "rotation"; to: 0; duration: Motion.ms(220); easing.type: Motion.enter }
+                    }
                 }
 
                 BatteryPill {
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: !(homePage.batt.noBattery || false)
                     percent: homePage.batt.percent !== undefined ? homePage.batt.percent : 100
                     charging: homePage.batt.charging || false
