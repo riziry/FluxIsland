@@ -18,6 +18,10 @@ impl AppController {
                 self.windows.close_settings();
                 self.store.save_settings();
                 self.push_windows();
+                // an extension's details it was asked to show: done
+                if self.exts.clear_show() {
+                    self.push_extensions();
+                }
             }
             // The sidebar changed the open section: remember it, so the next push of the windows
             // data carries it (no push of its own, the window already shows it).
@@ -307,6 +311,13 @@ impl AppController {
                 self.push_settings();
                 self.push_lyrics();
                 self.update_pill_lyric(now);
+                return;
+            }
+            // only the extensions show it (their reload buttons, Settings' log)
+            "extdebug" => {
+                self.store.save_settings();
+                self.push_settings();
+                self.push_extensions();
                 return;
             }
             // off means forgotten, not hidden

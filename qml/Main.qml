@@ -79,7 +79,7 @@ QtObject {
         source: "WizardWindow.qml"
     }
 
-    // Extensions' floating windows (docs/extensions.md): one window each, made while it's open and
+    // Extensions' floating windows (docs/extensions/windows.md): one window each, made while it's open and
     // gone when it closes. Kept by the extension's id, so one opening or closing leaves the others be.
     property var extFloatRows: ListModel {}
     function syncExtFloats() {

@@ -1,0 +1,4 @@
+# points your editor at the Flux SDK on your own PC (FluxIsland.exe --ext sdk .)
+.qmlls.ini
+# release zips
+*.zip

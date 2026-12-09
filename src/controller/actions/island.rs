@@ -192,6 +192,11 @@ impl AppController {
                     self.open_extension(&id);
                     return;
                 }
+                ToastAction::ExtensionLog(id) => {
+                    self.dismiss_toast();
+                    self.show_extension_log(&id);
+                    return;
+                }
                 ToastAction::None if urgent => {
                     self.dismiss_toast();
                     return;

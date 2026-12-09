@@ -262,6 +262,75 @@ fn check_github_latest() -> Result<Release, String> {
     Ok(parse_release(&val))
 }
 
+// ---- for extensions (extensions::install): the same checked downloads, from any repository ----
+
+/// A repository's latest release with a .zip on it: (its version, the zip).
+pub(crate) struct ReleaseZip {
+    pub version: String,
+    asset: Asset,
+}
+
+/// `owner/repo`'s latest release that has a .zip. `Ok(None)`: it has no release (or none with a
+/// zip): take its branch instead.
+pub(crate) fn latest_release_zip(repo: &str) -> Result<Option<ReleaseZip>, String> {
+    let url = format!("https://api.github.com/repos/{}/releases/latest", repo);
+    let agent = http_agent_builder().timeout(Duration::from_secs(15)).user_agent(USER_AGENT).build();
+    let resp = match agent.get(&url).set("Accept", "application/vnd.github+json").call() {
+        Ok(r) => r,
+        Err(ureq::Error::Status(404, _)) => return Ok(None),
+        Err(ureq::Error::Status(403, _)) => return Err("GitHub rate limit reached. Try again in a while.".to_string()),
+        Err(_) => return Err("Couldn't reach GitHub. Check your connection.".to_string()),
+    };
+    let raw = resp.into_string().map_err(|e| e.to_string())?;
+    let val: Value = serde_json::from_str(strip_bom(&raw)).map_err(|_| "Unexpected answer from GitHub".to_string())?;
+    let rel = parse_release(&val);
+    if rel.asset_url.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(ReleaseZip {
+        version: rel.version,
+        asset: Asset { url: rel.asset_url, name: rel.asset_name, size: rel.asset_size, digest: rel.asset_digest },
+    }))
+}
+
+/// Downloads a release's zip to `path`, checked by size and SHA-256 as an update is.
+pub(crate) fn download_release_zip(rel: &ReleaseZip, path: &Path) -> Result<(), String> {
+    download_verified(&rel.asset, path, |_| {})
+}
+
+/// Downloads a branch of `owner/repo` ("" = its default) as a zip to `path` (GitHub makes it;
+/// there's no checksum to check it against, only the connection's TLS).
+pub(crate) fn download_branch_zip(repo: &str, branch: &str, path: &Path) -> Result<(), String> {
+    let asset = Asset {
+        url: if branch.is_empty() {
+            format!("https://api.github.com/repos/{}/zipball", repo)
+        } else {
+            format!("https://api.github.com/repos/{}/zipball/{}", repo, branch)
+        },
+        name: format!("{}.zip", repo.replace('/', "-")),
+        size: 0,
+        digest: String::new(),
+    };
+    download_verified(&asset, path, |_| {})
+}
+
+/// The commit a branch of `owner/repo` ("" = its default) is at ("" when GitHub doesn't say).
+pub(crate) fn latest_commit(repo: &str, branch: &str) -> Result<String, String> {
+    let url = format!("https://api.github.com/repos/{}/commits/{}", repo, if branch.is_empty() { "HEAD" } else { branch });
+    let agent = http_agent_builder().timeout(Duration::from_secs(15)).user_agent(USER_AGENT).build();
+    match agent.get(&url).set("Accept", "application/vnd.github.sha").call() {
+        Ok(r) => Ok(r.into_string().map(|s| s.trim().to_string()).unwrap_or_default()),
+        Err(ureq::Error::Status(404, _)) => Err(format!("github.com/{} isn't there (or isn't public)", repo)),
+        Err(ureq::Error::Status(403, _)) => Err("GitHub rate limit reached. Try again in a while.".to_string()),
+        Err(_) => Err("Couldn't reach GitHub. Check your connection.".to_string()),
+    }
+}
+
+/// Unpacks a zip (entries that would land outside `dst` are skipped).
+pub(crate) fn unzip(zip_file: &Path, dst: &Path) -> Result<(), String> {
+    extract_zip(zip_file, dst)
+}
+
 fn parse_release(val: &Value) -> Release {
     let s = |v: Option<&Value>| v.and_then(|v| v.as_str()).unwrap_or("").to_string();
     let mut rel = Release {
@@ -343,7 +412,8 @@ fn download_verified<F: FnMut(f64)>(asset: &Asset, path: &Path, mut on_prog: F) 
     if !asset.digest.is_empty() && sum != asset.digest {
         return Err("The download doesn't match the release (its SHA-256 differs). Nothing was changed.".to_string());
     }
-    if asset.digest.is_empty() {
+    // (a release's file should have one; a branch's zip, made by GitHub on the spot, never does)
+    if asset.digest.is_empty() && asset.size > 0 {
         log_write(&format!("update: {} has no SHA-256 on GitHub; checked its size only ({})", asset.name, sum));
     }
     Ok(())

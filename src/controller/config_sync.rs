@@ -107,6 +107,12 @@ impl AppController {
         if has("extload") || has("extdev") {
             self.extensions_changed(true);
         }
+        // extensions' settings changed in the file: their helpers hear it
+        if has("plugin") {
+            for id in self.helpers.running_ids() {
+                self.tell_helper_settings(&id);
+            }
+        }
         let online = [
             "onlineprovider",
             "onlinesort",

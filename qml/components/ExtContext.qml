@@ -1,6 +1,6 @@
 import QtQuick
 
-// The `ext` object an extension's QML gets (its API, see docs/extensions.md): who it is, its folder,
+// The `ext` object an extension's QML gets (its API, see docs/extensions/api.md): who it is, its folder,
 // its settings, what it keeps, and what it can ask the island to do. Each host (the extension's
 // page slot, its floating window, the Games page for its games) makes one; they all read the same
 // state from Rust (the Extensions slice), so they agree. Everything it asks for is an
@@ -21,6 +21,24 @@ QtObject {
     readonly property var settings: info.settings || ({})
     // what it keeps between runs, as a plain object (read it; change it with `store.set`)
     readonly property var data: info.store || ({})
+
+    // Its helper program (docs/extensions/helpers.md): the state it publishes, the
+    // messages it sends (`onMessage: function(name, data) {…}` on `ext` via Connections), and
+    // `send(name, data)` to it. They come by a channel of their own, not the Extensions slice: one
+    // helper's updates wake only its own extension's QML.
+    property var state: ({})
+    signal message(string name, var data)
+    function send(name, data) {
+        Backend.dispatch("ext:" + extId + ":send", { name: name || "", data: data === undefined ? null : data })
+    }
+    onExtIdChanged: state = extId !== "" && Backend.extState ? Backend.extState(extId) : ({})
+    Component.onCompleted: state = extId !== "" && Backend.extState ? Backend.extState(extId) : ({})
+    readonly property var helperLink: Connections {
+        target: Backend
+        ignoreUnknownSignals: true
+        function onExtStateChanged(id) { if (id === ctx.extId) ctx.state = Backend.extState(id) }
+        function onExtMessage(id, name, data) { if (id === ctx.extId) ctx.message(name, data) }
+    }
 
     readonly property QtObject store: QtObject {
         function get(key, fallback) {
@@ -44,4 +62,24 @@ QtObject {
     function notify(title, body) { Backend.dispatch("ext:" + extId + ":notify", { title: title || "", body: body || "" }) }
     // one of your commands (the config file's `commands`)
     function run(command) { Backend.dispatch("ext:" + extId + ":run", command || "") }
+
+    // Debugging (docs/extensions/debugging.md). Debug mode is on (`extensions:debug`): show extra
+    // things while you write it, if you like.
+    readonly property bool debug: (Backend.extensions || ({})).debug === true
+    // A line in its log (Settings → Extensions → its row → Log), like console.log: any number of
+    // values, objects as JSON. console.log lands there too, with the file and line.
+    function log() { ctx.addLog("log", arguments) }
+    function warn() { ctx.addLog("warning", arguments) }
+    function error() { ctx.addLog("error", arguments) }
+    function addLog(level, args) {
+        var parts = []
+        for (var i = 0; i < args.length; ++i) {
+            var v = args[i]
+            if (v !== null && typeof v === "object") {
+                try { v = JSON.stringify(v) } catch (e) { v = String(v) }
+            }
+            parts.push(String(v))
+        }
+        if (Backend.extLogAdd) Backend.extLogAdd(extId, level, parts.join(" "))
+    }
 }

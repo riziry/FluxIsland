@@ -1,7 +1,7 @@
 module Flux
 # The extension SDK: `import Flux` in an extension's QML. These names are the public API (they
 # stay put across versions); the island's own components behind them may change. See
-# docs/extensions.md.
+# docs/extensions/sdk.md.
 singleton Theme 1.0 Theme.qml
 singleton Motion 1.0 ../../components/Motion.qml
 Card 1.0 Card.qml

@@ -77,7 +77,24 @@ impl AppController {
     }
 
     pub fn push_extensions(&self) {
-        qt::set_slice(SliceId::Extensions, &self.exts.slice(&self.store.s));
+        let mut v = self.exts.slice(&self.store.s);
+        // each helper's status (the helpers are the controller's, not the subsystem's)
+        if let Some(list) = v.get_mut("list").and_then(|l| l.as_array_mut()) {
+            for row in list {
+                let id = row.get("id").and_then(|x| x.as_str()).unwrap_or_default().to_string();
+                if row.get("helper").and_then(|h| h.get("run")).is_some() {
+                    let status = if self.helpers.is_running(&id) {
+                        "running"
+                    } else if self.helpers.given_up(&id) {
+                        "stopped: it kept stopping or couldn't start"
+                    } else {
+                        "not running"
+                    };
+                    row["helper"]["status"] = serde_json::Value::from(status);
+                }
+            }
+        }
+        qt::set_slice(SliceId::Extensions, &v);
     }
 
     /// Rebuilds the Shelf's file list (slow: thumbnails) and sends the slice.

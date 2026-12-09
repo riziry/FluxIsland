@@ -1,5 +1,7 @@
-//! `--ext new <id> [page|float|game]` (and Settings → Extensions → New): a working extension to
-//! start from, copied from the examples in the repository (extensions/examples), under your id.
+//! `--ext new <id> [page|float|game|helper|template]` (and Settings → Extensions → New): a working
+//! extension to start from, copied from the examples in the repository (extensions/examples) or
+//! the full template (extensions/template), under your id. Its callers add the `.qmlls.ini` for
+//! editors (`sdk::set_up_folder`).
 
 use super::manifest::{reserved_id, valid_id, FILE_NAME};
 use serde_json::Value;
@@ -33,7 +35,34 @@ const STARTERS: &[(&str, &str, &[(&str, &str)])] = &[
             ("Snake.qml", include_str!("../../extensions/examples/snake/Snake.qml")),
         ],
     ),
+    (
+        "helper",
+        "a page with a helper program (Node) that does what QML can't",
+        &[
+            ("extension.json", include_str!("../../extensions/examples/repo-watch/extension.json")),
+            ("Page.qml", include_str!("../../extensions/examples/repo-watch/Page.qml")),
+            ("helper.js", include_str!("../../extensions/examples/repo-watch/helper.js")),
+        ],
+    ),
+    (
+        "template",
+        "the full template: a page, a window and a game, a README, and a GitHub workflow that publishes releases",
+        &[
+            ("extension.json", include_str!("../../extensions/template/extension.json")),
+            ("Page.qml", include_str!("../../extensions/template/Page.qml")),
+            ("Window.qml", include_str!("../../extensions/template/Window.qml")),
+            ("Game.qml", include_str!("../../extensions/template/Game.qml")),
+            ("README.md", include_str!("../../extensions/template/README.md")),
+            (".gitignore", include_str!("../../extensions/template/.gitignore")),
+            (".github/workflows/release.yml", include_str!("../../extensions/template/.github/workflows/release.yml")),
+        ],
+    ),
 ];
+
+/// Each kind with what it is (for `--ext new` without one).
+pub fn described() -> Vec<(&'static str, &'static str)> {
+    STARTERS.iter().map(|(k, d, _)| (*k, *d)).collect()
+}
 
 pub fn kinds() -> Vec<&'static str> {
     STARTERS.iter().map(|(k, _, _)| *k).collect()
@@ -83,10 +112,20 @@ pub fn create(root: &Path, id: &str, kind: &str) -> Result<PathBuf, String> {
                 p.insert("label".into(), Value::from(name_of(id)));
             }
             serde_json::to_string_pretty(&m).map_err(|e| e.to_string())? + "\n"
+        } else if *name == "README.md" {
+            // its title: the new name
+            match text.split_once('\n') {
+                Some((first, rest)) if first.starts_with("# ") => format!("# {}\n{}", name_of(id), rest),
+                _ => text.to_string(),
+            }
         } else {
             text.to_string()
         };
-        fs::write(dir.join(name), out).map_err(|e| format!("can't write {}: {}", name, e))?;
+        let path = dir.join(name.replace('/', "\\"));
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("can't make {}: {}", parent.display(), e))?;
+        }
+        fs::write(&path, out).map_err(|e| format!("can't write {}: {}", name, e))?;
     }
     Ok(dir)
 }
@@ -108,6 +147,10 @@ mod tests {
             assert_eq!(m.name, format!("My {}", kind));
             assert!(m.tiles.iter().all(|t| t.id.starts_with(&id)));
         }
+        // the template's nested files, and its README under the new name
+        let t = root.join("my-template");
+        assert!(t.join(".github").join("workflows").join("release.yml").is_file());
+        assert!(fs::read_to_string(t.join("README.md")).unwrap().starts_with("# My template\n"));
         assert!(create(&root, "my-page", "page").unwrap_err().contains("already there"));
         assert!(create(&root, "media", "page").unwrap_err().contains("taken"));
         assert!(create(&root, "x", "widget").unwrap_err().contains("no starter"));

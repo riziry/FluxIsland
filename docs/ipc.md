@@ -117,20 +117,26 @@ Settings sections: `general`, `look`, `size`, `visibility`, `mouse`, `motion`, `
 
 ## Extensions
 
-See [extensions.md](extensions.md). `<id>` is an extension's id (its manifest's `id`).
+See the [extensions guide](extensions/README.md). `<id>` is an extension's id (its manifest's `id`).
 
 | Command | Does |
 |---|---|
 | `ext load <id>` · `ext unload <id>` | Turn an extension on or off (as Settings → Extensions does) |
 | `ext reload [id]` | Look for extensions again; with an id, build its QML again from its files |
 | `ext dev <folder>` | Load the extension in `folder` as one being written: it's reloaded every time you save a file in it |
-| `ext new <id> [page\|float\|game]` | Make a starter extension, load it as one being written, open its folder |
+| `ext new <id> [page\|float\|game\|helper\|template]` | Make a starter extension (`template`: the full one, with a README and a release workflow), load it as one being written, open its folder |
 | `ext open <id>` | Its page (or, without one, its floating window) |
 | `ext float <id>` | Open its floating window |
 | `ext game <id> <game>` | One of its games on the Games page |
 | `ext folder [id]` | Open its folder (none: the folder installed extensions live in) |
+| `ext install <owner/repo[@branch][/folder]>` | Install one from GitHub (turned off; Settings → Extensions turns it on) |
+| `ext update [id]` | Update one installed from GitHub; without an id, look for updates |
+| `ext remove <id>` | Remove an installed one (what it kept stays) |
+| `ext debug [on\|off]` | Debug mode for writing extensions (`extensions:debug`; no argument: switch it) |
+| `ext log <id>` | Settings → Extensions with its details and log open |
+| `ext sdk` | Write the Flux SDK's files for editors and open their folder |
 
-From a terminal, without a running island: `FluxIsland.exe --ext new <id> [kind]`, `--ext list`, `--ext path`.
+From a terminal, without a running island: `FluxIsland.exe --ext new <id> [page|float|game|helper|template]`, `--ext sdk [folder]` (the SDK for editors; with an extension's folder, its `.qmlls.ini` too), `--ext install <target>`, `--ext update [id]`, `--ext remove <id>`, `--ext list`, `--ext path`.
 
 ## Toggles
 

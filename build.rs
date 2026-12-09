@@ -49,6 +49,10 @@ fn main() {
     // 1. Build & cache Qt 6 C++ QML bridge (`flux_qt_bridge.dll` + `libflux_qt_bridge.dll.a`)
     build_qt_bridge(&manifest_dir, &out_dir, &version);
 
+    // 1b. The extension SDK's files, for `--ext sdk` (src/extensions/sdk.rs): the Flux module and
+    // the components it names, as written to disk for an editor's QML language server
+    write_sdk_file_list(&manifest_dir, &out_dir);
+
     // 2. Build PE/COFF resource object (`resources.o`)
     let mut resources: Vec<(u16, u16, Vec<u8>)> = Vec::new();
 
@@ -109,6 +113,31 @@ fn main() {
     let obj_path = out_dir.join("resources.o");
     fs::write(&obj_path, obj_bytes).expect("write resources.o");
     println!("cargo:rustc-link-arg={}", obj_path.display());
+}
+
+/// `$OUT_DIR/sdk_files.rs`: `SDK_FILES: &[(&str, &str)]`, (path under the SDK folder, its text)
+/// for `qml/sdk/Flux/*` and `qml/components/*` (the module's qmldir names `../../components/X.qml`,
+/// so both keep their places).
+fn write_sdk_file_list(manifest_dir: &Path, out_dir: &Path) {
+    let mut files = Vec::new();
+    for sub in ["qml/sdk/Flux", "qml/components"] {
+        let mut found = Vec::new();
+        collect_files_sorted(&manifest_dir.join(sub), &mut found);
+        for f in found {
+            let ext = f.extension().and_then(|e| e.to_str()).unwrap_or("");
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if ext == "qml" || ext == "js" || name == "qmldir" {
+                let rel = f.strip_prefix(manifest_dir).unwrap_or(&f).to_string_lossy().replace('\\', "/");
+                files.push((rel, f));
+            }
+        }
+    }
+    let mut src = String::from("pub static SDK_FILES: &[(&str, &str)] = &[\n");
+    for (rel, path) in &files {
+        src.push_str(&format!("    ({:?}, include_str!({:?})),\n", rel, path.to_string_lossy()));
+    }
+    src.push_str("];\n");
+    let _ = fs::write(out_dir.join("sdk_files.rs"), src);
 }
 
 fn collect_files_sorted(dir: &Path, out: &mut Vec<PathBuf>) {

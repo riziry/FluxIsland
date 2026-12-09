@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Flux
 
 // A page in the open island. `ext` is this extension's API: its settings, what it keeps, and what
-// it can ask the island to do (see docs/extensions.md). Edit this file and save: in a development
+// it can ask the island to do (see docs/extensions/api.md). Edit this file and save: in a development
 // folder (extensions:dev) the page is rebuilt as you save.
 ExtPage {
     id: page

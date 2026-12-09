@@ -56,6 +56,16 @@ IslandBridge::IslandBridge(const FluxRustCallbacks& cb, QObject* parent)
     connect(&m_hitTimer, &QTimer::timeout, this, &IslandBridge::onHitTestTick);
     m_hitTimer.start(25);
 
+    // an extension's log: one change signal per 250 ms at most (started by a new line only)
+    m_extLogTimer.setSingleShot(true);
+    m_extLogTimer.setInterval(250);
+    connect(&m_extLogTimer, &QTimer::timeout, this, [this]() {
+        const QSet<QString> dirty = std::exchange(m_extLogDirty, {});
+        for (const QString& id : dirty) {
+            emit extLogChanged(id);
+        }
+    });
+
     // React the moment another window takes the foreground (see onForegroundChanged)
     m_fgHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND,
@@ -185,6 +195,100 @@ void IslandBridge::copyText(const QString& text) {
     if (auto* cb = QGuiApplication::clipboard()) {
         cb->setText(text);
     }
+}
+
+void IslandBridge::setExtState(const QString& id, const QByteArray& jsonUtf8) {
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonUtf8);
+    m_extStates.insert(id, doc.isObject() ? doc.object().toVariantMap() : QVariantMap());
+    emit extStateChanged(id);
+}
+
+void IslandBridge::routeExtLog(const QString& fileUrl, int line, const QString& level, const QString& msg) {
+    // the loaded extensions' folders: Backend.extensions.ext[id].dir (file URLs)
+    const QVariantMap exts = m_extensions.value(QStringLiteral("ext")).toMap();
+    if (exts.isEmpty()) {
+        return;
+    }
+    for (auto it = exts.constBegin(); it != exts.constEnd(); ++it) {
+        const QString dir = it.value().toMap().value(QStringLiteral("dir")).toString();
+        if (dir.isEmpty()) {
+            continue;
+        }
+        const QString prefix = dir.endsWith(QLatin1Char('/')) ? dir : dir + QLatin1Char('/');
+        const bool fromIt = fileUrl.startsWith(prefix, Qt::CaseInsensitive);
+        if (!fromIt && !msg.contains(prefix, Qt::CaseInsensitive)) {
+            continue;
+        }
+        const bool named = msg.contains(prefix, Qt::CaseInsensitive);
+        // the engine's own report ("file:///…/Page.qml:12:5: TypeError …") is an error in its code;
+        // console.warn is a warning
+        const QString lvl = (named && level == QLatin1String("warning")) ? QStringLiteral("error") : level;
+        // "Page.qml:12: …" (the file relative to its folder; the engine's report names it already)
+        QString where;
+        if (fromIt && !named) {
+            where = fileUrl.mid(prefix.size());
+            if (line > 0) {
+                where += QLatin1Char(':') + QString::number(line);
+            }
+            where += QStringLiteral(": ");
+        }
+        QString text = where + msg;
+        text.replace(prefix, QString(), Qt::CaseInsensitive);
+        // reloads load "Page.qml?rev=3"
+        static const QRegularExpression rev(QStringLiteral("\\?rev=\\d+"));
+        text.remove(rev);
+        extLogAdd(it.key(), lvl, text);
+        return;
+    }
+}
+
+void IslandBridge::extLogAdd(const QString& id, const QString& level, const QString& text) {
+    if (id.isEmpty()) {
+        return;
+    }
+    QVariantList& log = m_extLogs[id];
+    QVariantMap row;
+    row.insert(QStringLiteral("t"), QTime::currentTime().toString(QStringLiteral("HH:mm:ss")));
+    row.insert(QStringLiteral("level"), level);
+    row.insert(QStringLiteral("text"), text.left(2000));
+    log.append(row);
+    while (log.size() > 200) {
+        log.removeFirst();
+    }
+    if (level == QLatin1String("error")) {
+        m_extLogErrors[id] += 1;
+        // debug mode: Rust puts up a toast (rate-limited there). Queued: a line Rust adds
+        // (flux_qt_ext_log) arrives while Rust is busy, and mustn't call back into it.
+        if (m_extensions.value(QStringLiteral("debug")).toBool()) {
+            QVariantMap payload;
+            payload.insert(QStringLiteral("id"), id);
+            payload.insert(QStringLiteral("text"), text.left(300));
+            QMetaObject::invokeMethod(this, [this, payload]() {
+                dispatch(QStringLiteral("extensions:error"), payload);
+            }, Qt::QueuedConnection);
+        }
+    }
+    m_extLogDirty.insert(id);
+    if (!m_extLogTimer.isActive()) {
+        m_extLogTimer.start();
+    }
+}
+
+void IslandBridge::extLogClear(const QString& id) {
+    m_extLogs.remove(id);
+    m_extLogErrors.remove(id);
+    emit extLogChanged(id);
+}
+
+QString IslandBridge::extLogText(const QString& id) const {
+    QString out;
+    for (const QVariant& v : m_extLogs.value(id)) {
+        const QVariantMap row = v.toMap();
+        out += row.value(QStringLiteral("t")).toString() + QLatin1Char(' ')
+            + row.value(QStringLiteral("level")).toString() + QLatin1Char(' ')
+            + row.value(QStringLiteral("text")).toString() + QLatin1Char('\n');
+    }
+    return out;
 }
 
 void IslandBridge::reloadQml() {

@@ -14,6 +14,8 @@ pub struct Ext {
     pub dev: bool,
     /// why it can't be loaded (empty: it can)
     pub problems: Vec<String>,
+    /// installed from GitHub: from where (updates come from there)
+    pub source: Option<super::install::Source>,
 }
 
 impl Ext {
@@ -59,8 +61,9 @@ pub fn installed_root() -> PathBuf {
 /// One folder → an `Ext` (a folder without a readable manifest is still listed, with its problem,
 /// under its folder's name).
 fn read_one(dir: &Path, dev: bool) -> Ext {
+    let source = if dev { None } else { super::install::source_of(dir) };
     match Manifest::read(dir) {
-        Ok(manifest) => Ext { manifest, dir: dir.to_path_buf(), dev, problems: Vec::new() },
+        Ok(manifest) => Ext { manifest, dir: dir.to_path_buf(), dev, problems: Vec::new(), source },
         Err(problems) => {
             let mut manifest = Manifest::default();
             // what's readable of it, for its row
@@ -75,7 +78,7 @@ fn read_one(dir: &Path, dev: bool) -> Ext {
             if manifest.name.is_empty() {
                 manifest.name = manifest.id.clone();
             }
-            Ext { manifest, dir: dir.to_path_buf(), dev, problems }
+            Ext { manifest, dir: dir.to_path_buf(), dev, problems, source }
         }
     }
 }

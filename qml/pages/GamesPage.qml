@@ -13,7 +13,7 @@ Item {
     readonly property var mines: g.mines || ({})
     readonly property var merge: g.merge || ({})
 
-    // An extension's game (docs/extensions.md): its own QML plays it (`extStage` below). This page
+    // An extension's game (docs/extensions/games.md): its own QML plays it (`extStage` below). This page
     // gives it the header (its title, its `status` and `detail`), the keys, the pause while you're
     // not looking, the best score and the game-over card.
     readonly property bool extGame: activeGame.indexOf("ext:") === 0
@@ -438,7 +438,22 @@ Item {
                 }
                 // (a moment later: its `ext` first catches up with the game that opened)
                 onKeyChanged: { source = ""; Qt.callLater(build) }
-                onRevChanged: if (item) { source = ""; rebuildSoon.restart() }
+                // (one that didn't build is tried again too)
+                onRevChanged: if (source.toString() !== "") { source = ""; rebuildSoon.restart() }
+            }
+            // its file didn't build: why; debug mode: a reload button (components/ExtOverlay.qml)
+            Loader {
+                anchors.fill: parent
+                z: 5
+                active: gamesPage.extGame && extStage.source.toString() !== ""
+                    && (extStage.status === Loader.Error || (Backend.extensions || ({})).debug === true)
+                source: active ? "../components/ExtOverlay.qml" : ""
+                onLoaded: {
+                    item.what = "game"
+                    item.extId = Qt.binding(function() { return extGameCtx.extId })
+                    item.source = Qt.binding(function() { return extStage.source.toString() })
+                    item.failed = Qt.binding(function() { return extStage.status === Loader.Error })
+                }
             }
             // (the old game is let go a moment later: only then can its compiled files be forgotten)
             Timer {

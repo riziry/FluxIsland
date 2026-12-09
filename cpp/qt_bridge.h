@@ -4,11 +4,13 @@
 #include <QMenu>
 #include <QObject>
 #include <QPointF>
+#include <QHash>
 #include <QPointer>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
 #include <QQuickWindow>
 #include <QRectF>
+#include <QSet>
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <QVariant>
@@ -167,6 +169,23 @@ public:
     // what's unused goes: the island's own live objects are untouched.
     Q_INVOKABLE void reloadQml();
     void setEngine(QQmlEngine* engine) { m_engine = engine; }
+    // An extension's state from its helper program (`ext.state`): kept per extension, so one
+    // helper's updates reach only that extension's QML (extStateChanged(id)).
+    Q_INVOKABLE QVariantMap extState(const QString& id) const { return m_extStates.value(id); }
+    void setExtState(const QString& id, const QByteArray& jsonUtf8);
+    // A Qt message or QML error: if it comes from a loaded extension's folder (its file, or a
+    // message naming one of its files), it goes to that extension's log.
+    void routeExtLog(const QString& fileUrl, int line, const QString& level, const QString& msg);
+    // Each extension's log (Settings → Extensions, docs/extensions/debugging.md): its QML errors and
+    // console output, `ext.log`, its helper's output. Kept here, not in the extensions slice: the
+    // extension's own QML binds to that slice, so an error re-raised by every slice update would
+    // feed itself. Newest last, at most 200 lines: {t, level, text}.
+    Q_INVOKABLE QVariantList extLog(const QString& id) const { return m_extLogs.value(id); }
+    Q_INVOKABLE int extLogErrors(const QString& id) const { return m_extLogErrors.value(id); }
+    Q_INVOKABLE void extLogAdd(const QString& id, const QString& level, const QString& text);
+    Q_INVOKABLE void extLogClear(const QString& id);
+    // The whole log as text (Copy in Settings)
+    Q_INVOKABLE QString extLogText(const QString& id) const;
 
     void updateSlice(int32_t sliceId, const QByteArray& jsonUtf8);
     void syncTray(bool dndOn, bool caffeineOn);
@@ -211,6 +230,10 @@ signals:
     void shakeTriggered();
     void focusInputRequested(const QString& target);
     void settingsSearchRequested(const QString& query);
+    void extStateChanged(const QString& id);
+    void extMessage(const QString& id, const QString& name, const QVariant& data);
+    // Coalesced (a game printing every frame wakes the log view at most 4 times a second)
+    void extLogChanged(const QString& id);
 
 private:
     void updateClickThrough(bool passThrough);
@@ -234,6 +257,11 @@ private:
     QVariantMap m_calendar;
     QVariantMap m_notifications;
     QVariantMap m_extensions;
+    QHash<QString, QVariantMap> m_extStates;
+    QHash<QString, QVariantList> m_extLogs;
+    QHash<QString, int> m_extLogErrors;
+    QSet<QString> m_extLogDirty;
+    QTimer m_extLogTimer;
     QQmlEngine* m_engine = nullptr;
     QVariantList m_vizLevels;
     bool m_vizLive = false;
@@ -269,6 +297,13 @@ __declspec(dllexport) void flux_qt_emit_mini_ping(const char* color_utf8, size_t
 __declspec(dllexport) void flux_qt_emit_shake();
 __declspec(dllexport) void flux_qt_emit_focus(const char* target_utf8, size_t len);
 __declspec(dllexport) void flux_qt_emit_settings_search(const char* query_utf8, size_t len);
+// An extension's helper program: its state (`ext.state`), and a message to its QML.
+__declspec(dllexport) void flux_qt_ext_state(const char* id_utf8, size_t id_len, const char* json_utf8, size_t json_len);
+__declspec(dllexport) void flux_qt_ext_message(const char* id_utf8, size_t id_len, const char* name_utf8, size_t name_len,
+                                               const char* json_utf8, size_t json_len);
+// A line for an extension's log (its helper's output, starts and stops). Main thread.
+__declspec(dllexport) void flux_qt_ext_log(const char* id_utf8, size_t id_len, const char* level_utf8, size_t level_len,
+                                           const char* text_utf8, size_t text_len);
 // Saves every visible app window to <dir>/<prefix>-<window>.png (alpha kept, cropped to what is drawn).
 __declspec(dllexport) void flux_qt_snap(const char* dir_utf8, size_t dir_len, const char* prefix_utf8, size_t prefix_len);
 // Records the island window for `seconds`: <dir>/frame-00001.png … (alpha kept, whole window) and

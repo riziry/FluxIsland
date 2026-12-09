@@ -1,0 +1,14 @@
+{
+  "id": "repo-watch",
+  "name": "Repo watch",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Flux Island",
+  "description": "A git repository at a glance: its branch, what's changed, how far ahead or behind. Its helper program (Node) runs git while the page is on screen.",
+  "page": { "file": "Page.qml", "label": "Repo", "icon": "terminal", "height": 196 },
+  "helper": { "run": "node helper.js", "start": "open" },
+  "settings": [
+    { "key": "folder", "type": "text", "label": "Repository", "desc": "The folder of a git repository", "default": "" },
+    { "key": "every", "type": "int", "label": "Look again every", "desc": "Seconds, while the page is on screen", "default": 5, "min": 2, "max": 60 }
+  ]
+}

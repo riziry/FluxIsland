@@ -24,6 +24,8 @@ pub enum ToastAction {
     OpenExtension(String),
     OpenApp { aumid: String, app: String },
     OpenSettings(&'static str),
+    /// Settings → Extensions with this extension's details and log open.
+    ExtensionLog(String),
     StopAlarm,
     /// Open the config file (its note says what is wrong in it).
     OpenConfig,

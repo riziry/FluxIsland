@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../../components"
 
 // Games page → the game cards: the island's four, then the loaded extensions' games
-// (docs/extensions.md). Up to four share the row; more scroll sideways (drag or wheel).
+// (docs/extensions/games.md). Up to four share the row; more scroll sideways (drag or wheel).
 // `page` is the Games page: the games slice (`g`, `blocks`, …) and the shared effects.
 Item {
     id: menu
@@ -23,7 +23,8 @@ Item {
         return { id: x.key, title: x.title, sub: x.sub || "", glyph: x.icon || "games",
                  best: x.best > 0 ? "Best " + x.best : "Play", col: x.color || "#7dcfff" }
     }))
-    readonly property int perRow: Math.max(1, Math.min(4, cards.length))
+    // up to four share the row; with more, a fifth peeks in from the edge (so it's plain there are more)
+    readonly property real perRow: cards.length > 4 ? 4.35 : Math.max(1, cards.length)
     readonly property real gap: 8
 
     ListView {
@@ -46,7 +47,7 @@ Item {
 
         delegate: Rectangle {
             readonly property var modelData: menu.cards[index] || menu.builtIn[0]
-            width: (row.width - (menu.perRow - 1) * menu.gap) / menu.perRow
+            width: (row.width - (Math.ceil(menu.perRow) - 1) * menu.gap) / menu.perRow
             height: row.height
             radius: 16
             color: gCardMa.containsMouse ? "#1affffff" : "#0dffffff"

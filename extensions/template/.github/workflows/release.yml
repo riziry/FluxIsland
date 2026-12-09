@@ -1,0 +1,40 @@
+# Publishes the extension when you push a version tag (git tag v1.0.0 && git push origin v1.0.0):
+# a zip of its files on a GitHub release. `FluxIsland.exe --ext install you/your-repo` and
+# Settings → Extensions → Get one install the newest release's zip, and offer each later one as
+# an update.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the manifest against the tag
+        run: |
+          id=$(jq -r .id extension.json)
+          version=$(jq -r .version extension.json)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::extension.json says version $version, the tag says $tag: make them the same"
+            exit 1
+          fi
+          echo "EXT_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Zip it
+        run: |
+          zip -r "$EXT_ID-$GITHUB_REF_NAME.zip" . -x '.git/*' '.github/*' '.gitignore' '.qmlls.ini' '*.zip'
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$EXT_ID-$GITHUB_REF_NAME.zip" \
+            --title "$GITHUB_REF_NAME" --generate-notes

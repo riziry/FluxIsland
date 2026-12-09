@@ -117,6 +117,9 @@ impl QtHandler for AppController {
             ToastTick::Quiet => {}
         }
 
+        // extensions' helper programs: started while wanted, stopped when not
+        self.tick_helpers(now);
+
         if self.sched.save_due.is_some_and(|d| now >= d) {
             self.sched.save_due = None;
             self.store.save_settings();

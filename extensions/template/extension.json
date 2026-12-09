@@ -1,0 +1,19 @@
+{
+  "id": "my-extension",
+  "name": "My extension",
+  "version": "0.1.0",
+  "api": 1,
+  "author": "",
+  "description": "A page, a floating window and a game, wired up: change them into yours.",
+  "repo": "",
+  "page": { "file": "Page.qml", "label": "Mine", "icon": "puzzle", "height": 200 },
+  "float": { "file": "Window.qml", "width": 290, "height": 300 },
+  "games": [
+    { "id": "reflex", "title": "Reflex", "sub": "Catch the dot", "stage": "Game.qml", "height": 240, "color": "#7aa2f7", "icon": "target" }
+  ],
+  "tiles": [ { "id": "my-extension", "label": "Mine", "icon": "puzzle", "opens": "page" } ],
+  "settings": [
+    { "key": "greeting", "type": "text", "label": "Greeting", "desc": "The page's title", "default": "Hello" },
+    { "key": "seconds", "type": "int", "label": "Round length", "desc": "Seconds in a round of Reflex", "default": 15, "min": 5, "max": 60, "step": 5 }
+  ]
+}

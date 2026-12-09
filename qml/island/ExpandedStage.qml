@@ -84,6 +84,10 @@ Item {
         // from disk when its files change (`rev` goes up: a development folder was saved into).
         property string extId: ""
         property int rev: 0
+        // from a development folder: never compiled ahead (a kept copy would stop its reloads)
+        property bool dev: false
+        // its files are about to be read again (the stage forgets its compiled copy)
+        signal reloading()
         ExtContext {
             id: extCtx
             extId: slot.extId
@@ -96,7 +100,9 @@ Item {
         }
         onWantedChanged: if (wanted && extId !== "") Qt.callLater(buildExt)
         onRevChanged: {
-            if (extId === "" || ld.source.toString() === "") return
+            if (extId === "") return
+            slot.reloading()
+            if (ld.source.toString() === "") return
             ld.source = ""
             rebuildSoon.restart()
         }
@@ -127,6 +133,20 @@ Item {
             NumberAnimation { id: appearAnim; target: ld; property: "appear"; from: 0; to: 1; duration: Motion.fast; easing.type: Motion.enter }
             onLoaded: if (slot.visible && asynchronous && Motion.on) appearAnim.restart()
         }
+        // An extension's page: why it didn't build, and debug mode's reload button
+        // (components/ExtOverlay.qml, by file: the island's own pages never compile it)
+        Loader {
+            anchors.fill: parent
+            z: 5
+            active: slot.extId !== "" && slot.wanted
+                && (ld.status === Loader.Error || (Backend.extensions || ({})).debug === true)
+            source: active ? "../components/ExtOverlay.qml" : ""
+            onLoaded: {
+                item.extId = Qt.binding(function() { return slot.extId })
+                item.source = Qt.binding(function() { return ld.source.toString() })
+                item.failed = Qt.binding(function() { return ld.status === Loader.Error })
+            }
+        }
     }
 
     // The background preload: a few seconds after start, the pages not compiled yet are compiled
@@ -137,12 +157,29 @@ Item {
     readonly property var slots: [homeSlot, mediaSlot, calendarSlot, notificationsSlot, aiSlot, timerSlot, todoSlot, shelfSlot, systemSlot, gamesSlot]
     // the compiled pages, kept so Qt keeps them (a Loader given the same file then reuses them)
     property var compiled: ({})
+    // the island's pages and the extensions' (those being written aren't compiled ahead)
+    function allSlots() {
+        var out = slots.slice()
+        for (var i = 0; i < extSlots.count; ++i) {
+            var s = extSlots.itemAt(i)
+            if (s && !s.dev) out.push(s)
+        }
+        return out
+    }
+    // an extension's files are read again: its compiled copy goes, so the reload isn't held back
+    function forgetCompiled(key) {
+        if (compiled[key]) {
+            compiled[key].destroy()
+            delete compiled[key]
+        }
+    }
     function preloadNext() {
         var order = win.pagesList
+        var all = allSlots()
         for (var i = 0; i < order.length; ++i) {
             var k = order[i].key
-            for (var j = 0; j < slots.length; ++j) {
-                var sl = slots[j]
+            for (var j = 0; j < all.length; ++j) {
+                var sl = all[j]
                 if (sl.key !== k || sl.wanted || sl.url.toString() === "" || compiled[k]) continue
                 compiled[k] = Qt.createComponent(sl.url, Component.Asynchronous)
                 preloadTimer.interval = 300
@@ -259,9 +296,10 @@ Item {
         PageSlot { id: shelfSlot; key: "shelf"; win: expandedStage.win; url: "../pages/ShelfPage.qml" }
         PageSlot { id: systemSlot; key: "system"; win: expandedStage.win; url: "../pages/SystemPage.qml" }
         PageSlot { id: gamesSlot; key: "games"; win: expandedStage.win; url: "../pages/GamesPage.qml" }
-        // the loaded extensions' pages (docs/extensions.md), after the island's own. By count, not by
+        // the loaded extensions' pages (docs/extensions/pages.md), after the island's own. By count, not by
         // the slice's array: a re-published slice (an extension keeping something) rebuilds nothing.
         Repeater {
+            id: extSlots
             model: ((Backend.extensions || ({})).pages || []).length
             PageSlot {
                 required property int index
@@ -271,6 +309,8 @@ Item {
                 url: info.url || ""
                 extId: info.key || ""
                 rev: info.rev || 0
+                dev: info.dev === true
+                onReloading: expandedStage.forgetCompiled(key)
             }
         }
 

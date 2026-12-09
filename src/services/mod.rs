@@ -68,6 +68,16 @@ pub enum AppEvent {
     ConfigChanged,
     /// Files changed in these extensions' development folders (their QML is built again).
     ExtensionFilesChanged(Vec<String>),
+    /// A line from an extension's helper program (`gen`: which run of it).
+    ExtHelperLine { id: String, gen: u64, line: String },
+    /// A line an extension's helper program wrote on stderr (for its log).
+    ExtHelperStderr { id: String, line: String },
+    /// An extension's helper program stopped (its output ended).
+    ExtHelperExited { id: String, gen: u64 },
+    /// An install / update from GitHub finished: (id, version, it was an update), or what went wrong.
+    ExtensionInstalled(Result<(String, String, bool), String>),
+    /// The check for extensions' updates finished: id → the newer version; what couldn't be checked.
+    ExtensionUpdates { found: std::collections::HashMap<String, String>, errors: Vec<String> },
     Ipc(Vec<String>),
     HotkeyPressed(i32),
     BounceHotkey,

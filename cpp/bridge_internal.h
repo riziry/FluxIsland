@@ -37,10 +37,12 @@
 #include <QSGRendererInterface>
 #include <QThread>
 #include <QThreadPool>
+#include <QTime>
 #include <QUrl>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <utility>
 
 #ifndef NOMINMAX
 #define NOMINMAX

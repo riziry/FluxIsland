@@ -75,6 +75,44 @@ Item {
             if (!p) return false
             if (!p.ext || p.ext.id !== "hello-page") console.error("SMOKE FAIL: the extension's page has no `ext` (" + p.ext + ")")
         })
+        // one whose page can't be built (run.mjs makes it): a card says why, the folder left out
+        add(function() {
+            say("extension error card")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "broken-page" })
+        })
+        add(function() {
+            var card = find(app.islandWindow.contentItem, function(it) { return it.failed === true && it.why !== undefined && it.extId === "broken-page" })
+            if (!card) return false
+            if (card.why.indexOf("colour") < 0) console.error("SMOKE FAIL: the error card doesn't say what's wrong (\"" + card.why + "\")")
+            if (card.why.indexOf("file:") >= 0) console.error("SMOKE FAIL: the error card shows the folder (\"" + card.why + "\")")
+        })
+        // debug mode: a reload button on an extension's page (none without it)
+        add(function() {
+            say("extension debug mode")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "my-extension" })
+            patch("extensions", { debug: true })
+        })
+        add(function() {
+            var ov = find(app.islandWindow.contentItem, function(it) { return it.chipShown !== undefined && it.extId === "my-extension" })
+            if (!ov) return false
+            if (!ov.debug || ov.failed) console.error("SMOKE FAIL: debug mode's reload button isn't on the template's page")
+            patch("extensions", { debug: false })
+        })
+        // the template's game
+        add(function() {
+            say("template game")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "games" })
+            patch("games", { activeGame: "ext:my-extension/reflex" })
+        })
+        add(function() {
+            var gp = find(app.islandWindow.contentItem, function(it) { return it.extGame !== undefined && it.extItem !== undefined })
+            if (!gp || !gp.extItem || gp.extItem.restart === undefined || gp.extItem.dotX === undefined) return false
+            var g = gp.extItem
+            if (g.status.indexOf("Click") !== 0) console.error("SMOKE FAIL: the template game's status is \"" + g.status + "\"")
+            g.hit()
+            if (g.score !== 1) console.error("SMOKE FAIL: the template game didn't count a catch")
+        })
+        add(function() { patch("games", { activeGame: "" }) })
         // its game on the Games page, a key in, a round over
         add(function() {
             say("extension game")
@@ -159,6 +197,26 @@ Item {
                 say("section " + key)
                 w.currentSection = key
             })
+        })
+        // an extension's details and log (built when its row is opened)
+        add(function() {
+            say("extension details")
+            var w = app.settingsLoader.item
+            w.currentSection = "extensions"
+            var row = find(w.contentItem, function(it) { return it.expanded !== undefined && it.refreshErrors !== undefined && it.e && it.e.id === "hello-page" })
+            if (!row) return false
+            if (row.errors !== 1) console.error("SMOKE FAIL: the extension's row counts " + row.errors + " errors, not 1")
+            row.expanded = true
+        })
+        add(function() {
+            var det = find(app.settingsLoader.item.contentItem, function(it) { return it.helperState !== undefined && it.extId === "hello-page" })
+            if (!det) return false
+            if (det.log.length !== 3) console.error("SMOKE FAIL: the extension's log shows " + det.log.length + " lines, not 3")
+            Backend.extLogAdd("hello-page", "log", "one more")
+        })
+        add(function() {
+            var det = find(app.settingsLoader.item.contentItem, function(it) { return it.helperState !== undefined && it.extId === "hello-page" })
+            if (!det || det.log.length !== 4) console.error("SMOKE FAIL: a new line didn't reach the open log")
         })
         add(function() { patch("windows", { settingsOpen: false }) })
         // let go (as two minutes after closing does); then a search asked for while there's no

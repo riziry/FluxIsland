@@ -309,6 +309,10 @@ pub struct AppSettings {
     /// reloaded as their files change.
     #[serde(rename = "ExtDev", deserialize_with = "null_default")]
     pub ext_dev: Vec<String>,
+    /// For writing extensions (config `extensions:debug`): their errors pop up, their helpers'
+    /// messages are logged, their pages and windows get a reload button.
+    #[serde(rename = "ExtDebug", deserialize_with = "null_default")]
+    pub ext_debug: bool,
     /// Each extension's floating window: open or not, where, how big, tucked
     #[serde(rename = "ExtFloats", deserialize_with = "null_default")]
     pub ext_floats: HashMap<String, ExtFloatState>,
@@ -585,6 +589,7 @@ impl Default for AppSettings {
             shelf_items: Vec::new(),
             ext_load: Vec::new(),
             ext_dev: Vec::new(),
+            ext_debug: false,
             ext_floats: HashMap::new(),
             plugin_settings: Default::default(),
             palette: "oled".to_string(),

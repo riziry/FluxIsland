@@ -16,6 +16,12 @@ impl AppController {
         match ev {
             AppEvent::ConfigChanged => self.reload_config(),
             AppEvent::ExtensionFilesChanged(ids) => self.extension_files_changed(&ids),
+            AppEvent::ExtHelperLine { id, gen, line } => self.helper_line(&id, gen, &line),
+            // (a warning: plenty of programs write ordinary messages to stderr)
+            AppEvent::ExtHelperStderr { id, line } => crate::qt::ext_log(&id, "warning", &format!("helper: {}", line)),
+            AppEvent::ExtHelperExited { id, gen } => self.helper_exited(&id, gen),
+            AppEvent::ExtensionInstalled(res) => self.extension_installed(res),
+            AppEvent::ExtensionUpdates { found, errors } => self.extension_updates(found, errors),
             AppEvent::PowerBroadcast => {
                 self.check_battery_events(true);
                 // after a resume the reading can be hours old: refresh soon (once the network is up)

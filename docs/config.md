@@ -594,18 +594,19 @@ To-do page.
 
 ### `extensions`
 
-Extensions: pages, floating windows and games made by you or others (see docs/extensions.md). Each lives in a folder of its own in %APPDATA%\FluxIsland\extensions.
+Extensions: pages, floating windows and games made by you or others (see docs/extensions/README.md). Each lives in a folder of its own in %APPDATA%\FluxIsland\extensions.
 
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `load` | comma-separated list | *(empty)* | The extensions that run, by id, comma-separated (one found but not listed is off) |
 | `dev` | comma-separated list | *(empty)* | Folders with an extension you're writing, comma-separated: loaded from there and reloaded each time you save a file in them |
+| `debug` | `true` · `false` | `false` | For writing extensions: an extension's errors also pop up on the island, its helper's messages go to its log, and its pages and windows get a reload button |
 
 ### `plugin`
 
 Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Settings → Extensions lists what each has.
 
-None at first: a block per extension, `<extension> { key = value }`, with the keys its manifest lists. See [extensions.md](extensions.md#settings).
+None at first: a block per extension, `<extension> { key = value }`, with the keys its manifest lists. See [extensions/settings.md](extensions/settings.md).
 
 ### `ai`
 

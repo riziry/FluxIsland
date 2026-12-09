@@ -346,7 +346,7 @@ Window {
             Row {
                 anchors.left: parent.left
                 anchors.leftMargin: 16
-                anchors.right: closeBtn.left
+                anchors.right: reloadBtn.visible ? reloadBtn.left : closeBtn.left
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 FluentIcon {
@@ -364,6 +364,19 @@ Window {
                     font.weight: Font.DemiBold
                     color: Backend.theme.text || "#f5f5f7"
                 }
+            }
+            // debug mode (`extensions:debug`): build it again from disk
+            IconButton {
+                id: reloadBtn
+                visible: (Backend.extensions || ({})).debug === true
+                anchors.right: closeBtn.left
+                anchors.rightMargin: 2
+                anchors.verticalCenter: parent.verticalCenter
+                size: 24
+                iconSize: 11
+                glyph: "refresh"
+                tooltipText: "Reload"
+                onClicked: Backend.dispatch("extensions:reload", win.extId)
             }
             IconButton {
                 id: closeBtn
@@ -388,6 +401,19 @@ Window {
             anchors.leftMargin: 8
             anchors.rightMargin: 8
             anchors.bottomMargin: 8
+        }
+        // its file didn't build: why (components/ExtOverlay.qml, by file: only when it's needed)
+        Loader {
+            anchors.fill: content
+            active: content.status === Loader.Error
+            source: active ? "components/ExtOverlay.qml" : ""
+            onLoaded: {
+                item.what = "window"
+                item.chipShown = false
+                item.extId = Qt.binding(function() { return win.extId })
+                item.source = Qt.binding(function() { return content.source.toString() })
+                item.failed = Qt.binding(function() { return content.status === Loader.Error })
+            }
         }
     }
 

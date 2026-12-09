@@ -36,6 +36,19 @@ fs.mkdirSync(path.join(appdata, 'FluxIsland'), { recursive: true });
 const exRoot = path.join(repo, 'extensions', 'examples');
 const exIds = fs.existsSync(exRoot) ? fs.readdirSync(exRoot).filter((d) => fs.existsSync(path.join(exRoot, d, 'extension.json'))) : [];
 for (const id of exIds) fs.cpSync(path.join(exRoot, id), path.join(appdata, 'FluxIsland', 'extensions', id), { recursive: true });
+// the template (extensions/template, id my-extension) too, and one whose page can't be built (its
+// error card is checked)
+fs.cpSync(path.join(repo, 'extensions', 'template'), path.join(appdata, 'FluxIsland', 'extensions', 'my-extension'), { recursive: true });
+exIds.push('my-extension');
+{
+  const dir = path.join(appdata, 'FluxIsland', 'extensions', 'broken-page');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'extension.json'), JSON.stringify({
+    id: 'broken-page', name: 'Broken page', version: '0.0.1', api: 1, page: { file: 'Page.qml', label: 'Broken' },
+  }));
+  fs.writeFileSync(path.join(dir, 'Page.qml'), 'import QtQuick\nimport Flux\n\nExtPage {\n    Rectangle { colour: "red" }\n}\n');
+  exIds.push('broken-page');
+}
 {
   const sp = path.join(appdata, 'FluxIsland', 'settings.json');
   let s = {};
@@ -105,6 +118,17 @@ ${names.map((n) => `    property var ${n}: ${slice(n)}`).join('\n')}
     function openContextMenu() {}
     function copyText(t) {}
     function reloadQml() {}
+    function extState(id) { return ({}) }
+    signal extStateChanged(string id)
+    signal extMessage(string id, string name, var data)
+    // each extension's log (in the bridge): a line of each level, so the log view draws them
+    property var extLogs: ({})
+    function extLog(id) { return extLogs[id] || [{ t: "12:00:00", level: "log", text: "Page.qml:3: hello" }, { t: "12:00:01", level: "warning", text: "helper: slow" }, { t: "12:00:02", level: "error", text: "Page.qml:9: TypeError: x is undefined" }] }
+    function extLogErrors(id) { return 1 }
+    function extLogAdd(id, level, text) { var l = extLog(id).concat([{ t: "12:00:03", level: level, text: text }]); var o = Object.assign({}, extLogs); o[id] = l; extLogs = o; extLogChanged(id) }
+    function extLogClear(id) { var o = Object.assign({}, extLogs); o[id] = []; extLogs = o; extLogChanged(id) }
+    function extLogText(id) { return "" }
+    signal extLogChanged(string id)
 }
 `;
 fs.mkdirSync(path.join(sim, 'mock'), { recursive: true });
@@ -157,6 +181,8 @@ const bad = [
   /SMOKE FAIL/,
 ];
 const problems = [...new Set(log.split(/\r?\n/).filter((l) => bad.some((re) => re.test(l)))
+  // the broken-page extension is broken on purpose (its error card is what's checked)
+  .filter((l) => !/broken-page/.test(l))
   // file paths in the sim read as the repo's
   .map((l) => l.replace(/file:\/\/\/[^ ]*?\/sim\/qml\//g, 'qml/')))];
 const done = /SMOKE done/.test(log);

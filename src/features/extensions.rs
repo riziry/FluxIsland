@@ -1,5 +1,5 @@
 //! Extensions: pages, floating windows, games and Home tiles made by anyone (see
-//! docs/extensions.md). Which were found and which run, what each keeps between runs, their
+//! docs/extensions/README.md). Which were found and which run, what each keeps between runs, their
 //! floating windows, and the Extensions slice.
 //!
 //! Owns what was found on disk (`extensions::registry`), the loaded extensions' data
@@ -43,9 +43,49 @@ pub struct Extensions {
     revs: HashMap<String, u32>,
     installed_root: PathBuf,
     data_root: PathBuf,
+    /// installed from GitHub with a newer version there: id → that version
+    updates: HashMap<String, String>,
+    /// an install / update / check on its way (Settings waits for it)
+    busy: bool,
+    /// what the last one said, and whether it went wrong
+    note: (String, bool),
+    /// debug mode: when each one's last error popped up (one error a frame mustn't flood the island)
+    error_toasts: HashMap<String, std::time::Instant>,
+    /// Settings is asked to open this one's details (and how many times: the same one again
+    /// opens it again)
+    show: (String, u32),
 }
 
+/// Debug mode: one extension's errors pop up at most this often.
+const ERROR_TOAST_GAP: std::time::Duration = std::time::Duration::from_secs(3);
+
 impl Extensions {
+    /// Settings → Extensions opens this one's details (its log).
+    pub fn show_details(&mut self, id: &str) {
+        self.show = (id.to_string(), self.show.1 + 1);
+    }
+
+    /// Settings closed: the ask is done (a Settings opened later doesn't open those details
+    /// again). True when there was one.
+    pub fn clear_show(&mut self) -> bool {
+        !std::mem::take(&mut self.show.0).is_empty()
+    }
+
+    /// Debug mode: whether an error of `id` may pop up now (not within ERROR_TOAST_GAP of the
+    /// last one; the rest are in its log).
+    pub fn may_toast_error(&mut self, id: &str, now: std::time::Instant) -> bool {
+        if id.is_empty() {
+            return false;
+        }
+        match self.error_toasts.get(id) {
+            Some(t) if now.duration_since(*t) < ERROR_TOAST_GAP => false,
+            _ => {
+                self.error_toasts.insert(id.to_string(), now);
+                true
+            }
+        }
+    }
+
     pub fn new(s: &AppSettings) -> Self {
         Self::with_roots(s, registry::installed_root(), store::data_root())
     }
@@ -58,9 +98,68 @@ impl Extensions {
             revs: HashMap::new(),
             installed_root,
             data_root,
+            updates: HashMap::new(),
+            busy: false,
+            note: (String::new(), false),
+            error_toasts: HashMap::new(),
+            show: (String::new(), 0),
         };
         e.rescan(s);
         e
+    }
+
+    // ---- installs from GitHub (extensions::install; the network work happens on a worker) ----
+
+    pub fn busy(&self) -> bool {
+        self.busy
+    }
+
+    pub fn set_busy(&mut self, busy: bool, note: &str) {
+        self.busy = busy;
+        self.note = (note.to_string(), false);
+    }
+
+    /// An install, update or check finished: what to say (and whether it went wrong).
+    pub fn done(&mut self, note: String, error: bool) {
+        self.busy = false;
+        self.note = (note, error);
+    }
+
+    /// The updates found (id → version); one that was just installed goes.
+    pub fn set_updates(&mut self, updates: HashMap<String, String>) {
+        self.updates = updates;
+    }
+
+    pub fn clear_update(&mut self, id: &str) {
+        self.updates.remove(id);
+    }
+
+    /// What `install` takes to fetch it again: "owner/repo[@branch][/path]".
+    pub fn source_target(&self, id: &str) -> Option<String> {
+        let src = self.found.iter().find(|e| e.id() == id)?.source.as_ref()?;
+        let mut t = src.repo.clone();
+        if !src.branch.is_empty() {
+            t = format!("{}@{}", t, src.branch);
+        }
+        if !src.path.is_empty() {
+            t = format!("{}/{}", t, src.path);
+        }
+        Some(t)
+    }
+
+    /// The installed extensions from GitHub: (id, where they came from), to check for updates.
+    pub fn sources(&self) -> Vec<(String, crate::extensions::install::Source)> {
+        self.found.iter().filter_map(|e| e.source.clone().map(|s| (e.id().to_string(), s))).collect()
+    }
+
+    /// Turned on for the first time: from now on it's trusted (Settings asked before).
+    pub fn mark_trusted(&mut self, id: &str) {
+        if let Some(e) = self.found.iter_mut().find(|e| e.id() == id) {
+            if let Some(src) = e.source.as_mut().filter(|s| !s.trusted) {
+                src.trusted = true;
+                crate::extensions::install::save_source(&e.dir, src);
+            }
+        }
     }
 
     pub fn installed_root(&self) -> &Path {
@@ -309,6 +408,14 @@ impl Extensions {
                 "notes": notes,
                 "contributes": e.manifest.contributes(),
                 "settings": settings,
+                // installed from GitHub: from where, whether it was ever turned on, a newer version
+                "source": e.source.as_ref().map(|s| s.describe()).unwrap_or_default(),
+                "trusted": e.source.as_ref().map_or(true, |s| s.trusted),
+                "update": self.updates.get(id).cloned().unwrap_or_default(),
+                "removable": !e.dev,
+                "api": e.manifest.api,
+                // its helper program, if it has one (the controller adds `status`)
+                "helper": e.manifest.helper.as_ref().map(|h| json!({ "run": h.run, "start": h.start })),
             }));
             if !loaded {
                 continue;
@@ -326,7 +433,7 @@ impl Extensions {
                 }),
             );
             if let Some(p) = &e.manifest.page {
-                pages.push(json!({ "key": id, "url": e.url(&p.file), "rev": rev }));
+                pages.push(json!({ "key": id, "url": e.url(&p.file), "rev": rev, "dev": e.dev }));
             }
             if let Some(f) = &e.manifest.float {
                 let st = s.ext_floats.get(id).cloned().unwrap_or_default();
@@ -371,6 +478,11 @@ impl Extensions {
             "floats": floats,
             "games": games,
             "folder": self.installed_root.to_string_lossy(),
+            "install": { "busy": self.busy, "note": self.note.0, "error": self.note.1 },
+            // extensions:debug (errors pop up, helpers' messages logged, reload buttons)
+            "debug": s.ext_debug,
+            // Settings opens this one's details (`n` counts the asks)
+            "show": { "id": self.show.0, "n": self.show.1 },
         })
     }
 }

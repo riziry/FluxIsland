@@ -112,6 +112,8 @@ static void ensureResourcesRegistered() {
 
 // A GUI-subsystem app sends qWarning() to OutputDebugString, where nobody sees it. With
 // FLUX_QML_LOG set, also append every Qt message (Loader / binding errors included) to that file.
+// Always installed: what comes from an extension's QML (console.log, its errors) also goes to that
+// extension's log (Settings → Extensions; docs/extensions/debugging.md).
 static void fluxMessageHandler(QtMsgType type, const QMessageLogContext& ctx, const QString& msg) {
     static const QString path = qEnvironmentVariable("FLUX_QML_LOG");
     const QString line = qFormatLogMessage(type, ctx, msg) + QLatin1Char('\n');
@@ -122,6 +124,28 @@ static void fluxMessageHandler(QtMsgType type, const QMessageLogContext& ctx, co
             f.write(line.toUtf8());
         }
     }
+    // Only messages that can name a file: QML's (console.*, engine errors) carry a URL as their file,
+    // or name one in the text. Routed on the main thread: a message may come from any thread.
+    const QPointer<IslandBridge> b = g_bridge.data();
+    if (!b || (!ctx.file && !msg.contains(QLatin1String("file:")))) {
+        return;
+    }
+    const QString file = ctx.file ? QString::fromUtf8(ctx.file) : QString();
+    const QString level = type == QtDebugMsg || type == QtInfoMsg
+        ? QStringLiteral("log")
+        : (type == QtWarningMsg ? QStringLiteral("warning") : QStringLiteral("error"));
+    const int lineNo = ctx.line;
+    // on the main thread (QML's console, its errors): at once, so the log keeps the order things
+    // happened in (ext.log lands directly)
+    if (QThread::currentThread() == b->thread()) {
+        b->routeExtLog(file, lineNo, level, msg);
+        return;
+    }
+    QMetaObject::invokeMethod(b.data(), [b, file, lineNo, level, msg]() {
+        if (b) {
+            b->routeExtLog(file, lineNo, level, msg);
+        }
+    }, Qt::QueuedConnection);
 }
 
 extern "C" {
@@ -135,9 +159,7 @@ int flux_qt_run(const FluxRustCallbacks* cb, int32_t renderer_mode) {
         return 1;
     }
     ensureResourcesRegistered();
-    if (!qEnvironmentVariableIsEmpty("FLUX_QML_LOG")) {
-        qInstallMessageHandler(fluxMessageHandler);
-    }
+    qInstallMessageHandler(fluxMessageHandler);
 
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough
@@ -208,6 +230,7 @@ int flux_qt_run(const FluxRustCallbacks* cb, int32_t renderer_mode) {
         engine.addImportPath(bridgeDir + QStringLiteral("/qml"));
     }
     const QString qmlLogPath = qEnvironmentVariable("FLUX_QML_LOG");
+    // (these also reach fluxMessageHandler, and from there an extension's log)
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, [&qmlLogPath](const QList<QQmlError>& warnings) {
         for (const QQmlError& err : warnings) {
             const QByteArray line = err.toString().toUtf8() + '\n';
@@ -302,6 +325,35 @@ void flux_qt_emit_focus(const char* target_utf8, size_t len) {
     if (g_bridge && target_utf8) {
         emit g_bridge->focusInputRequested(QString::fromUtf8(target_utf8, static_cast<qsizetype>(len)));
     }
+}
+
+void flux_qt_ext_state(const char* id_utf8, size_t id_len, const char* json_utf8, size_t json_len) {
+    if (g_bridge && id_utf8 && json_utf8) {
+        g_bridge->setExtState(QString::fromUtf8(id_utf8, static_cast<qsizetype>(id_len)),
+                              QByteArray(json_utf8, static_cast<qsizetype>(json_len)));
+    }
+}
+
+void flux_qt_ext_log(const char* id_utf8, size_t id_len, const char* level_utf8, size_t level_len,
+                     const char* text_utf8, size_t text_len) {
+    if (g_bridge && id_utf8 && level_utf8 && text_utf8) {
+        g_bridge->extLogAdd(QString::fromUtf8(id_utf8, static_cast<qsizetype>(id_len)),
+                            QString::fromUtf8(level_utf8, static_cast<qsizetype>(level_len)),
+                            QString::fromUtf8(text_utf8, static_cast<qsizetype>(text_len)));
+    }
+}
+
+void flux_qt_ext_message(const char* id_utf8, size_t id_len, const char* name_utf8, size_t name_len,
+                         const char* json_utf8, size_t json_len) {
+    if (!g_bridge || !id_utf8 || !name_utf8 || !json_utf8) {
+        return;
+    }
+    // any JSON value: wrapped, so a bare string or number reads too
+    const QByteArray wrapped = QByteArray("[") + QByteArray(json_utf8, static_cast<qsizetype>(json_len)) + "]";
+    const QJsonDocument doc = QJsonDocument::fromJson(wrapped);
+    const QVariant data = doc.isArray() && !doc.array().isEmpty() ? doc.array().at(0).toVariant() : QVariant();
+    emit g_bridge->extMessage(QString::fromUtf8(id_utf8, static_cast<qsizetype>(id_len)),
+                              QString::fromUtf8(name_utf8, static_cast<qsizetype>(name_len)), data);
 }
 
 void flux_qt_emit_settings_search(const char* query_utf8, size_t len) {

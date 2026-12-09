@@ -55,7 +55,7 @@ More options (portable zip, silent install, uninstalling) are under [Install](#i
 - [Credits](#credits)
 - [License](#license)
 
-Going deeper: the [documentation](docs/README.md) has the full [config file reference](docs/config.md), every [command line](docs/ipc.md) command, the [extensions guide](docs/extensions.md), the [architecture](docs/architecture.md) and the [development guide](docs/development.md).
+Going deeper: the [documentation](docs/README.md) has the full [config file reference](docs/config.md), every [command line](docs/ipc.md) command, the [extensions guide](docs/extensions/README.md), the [architecture](docs/architecture.md) and the [development guide](docs/development.md).
 
 ---
 
@@ -395,9 +395,12 @@ Make the island your own without touching its code: an extension adds a **page**
 
 - **Start one:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new my-thing page`). It opens in its folder, already running, and the island reloads it every time you save a file in it.
 - **Turn them on and off** in Settings → Extensions, or in the config file: `extensions { load = snake, my-thing }`. Their settings go in `plugin { snake { speed = 7 } }`.
-- **Examples** to start from: [extensions/examples](extensions/examples) (a page, a floating window, and a game with a page of its own).
+- **Get them from GitHub:** Settings → Extensions → *Get one*, or `FluxIsland.exe --ext install owner/repo`. They arrive turned off; updates are one click.
+- **Any language** for the parts QML can't do: an extension can bring a helper program (Node, Python, an .exe) that talks to its page in JSON lines.
+- **Examples** to start from: [extensions/examples](extensions/examples) (a page, a floating window, a game with a page of its own, and a page with a Node helper), and [the template](extensions/template): a page, a window and a game wired up, with a GitHub workflow that publishes releases (`FluxIsland.exe --ext new my-thing template`).
+- **Debugging:** each extension has a log in Settings → Extensions (its QML errors with the file and line, `console.log`, its helper's output), a broken page shows why instead of going blank, and *Debug mode* pops errors up and puts a reload button on its page. `FluxIsland.exe --ext sdk` gives your editor the `Flux` components for completion.
 
-Extensions run as part of the island, like Neovim or zsh plugins: turn on only the ones you trust. The guide, with the manifest, the `Flux` SDK and the rules that keep the island light, is [docs/extensions.md](docs/extensions.md).
+Extensions run as part of the island, like Neovim or zsh plugins: turn on only the ones you trust. The guide, with the manifest, the `Flux` SDK and the rules that keep the island light, is [docs/extensions](docs/extensions/README.md), with a tutorial and a template to start from.
 
 ---
 

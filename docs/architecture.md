@@ -69,9 +69,17 @@ The tick is adaptive: 16 ms while a game needs it, 50 ms while something is on s
 | 14 | `lyrics` | `features/lyrics.rs` | The song's lyrics (the Media page works out the current line itself) |
 | 15 | `calendar` | `features/calendar.rs` | The Calendar page: the month's 42 cells, the picked day's entries, what's next |
 | 16 | `notifications` | `features/notif_center.rs` | The notification center: kept notifications (each with its day, for the page's sections), unread count |
-| 17 | `extensions` | `features/extensions.rs` | Extensions ([extensions.md](extensions.md)): every one found (for Settings), and the loaded ones' pages, floating windows, games, and per extension its settings, data and reload count (`ext`) |
+| 17 | `extensions` | `features/extensions.rs` | Extensions ([extensions](extensions/README.md)): every one found (for Settings), and the loaded ones' pages, floating windows, games, and per extension its settings, data and reload count (`ext`) |
 
 Publishing costs a JSON round trip and re-evaluates every binding on that property, so big slices (island, timer, media) are pushed when something visible changed, not on every tick.
+
+**Per-extension channels, beside the slices.** Three things about one extension travel by a channel of their own, so they wake only that extension's QML (or only Settings), not every binding on the `extensions` slice:
+
+| Channel | Rust → bridge | QML | What |
+|---|---|---|---|
+| Helper state | `qt::set_ext_state` | `Backend.extState(id)`, `extStateChanged(id)` | `ext.state`: what its helper program publishes |
+| Helper messages | `qt::emit_ext_message` | `extMessage(id, name, data)` | `ext.message(name, data)` |
+| Log | `qt::ext_log` (its helper's lines, starts and stops) | `Backend.extLog(id)`, `extLogErrors(id)`, `extLogAdd`, `extLogClear`, `extLogText`, `extLogChanged(id)` (at most 4/s) | Each extension's log, kept in the bridge (200 lines). Its QML's errors and `console.*` reach it in the bridge itself: an always-installed Qt message handler (`cpp/c_api.cpp`) routes a message whose file (or text) is under a loaded extension's folder (`routeExtLog`). Not in the slice on purpose: the extension's own QML binds to that slice, so an error re-raised by every slice update would feed itself. In debug mode an error is also dispatched as `extensions:error` (queued) for a toast |
 
 **Actions, up.** QML calls `Backend.dispatch("prefix:name", payload)`. The controller routes it by prefix to one file in `controller/actions/`:
 
@@ -87,7 +95,7 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
 | `ai:` | `ai.rs` | send, cancel, newChat, clearError, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, attachPaths (dropped on the floating window), removeImage, toggleBig, openUrl, float ({value, open}), floatGeom, tuck, untuck |
 | `game:` | `games.rs` | action, key, extOver (an extension's game ended a round) |
-| `ext:<id>:` `extensions:` | `ext.rs` | An extension's `ext` object: store, setting, openPage, float, floatGeom, tuck, untuck, game, toast, notify, run · Settings → Extensions: load, reload, openFolder, new |
+| `ext:<id>:` `extensions:` | `ext.rs` | An extension's `ext` object: store, setting, send, openPage, float, floatGeom, tuck, untuck, game, toast, notify, run · Settings → Extensions: load, reload, openFolder, install, update, checkUpdates, remove, new, sdk, error (debug mode's toast, from the bridge) |
 | `launcher:` | `launcher.rs` | query, moveSel, setSel, exec (-1: nothing picked), openApp, browseAll |
 | `wall:` | `wallpaper.rs` | setTab, setProvider, setSort, search, toggleCat, togglePurity, loadMore, retryOnline, downloadOnline, applyLocal, shuffleLocal, cycleFit, openFolder, browseFolder, openPage |
 | `settings:` | `settings.rs` | set, open, close, section, and the Settings window's buttons (reset…, toggle…, movePage, setHotkey, setMoment, resetMoments, …) |
@@ -236,7 +244,7 @@ Conventions worth knowing before touching a page:
 
 **An `--ipc` command:** a case in `handle_ipc` (`actions/ipc.rs`) and a row in [ipc.md](ipc.md). Prefer dispatching an existing action over a second copy of its logic.
 
-**A page:** a row in `BUILT_IN` (`features/pages.rs`: label, icon, height, min width, keyboard) and its `ALL_PAGES` key, a `PageSlot` in `qml/island/ExpandedStage.qml` (named by `url`), and its page file. Everything that asks "is this a page?" goes through the registry (`AppController::page_known`), which also holds the loaded extensions' pages; they come in through `features/extensions.rs`, never by editing these lists ([extensions.md](extensions.md)).
+**A page:** a row in `BUILT_IN` (`features/pages.rs`: label, icon, height, min width, keyboard) and its `ALL_PAGES` key, a `PageSlot` in `qml/island/ExpandedStage.qml` (named by `url`), and its page file. Everything that asks "is this a page?" goes through the registry (`AppController::page_known`), which also holds the loaded extensions' pages; they come in through `features/extensions.rs`, never by editing these lists ([extensions](extensions/README.md)).
 
 **Something users can run** (a page, a tile, a hotkey action): the user's own commands from the config file (`commands { … }`, kept in `AppSettings::commands`, never in `settings.json`) run through one place, `run_user_command` (`actions/mod.rs`), which the launcher, Home tiles, hotkeys and `--ipc run` all call. `launcher::parse_command_line` decides what a line is (link, path, program + arguments, `>` terminal). A new built-in name for a tile or hotkey must not collide with users' command names: `config::reserved_name` reserves the hotkey ids and Home tile ids.
 

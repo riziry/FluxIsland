@@ -91,6 +91,23 @@ struct BridgeApi {
     wake: unsafe extern "C" fn(),
     quit: unsafe extern "C" fn(),
     post_viz: unsafe extern "C" fn(levels: *const f32, n: usize, live: bool),
+    ext_state: unsafe extern "C" fn(id_utf8: *const u8, id_len: usize, json_utf8: *const u8, json_len: usize),
+    ext_message: unsafe extern "C" fn(
+        id_utf8: *const u8,
+        id_len: usize,
+        name_utf8: *const u8,
+        name_len: usize,
+        json_utf8: *const u8,
+        json_len: usize,
+    ),
+    ext_log: unsafe extern "C" fn(
+        id_utf8: *const u8,
+        id_len: usize,
+        level_utf8: *const u8,
+        level_len: usize,
+        text_utf8: *const u8,
+        text_len: usize,
+    ),
 }
 
 unsafe impl Send for BridgeApi {}
@@ -261,6 +278,9 @@ fn ensure_bridge() -> Result<&'static BridgeApi, String> {
             wake: load_sym(h, b"flux_qt_wake\0")?,
             quit: load_sym(h, b"flux_qt_quit\0")?,
             post_viz: load_sym(h, b"flux_qt_post_viz\0")?,
+            ext_state: load_sym(h, b"flux_qt_ext_state\0")?,
+            ext_message: load_sym(h, b"flux_qt_ext_message\0")?,
+            ext_log: load_sym(h, b"flux_qt_ext_log\0")?,
         }
     };
     let _ = BRIDGE.set(api);
@@ -392,6 +412,45 @@ pub fn emit_focus(target: &str) {
     if let Some(api) = BRIDGE.get() {
         unsafe {
             (api.emit_focus)(target.as_ptr(), target.len());
+        }
+    }
+}
+
+/// An extension's state from its helper program (`ext.state` in its QML). Its own channel, not a
+/// slice: one helper's updates wake only that extension's QML.
+pub fn set_ext_state(id: &str, val: &Value) {
+    #[cfg(test)]
+    trace(format!("extState {} {}", id, val));
+    if let Some(api) = BRIDGE.get() {
+        if let Ok(s) = serde_json::to_string(val) {
+            unsafe {
+                (api.ext_state)(id.as_ptr(), id.len(), s.as_ptr(), s.len());
+            }
+        }
+    }
+}
+
+/// A message from an extension's helper program to its QML (`ext.message(name, data)`).
+pub fn emit_ext_message(id: &str, name: &str, data: &Value) {
+    #[cfg(test)]
+    trace(format!("extMessage {} {} {}", id, name, data));
+    if let Some(api) = BRIDGE.get() {
+        if let Ok(s) = serde_json::to_string(data) {
+            unsafe {
+                (api.ext_message)(id.as_ptr(), id.len(), name.as_ptr(), name.len(), s.as_ptr(), s.len());
+            }
+        }
+    }
+}
+
+/// A line in an extension's log (Settings → Extensions → its log): its helper's output, starts
+/// and stops. Its QML's errors and console output get there in the bridge itself.
+pub fn ext_log(id: &str, level: &str, text: &str) {
+    #[cfg(test)]
+    trace(format!("extLog {} {} {}", id, level, text));
+    if let Some(api) = BRIDGE.get() {
+        unsafe {
+            (api.ext_log)(id.as_ptr(), id.len(), level.as_ptr(), level.len(), text.as_ptr(), text.len());
         }
     }
 }

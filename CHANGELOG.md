@@ -9,13 +9,29 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ### Added
 
-- **Extensions: your own pages, floating windows and games.** Make the island your own without touching its code, the way you would Hyprland, zsh or Neovim. See [docs/extensions.md](docs/extensions.md).
+- **Extensions: your own pages, floating windows and games.** Make the island your own without touching its code, the way you would Hyprland, zsh or Neovim. See the [extensions guide](docs/extensions/README.md).
   - **What one is:** a folder with an `extension.json` and QML files. It can add a page to the open island, a floating window (dragged, resized, tucked into a screen edge, remembered), games on the Games page, Home tiles, and its own settings.
   - **Writing one:** its QML uses `import Flux`, the island's own controls, colors and animation under names that stay put, and gets `ext`. Through `ext` it reads its settings, keeps data between runs, and opens its page, window or games. It can also show notes and notifications, and run your commands.
   - **Starting:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new <id> page|float|game`) makes a working starter and opens its folder. The island reloads it every time you save a file in it.
   - **Turning them on:** Settings → Extensions, or `extensions { load = … }` in the config file. Their settings go in `plugin { <extension> { key = value } }`. `--ext list` and `--ipc ext …` work from a terminal.
-  - **Examples:** three in `extensions/examples`: a page, a sticky note, and Snake (a game with a page of its own).
+  - **Examples:** four in `extensions/examples`: a page, a sticky note, Snake (a game with a page of its own), and Repo watch (a page whose Node helper runs `git`).
   - **Trust:** extensions run as part of the island, like Neovim or zsh plugins. Each one is off until you turn it on.
+- **Helper programs in any language.** An extension can bring a program (Node, Python, an .exe …) for what QML can't do: run tools, read files, talk to devices.
+  - **How it talks:** JSON lines over stdin and stdout. It publishes `ext.state`, sends and receives messages, and can show notes and keep data.
+  - **When it runs:** only while its page, window or game is on screen (plus a minute), unless it asks to run always. It's stopped on quit, started over when its files change, and given up on if it keeps crashing.
+  - **Its own channel:** a helper's updates wake only its own extension.
+- **Install extensions from GitHub.** Settings → Extensions → *Get one*, or `FluxIsland.exe --ext install owner/repo` (also `@branch` and `/folder`).
+  - **Where it comes from:** a repository's latest release (its zip, checked by size and SHA-256 like the app's updates), or its branch.
+  - **Turning it on:** it arrives turned off, and Settings asks before the first time you turn it on.
+  - **Updates and removal:** *Check now* / `--ext update` finds updates. Removing one keeps what it saved.
+- **Writing extensions: a guide, a template and debugging.**
+  - **The guide** is now a set in [docs/extensions](docs/extensions/README.md): a tutorial from an empty folder to a published release, and a page each for the manifest, the `ext` object, every `Flux` component, settings, pages, windows, games, helper programs, debugging, publishing and the rules.
+  - **The template** (`extensions/template`, or `FluxIsland.exe --ext new <id> template`): a page, a floating window and a game wired up, a README, and a GitHub workflow that publishes a release when you push a version tag.
+  - **Each extension's log**, under its row in Settings → Extensions (the arrow): its QML errors with the file and line, `console.log`, the new `ext.log` / `ext.warn` / `ext.error`, and its helper's starts, stops, stderr and stray output. The row counts its errors. The details also show where it lives and came from, its helper's status, what it keeps and its helper's state.
+  - **A page, window or game that can't be built shows why** (Qt's words, the file and line) with Reload, Copy and Log buttons, instead of staying blank.
+  - **Debug mode** (Settings → Extensions, `extensions:debug`, `--ipc ext debug`): an extension's errors pop up on the island, its pages, games and windows get a reload button with its error count, and every line to and from its helper is logged. `ext.debug` tells the extension.
+  - **Editor support:** `FluxIsland.exe --ext sdk [folder]` writes the `Flux` components for your editor's QML language server (qmlls), and a `.qmlls.ini` in your extension's folder that points at them. New extensions get one by themselves.
+  - **Reload** in Settings (and `--ipc ext reload <id>`) now starts an extension's helper over too, as saving its files does.
 
 ### Changed
 

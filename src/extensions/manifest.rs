@@ -27,6 +27,24 @@ pub struct Manifest {
     pub games: Vec<GameDecl>,
     pub tiles: Vec<TileDecl>,
     pub settings: Vec<SettingDecl>,
+    pub helper: Option<HelperDecl>,
+}
+
+/// A program in any language that works with its QML (see `extensions::helper`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+pub struct HelperDecl {
+    /// what to run, in the extension's folder: "node helper.js", "python helper.py", "helper.exe"
+    pub run: String,
+    /// "open": while its page / window / game is on screen (and a minute after) · "always": while
+    /// the extension is on
+    pub start: String,
+}
+
+impl Default for HelperDecl {
+    fn default() -> Self {
+        Self { run: String::new(), start: "open".into() }
+    }
 }
 
 /// A page in the open island's carousel.
@@ -245,6 +263,17 @@ impl Manifest {
                 t.icon = "extension".to_string();
             }
         }
+        if let Some(h) = &mut self.helper {
+            if h.run.trim().is_empty() {
+                problems.push("helper has no `run`".into());
+            }
+            if h.start.is_empty() {
+                h.start = "open".into();
+            }
+            if h.start != "open" && h.start != "always" {
+                problems.push(format!("helper: `start` is \"open\" or \"always\", not `{}`", h.start));
+            }
+        }
         let mut keys: Vec<String> = Vec::new();
         for s in &self.settings {
             if !valid_key(&s.key) {
@@ -284,6 +313,9 @@ impl Manifest {
             0 => {}
             1 => parts.push("a Home tile".into()),
             n => parts.push(format!("{} Home tiles", n)),
+        }
+        if let Some(h) = &self.helper {
+            parts.push(format!("a helper program ({})", super::helper::split_command(&h.run).0));
         }
         parts.join(" · ")
     }

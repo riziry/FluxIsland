@@ -121,6 +121,11 @@ pub struct AppController {
     exts: Extensions,
     /// the development folders being watched (empty: no watcher runs)
     ext_watch: std::sync::Arc<std::sync::Mutex<DevWatch>>,
+    /// extensions' helper programs, and per extension: when its UI was last on screen and what
+    /// the helper was told about that, and the state it published (`ext.state`)
+    helpers: crate::extensions::helper::Helpers,
+    helper_seen: std::collections::HashMap<String, (Instant, bool)>,
+    helper_states: std::collections::HashMap<String, serde_json::Map<String, serde_json::Value>>,
     /// the "config file has a mistake" note is up (a clean reload takes it away)
     config_problem_shown: bool,
 }
@@ -164,6 +169,9 @@ impl AppController {
             pages,
             exts,
             ext_watch: Default::default(),
+            helpers: Default::default(),
+            helper_seen: Default::default(),
+            helper_states: Default::default(),
             config_problem_shown: false,
             store,
         }
@@ -257,6 +265,7 @@ impl AppController {
         self.store.save_settings();
         self.store.save_todos();
         self.exts.flush();
+        self.helpers.close();
         qt::quit_app();
     }
 }

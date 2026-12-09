@@ -1,5 +1,5 @@
 //! Extensions: what an extension's QML asks for (`ext:<id>:<verb>`, from its `ext` object) and
-//! Settings → Extensions (`extensions:<verb>`). See docs/extensions.md.
+//! Settings → Extensions (`extensions:<verb>`). See docs/extensions/.
 
 use super::*;
 use crate::extensions::{registry, scaffold};
@@ -36,6 +36,16 @@ impl AppController {
                 if self.exts.set_setting(&mut self.store.s, &id, key, &value) {
                     self.store.save_settings();
                     self.push_extensions();
+                    self.tell_helper_settings(&id);
+                }
+            }
+            // { name, data }: to its helper program (`ext.send`)
+            "send" => {
+                let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                let data = payload.get("data").cloned().unwrap_or(Value::Null);
+                if !self.helper_send(&id, &serde_json::json!({ "type": "message", "name": name, "data": data })) {
+                    crate::app_info::log_trace(&format!("extension {}: ext.send(\"{}\") with no helper running", id, name));
+                    crate::qt::ext_log(&id, "warning", &format!("ext.send(\"{}\"): its helper isn't running", name));
                 }
             }
             "openPage" => self.open_extension(&id),
@@ -120,6 +130,13 @@ impl AppController {
                 let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let on = payload.get("on").and_then(|v| v.as_bool()).unwrap_or(true);
                 if self.exts.set_loaded(&mut self.store.s, &id, on) {
+                    if on {
+                        self.helpers.forgive(&id);
+                        // one from GitHub: Settings asked first; from now on it's trusted
+                        self.exts.mark_trusted(&id);
+                    } else {
+                        self.stop_helper(&id);
+                    }
                     self.store.save_settings();
                     self.extensions_changed(false);
                 }
@@ -129,6 +146,10 @@ impl AppController {
                 let id = val_str(&payload);
                 if !id.is_empty() {
                     self.exts.bump(&id);
+                    // as when its files change: its helper starts over, with another chance
+                    self.stop_helper(&id);
+                    self.helpers.forgive(&id);
+                    crate::qt::ext_log(&id, "log", "reloaded");
                 }
                 self.extensions_changed(true);
             }
@@ -142,12 +163,62 @@ impl AppController {
                 });
                 shell_open(&dir.to_string_lossy());
             }
+            // { target }: "owner/repo[@branch][/folder]" from GitHub (off until turned on)
+            "install" => {
+                let target = payload.get("target").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| val_str(&payload));
+                self.install_extension(&target);
+            }
+            // id: from where it came
+            "update" => {
+                if let Some(t) = self.exts.source_target(&val_str(&payload)) {
+                    self.install_extension(&t);
+                }
+            }
+            "checkUpdates" => self.check_extension_updates(),
+            // id
+            "remove" => self.remove_extension(&val_str(&payload)),
+            // id: Settings → Extensions with its details and log open
+            "showLog" => self.show_extension_log(&val_str(&payload)),
+            // the Flux SDK's files for an editor, written afresh, their folder opened
+            "sdk" => {
+                let dir = crate::extensions::sdk::default_dir();
+                match crate::extensions::sdk::write(&dir, true) {
+                    Ok(_) => shell_open(&dir.to_string_lossy()),
+                    Err(e) => {
+                        let note = ToastEvent::system("ext-sdk", PRI_SYSTEM, 5000)
+                            .glyph("extension")
+                            .accent(self.tokens().red.to_qml())
+                            .title("The SDK files weren't written")
+                            .subtitle(e);
+                        self.post_toast(note);
+                    }
+                }
+            }
+            // { id, text }: an error in its QML or its helper, from the bridge (only in debug mode)
+            "error" => {
+                let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let text: String = payload.get("text").and_then(|v| v.as_str()).unwrap_or("").chars().take(200).collect();
+                if self.store.s.ext_debug && self.exts.may_toast_error(&id, Instant::now()) {
+                    let name = self.exts.get(&id).map(|e| e.manifest.name.clone()).unwrap_or_else(|| id.clone());
+                    let note = ToastEvent::system(format!("ext-error:{}", id), PRI_SYSTEM, 6000)
+                        .glyph("extension")
+                        .accent(self.tokens().red.to_qml())
+                        .title(format!("{}: error", name))
+                        .subtitle(text)
+                        .on_click(ToastAction::ExtensionLog(id.clone()));
+                    self.post_toast(note);
+                }
+            }
             // { id, kind }: a starter, loaded as one being developed, its folder opened
             "new" => {
                 let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_ascii_lowercase();
                 let kind = payload.get("kind").and_then(|v| v.as_str()).unwrap_or("page");
                 match scaffold::create(&registry::installed_root(), &id, kind) {
                     Ok(dir) => {
+                        // editors: .qmlls.ini pointing at the Flux SDK's files
+                        if let Err(e) = crate::extensions::sdk::set_up_folder(&dir) {
+                            crate::app_info::log_write(&format!("extension {}: no editor support: {}", id, e));
+                        }
                         self.develop_extension(&dir, &id);
                         shell_open(&dir.to_string_lossy());
                     }
@@ -227,6 +298,22 @@ impl AppController {
                 self.open_extension_game(&fx::game_key(&arg, &game));
             }
             "folder" => self.act_extensions("openFolder", Value::from(arg)),
+            "sdk" => self.act_extensions("sdk", Value::Null),
+            "log" => self.show_extension_log(&arg),
+            // debug mode: on | off | toggle (nothing)
+            "debug" => {
+                let on = match arg.to_ascii_lowercase().as_str() {
+                    "on" | "true" | "1" => true,
+                    "off" | "false" | "0" => false,
+                    _ => !self.store.s.ext_debug,
+                };
+                self.dispatch_qml_action("settings:set", serde_json::json!({ "key": "ExtDebug", "value": on }));
+            }
+            "install" => self.install_extension(&arg),
+            // an id: that one; none: look for updates
+            "update" if arg.is_empty() => self.check_extension_updates(),
+            "update" => self.act_extensions("update", Value::from(arg)),
+            "remove" => self.remove_extension(&arg),
             _ => {}
         }
     }

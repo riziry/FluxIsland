@@ -41,6 +41,11 @@ impl AppController {
             | E::WindowTopologyChanged { .. } => self.on_input_event(ev),
             E::ConfigChanged { .. }
             | E::ExtensionFilesChanged { .. }
+            | E::ExtHelperLine { .. }
+            | E::ExtHelperStderr { .. }
+            | E::ExtHelperExited { .. }
+            | E::ExtensionInstalled { .. }
+            | E::ExtensionUpdates { .. }
             | E::PowerBroadcast { .. }
             | E::DisplayChanged { .. }
             | E::AudioRehook { .. }

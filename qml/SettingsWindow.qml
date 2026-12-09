@@ -50,6 +50,13 @@ Window {
         pageScroll.contentY = 0
         startCascade()
     }
+    // Scrolls so `item` (in the open section) is in view, its top a little below the window's.
+    function revealItem(item) {
+        if (!item) return
+        var p = item.mapToItem(pageScroll.contentItem, 0, 0)
+        var maxY = Math.max(0, pageScroll.contentHeight - pageScroll.height)
+        pageScroll.contentY = Math.max(0, Math.min(maxY, p.y - 16))
+    }
     onActiveIxChanged: placeHighlight(visible)
 
     // ---- the cascade -------------------------------------------------------------------------
