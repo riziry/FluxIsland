@@ -9,7 +9,7 @@ ExtPage {
     id: page
 
     // its settings, with the manifest's defaults should one be missing
-    readonly property var habits: ext && Array.isArray(ext.settings.habits) ? ext.settings.habits : ["Water", "Walk", "Read"]
+    readonly property var habits: ext && ext.settings.habits !== undefined ? ext.settings.habits : ["Water", "Walk", "Read"]
     readonly property int goal: ext && ext.settings.goal !== undefined ? ext.settings.goal : 5
     readonly property color tint: ext && ext.settings.color ? ext.settings.color : Theme.accent
     readonly property bool mondayFirst: !ext || ext.settings.week_start !== "sunday"

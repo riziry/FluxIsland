@@ -48,7 +48,14 @@ SettingRow {
     }
     visible: ruleSaysShow
 
-    readonly property bool changed: known && JSON.stringify(st.value) !== JSON.stringify(st["default"])
+    // a value as plain JS (a list from the island is Qt's own list type: .length and [i])
+    function plainOf(v) {
+        if (v === null || v === undefined || typeof v !== "object" || typeof v.length !== "number") return v
+        var out = []
+        for (var i = 0; i < v.length; ++i) out.push(v[i])
+        return out
+    }
+    readonly property bool changed: known && JSON.stringify(plainOf(st.value)) !== JSON.stringify(plainOf(st["default"]))
     function put(v) { Backend.dispatch("extensions:setting", { id: theId, key: key, value: v }) }
 
     // a number as it's shown: its step's decimals, and its unit
@@ -102,7 +109,7 @@ SettingRow {
         iconSize: 11
         glyph: "undo"
         tooltipText: "Back to its default"
-        onClicked: f.put(f.st["default"])
+        onClicked: f.put(f.plainOf(f.st["default"]))
     }
 
     // choice: segments for a few short ones (or `style: segments`), a menu otherwise
@@ -226,7 +233,7 @@ SettingRow {
     Component {
         id: listC
         ListField {
-            value: Array.isArray(f.value) ? f.value : []
+            value: f.value
             placeholder: f.st.placeholder || "Add… (Enter)"
             onChanged: function(l) { f.put(l) }
         }

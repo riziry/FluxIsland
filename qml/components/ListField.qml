@@ -14,7 +14,14 @@ ColumnLayout {
     signal changed(var list)
     spacing: 6
 
-    readonly property var items: Array.isArray(value) ? value : []
+    // (a list from the island is Qt's own list type: .length and [i], not a JS array)
+    readonly property var items: {
+        var v = value
+        if (v === undefined || v === null || typeof v !== "object" || typeof v.length !== "number") return []
+        var out = []
+        for (var i = 0; i < v.length; ++i) out.push(String(v[i]))
+        return out
+    }
     function without(i) { var l = items.slice(); l.splice(i, 1); return l }
 
     // (in the order they're kept, lined up with the box under them)

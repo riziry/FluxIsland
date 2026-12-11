@@ -17,8 +17,15 @@ QtObject {
     readonly property string version: info.version || ""
     // its folder, as a URL (`ext.url("logo.png")` for a file in it)
     readonly property string dir: info.dir || ""
+    // Plain JavaScript values: what comes from the island arrives as Qt's own list and map types
+    // (a list there has .length and [i], but Array.isArray says no); an extension gets real arrays
+    // and objects.
+    function plain(v) {
+        if (v === undefined || v === null) return v
+        try { return JSON.parse(JSON.stringify(v)) } catch (e) { return v }
+    }
     // its settings (Settings → Extensions, or `plugin { <id> { key = value } }`), each as its type
-    readonly property var settings: info.settings || ({})
+    readonly property var settings: plain(info.settings) || ({})
     // changes one of them (declared in its extension.json), as its row in Settings would
     function setSetting(key, value) {
         Backend.dispatch("ext:" + extId + ":setting", { key: key, value: value === undefined ? null : value })
@@ -49,7 +56,7 @@ QtObject {
     readonly property QtObject store: QtObject {
         function get(key, fallback) {
             var d = ctx.info.store || ({})
-            return d[key] !== undefined ? d[key] : fallback
+            return d[key] !== undefined ? ctx.plain(d[key]) : fallback
         }
         // (null removes it)
         function set(key, value) { Backend.dispatch("ext:" + ctx.extId + ":store", { key: key, value: value }) }

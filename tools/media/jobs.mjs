@@ -17,7 +17,7 @@ export const STORYBOARD = [
   [33.0, ['page', 'todo']],
   [35.0, ['page', 'system']],
   [36.8, ['game', 'sudoku']],
-  [38.8, ['page', 'home']],
+  [38.8, ['page', 'habits']],
   [41.4, ['collapse']],
   [42.8, ['launcher', 'schedule dentist tomorrow 3pm']],
   [46.4, ['collapse']],
@@ -41,6 +41,7 @@ const CAPTIONS = [
   { from: 33.25, to: 34.8, title: 'To-do', sub: 'Quick tasks with due dates, or the list in its own window' },
   { from: 35.25, to: 36.6, title: 'System', sub: 'CPU, memory and disk at a glance' },
   { from: 37.05, to: 38.6, title: 'Games', sub: 'Sudoku, Blocks, Mines and Merge for a quick break' },
+  { from: 39.05, to: 41.2, title: 'Extensions', sub: 'Pages, games and windows anyone can make, like this habit tracker' },
   { from: 43.0, to: 46.2, title: 'Launcher', sub: 'Alt+Space for apps, files, math, timers and your schedule' },
   { from: 47.6, to: 50.6, title: 'Pill or notch', sub: 'Switch styles and watch it morph to the screen edge' },
   { from: 51.0, to: 54.0, title: 'Reacts to your PC', sub: 'Charging, battery, Wi-Fi, Bluetooth, displays and more' },
@@ -48,10 +49,10 @@ const CAPTIONS = [
 const TAGLINE = 'A living island for the top of your Windows screen';
 
 export const JOBS = {
-  // the promo: 1080p60 MP4, the whole tour (38.8–41.3 s, back on Home before closing, is cut)
+  // the promo: 1080p60 MP4, the whole tour
   promo: {
     take: 'take', width: 1920, fps: 60, mockup: true, islandScale: 1, captionY: 905,
-    segments: [[0, 38.8], [41.3, 59.6]], xfade: 0.35, zoom: ZOOM, zoomDur: 0.9, captions: CAPTIONS,
+    segments: [[0, 59.6]], xfade: 0.35, zoom: ZOOM, zoomDur: 0.9, captions: CAPTIONS,
     cards: [
       { from: 0.15, to: 2.75, y: 600, lines: [TAGLINE] },
       { from: 52.4, to: 99, y: 560, lines: [TAGLINE, 'Free and open source  ·  Windows 10 & 11', 'mono:github.com/riziry/FluxIsland'] },
@@ -61,7 +62,7 @@ export const JOBS = {
   // the README loop: animated WebP, the highlights, cropped close so the text reads at README width
   readme: {
     take: 'take', width: 840, fps: 30, mockup: true, islandScale: 1, captionY: 905, crop: { x: 360, y: 24, w: 1200, h: 980 },
-    segments: [[2.4, 15.4], [18.0, 30.9], [47.2, 50.9]], xfade: 0.3, zoom: ZOOM, zoomDur: 0.9,
+    segments: [[2.4, 15.4], [18.0, 30.9], [38.7, 41.3], [47.2, 50.9]], xfade: 0.3, zoom: ZOOM, zoomDur: 0.9,
     captions: CAPTIONS.filter(c => !['Volume & brightness', 'Timer & Focus', 'To-do', 'System', 'Games', 'Launcher', 'Reacts to your PC'].includes(c.title)),
     cards: [], fadeIn: 0.3, fadeOut: 0.3, format: 'webp', out: 'out/demo', quality: 0.85,
   },
@@ -72,10 +73,10 @@ export const JOBS = {
     banners: [
       { out: 'out/banner.webp', width: 1760, height: 700, radius: 28, k: 1, t: 10.0, islandScale: 1.25, islandTop: 0, quality: 0.9,
         titleY: 410, titleSize: 124, tagline: TAGLINE, taglineGap: 76, taglineSize: 40, chipsY: 548, chipSize: 23,
-        chips: ['Live activities', 'Notifications', 'Music & lyrics', 'Calendar', 'AI chat', 'Launcher', 'Timers & to-dos', 'Themes'] },
+        chips: ['Live activities', 'Notifications', 'Music & lyrics', 'Calendar', 'AI chat', 'Themes', 'One config file', 'Extensions'] },
       { out: 'out/social-preview.jpg', width: 1280, height: 640, radius: 0, k: 0.8, t: 10.0, islandScale: 0.95, islandTop: 6, quality: 0.9,
         titleY: 352, titleSize: 100, tagline: TAGLINE, taglineGap: 64, taglineSize: 32, chipsY: 466, chipSize: 19,
-        chips: ['Live activities', 'Notifications', 'Music & lyrics', 'Calendar', 'AI chat', 'Themes'] },
+        chips: ['Live activities', 'Notifications', 'Music & lyrics', 'AI chat', 'Themes', 'Extensions'] },
     ],
     crops: [
       [2.0, 'pill-idle'], [6.4, 'pill-music'], [10.0, 'pill-music-timer'], [13.5, 'event-notify'], [17.0, 'event-volume'],
@@ -84,8 +85,12 @@ export const JOBS = {
     ].map(([t, name]) => ({ t, out: `out/screenshots/${name}.png` })).concat([
       ['ai', 'ai'], ['media', 'media'], ['media-lyrics', 'media-lyrics'], ['calendar-month', 'calendar-month'],
       ['focus', 'focus'], ['shelf', 'shelf'], ['launcher', 'launcher'],
+      ['habits', 'habits'], ['games', 'games'],
+      ['theme-catppuccin', 'theme-catppuccin'], ['theme-nord', 'theme-nord'], ['theme-gruvbox', 'theme-gruvbox'], ['theme-rosepine', 'theme-rosepine'],
     ].map(([snap, name]) => ({ file: `snaps/${snap}-island.png`, out: `out/screenshots/${name}.png` }))).concat([
       { file: 'snaps/settings-settings.png', out: 'out/screenshots/settings.png', pad: 18 },
+      { file: 'snaps/settings-extensions-settings.png', out: 'out/screenshots/settings-extensions.png', pad: 18 },
+      { file: 'snaps/settings-habits-settings.png', out: 'out/screenshots/settings-extension-page.png', pad: 18 },
     ]),
   },
 };

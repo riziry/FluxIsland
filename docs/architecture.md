@@ -38,6 +38,28 @@ How Flux Island is put together, for anyone changing its code. For building and 
 - **The C++ bridge** (`cpp/`, built into `flux_qt_bridge.dll` and loaded at runtime) runs Qt, exposes the core's state to QML as the `Backend` object, hands QML's actions back to Rust, and does the Win32 work an always-on-top overlay needs (click-through, no focus stealing, staying above the taskbar).
 - **QML** (`qml/`) draws everything and animates it. It holds no state of its own beyond what's on screen (hover, an animation in flight): what to show always comes from a slice.
 
+### Where things are
+
+| Path | Contents |
+|---|---|
+| `src/main.rs` · `src/win_msg.rs` · `src/ipc.rs` | Entry point, single-instance guard, the hidden Win32 window for hotkeys, clipboard, power and IPC |
+| `src/features/` | The subsystems, one file each, each owning its state and building its slice (see [below](#subsystems-srcfeatures)) |
+| `src/controller/` | The coordinator: holds the subsystems and the island's navigation (`shell.rs`), routes background events (`events/`) and QML actions / `--ipc` (`actions/`, one file per prefix) to them, publishes slices (`publish.rs`, `island_view.rs`), runs the adaptive tick (`tick.rs`) and the config file's hot reload (`config_sync.rs`) |
+| `src/services/` | Media sessions and the audio visualizer, volume, brightness, battery, Bluetooth, network, the notification listener, hotkeys, camera / microphone use |
+| `src/extensions/` | Extensions on disk: manifests, the registry, what each keeps, starters, the SDK files, helper programs, installs from GitHub |
+| `src/ai/` · `src/markdown.rs` | Claude / Gemini / GPT through their CLIs or APIs, DPAPI key storage, usage limits, Markdown for replies |
+| `src/launcher/` · `src/dragdrop.rs` | App index, file search, calculator, timer lengths, local and online wallpapers, drag and drop, file pickers |
+| `src/games/` | Blocks, Sudoku, Mines, Merge (one file each), their keys and actions, the Games slice |
+| `src/store/` · `src/config/` · `src/theme.rs` · `src/motion.rs` · `src/physics.rs` | Settings, to-dos and calendar on disk; the config file (its keys in `schema.rs`, parser, write-back, watcher); palettes and wallpaper colors; the animation moments; spring physics |
+| `src/weather.rs` · `src/lyrics.rs` · `src/when.rs` | Open-Meteo, LRCLIB, and plain-words dates ("tomorrow 3pm") |
+| `src/installer.rs` · `src/updater.rs` · `src/migrate.rs` · `src/app_info.rs` | Per-user install / uninstall, the GitHub release updater (with rollback), the move from before the 2.7 rename, version and name |
+| `cpp/` · `src/qt.rs` | The Qt bridge: the `Backend` object and `image://flux/` provider, window plumbing (click-through, no-activate focus, topmost), the tray, the C API Rust calls, screenshots |
+| `qml/` | The UI: the island window, closed pill, toasts, dock, Settings, the setup wizard, the floating windows and their edge tabs, `pages/`, `settings/` (one file per section), `island/` (the pages carousel), `overlays/`, `components/`, and `sdk/Flux` (what extensions import) |
+| `extensions/` | The example extensions and the template (also what `--ext new` copies) |
+| `build.rs` · `build.ps1` · `build.bat` · `release.bat` · `setup/` | Native build (bridge, resources), Qt runtime deployment, release packaging, the single-file installer |
+| `tools/` | `qml-smoke/` (every screen offscreen, fails on any QML error), `media/` (the README's pictures and video), `make-icon.ps1` |
+| `fonts/` · `third-party/` | Bundled fonts with their licenses · notices for what ships in the release |
+
 ## Threads
 
 - **The main thread** runs Qt's event loop. The bridge calls into Rust on it: `on_ready` once, `on_tick` on a timer, `on_action` for each QML action. All app state lives on this thread, so it needs no locks.

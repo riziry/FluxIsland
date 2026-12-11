@@ -107,7 +107,8 @@ QtObject {
     })
     function curve(name, fallback) {
         var c = moment(name).curve
-        if (Array.isArray(c) && c.length === 4)
+        // (a Bézier from the config file: Qt's own list type, .length and [i])
+        if (c !== null && c !== undefined && typeof c === "object" && c.length === 4)
             return { type: Easing.BezierSpline, bezierCurve: [c[0], c[1], c[2], c[3], 1, 1] }
         if (typeof c === "string" && curveTypes[c] !== undefined)
             return { type: curveTypes[c] }

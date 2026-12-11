@@ -5,14 +5,15 @@
 // data folder, a made-up user and to-dos, the demo song, and FLUX_DEBUG=1 (which allows --ipc record
 // and snap), at 2x scale. It plays the storyboard in jobs.mjs while the island records itself
 // (--ipc record: the island window only, rendered offscreen, so nothing else on the screen gets in),
-// then snaps the AI page, and Settings at 1.5x. Your own island has to be closed first: only one
+// then snaps the pages and states it passes too quickly, a few themes, and Settings at 1.5x. Your own island has to be closed first: only one
 // runs at a time.
 //
 // Nothing from this PC shows up: the demo profile turns off app notifications, clipboard, privacy,
 // network and Bluetooth notes, the file index, weather, reminders and update checks; FLUX_DEMO_MEDIA
 // replaces the media sessions (and the audio visualizer) with two made-up songs that bring their own
 // lyrics; the calendar, the to-dos and the notification center hold made-up entries dated around
-// today, and the Shelf gets a few generated pictures.
+// today, and the Shelf gets a few generated pictures. Three of the example extensions are on
+// (extensions/examples: Habits with a few days ticked, Comet, Snake), as someone would have them.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,9 @@ const appdata = path.join(work, 'appdata');
 const data = path.join(appdata, 'FluxIsland');
 fs.rmSync(appdata, { recursive: true, force: true });
 fs.mkdirSync(data, { recursive: true });
-fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ SetupDone: true, UserName: 'Sam', AutoCheckUpdates: false }));
+const EXTENSIONS = ['habits', 'comet', 'snake'];
+fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ SetupDone: true, UserName: 'Sam', AutoCheckUpdates: false, ExtLoad: EXTENSIONS }));
+for (const id of EXTENSIONS) fs.cpSync(path.join(REPO, 'extensions', 'examples', id), path.join(data, 'extensions', id), { recursive: true });
 const ticks = (minutesAgo) => (Date.now() - minutesAgo * 60000) * 10000 + 621355968000000000; // .NET ticks
 // dates around today, written as the app stores them ("2026-12-07", "15:00")
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -47,6 +50,12 @@ const inHours = (h) => {
   return { date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, time: `${pad2(d.getHours())}:${pad2(Math.floor(d.getMinutes() / 15) * 15)}` };
 };
 const monday = (() => { const d = new Date(); return -((d.getDay() + 6) % 7); })();
+// Habits: the last few days ticked (its `ext.store`)
+fs.mkdirSync(path.join(data, 'extension-data'), { recursive: true });
+fs.writeFileSync(path.join(data, 'extension-data', 'habits.json'), JSON.stringify({ done: {
+  [day(0)]: ['Water', 'Read'], [day(-1)]: ['Water', 'Walk', 'Read'], [day(-2)]: ['Water', 'Walk'],
+  [day(-3)]: ['Water'], [day(-4)]: ['Water', 'Read'], [day(-5)]: ['Walk'],
+} }));
 fs.writeFileSync(path.join(data, 'todos.json'), JSON.stringify([
   { Text: 'Finish the launch deck', Done: false, Created: ticks(300) },
   { Text: 'Reply to Maya about Friday', Done: false, Created: ticks(240), Due: day(0) },
@@ -174,6 +183,15 @@ ipc('timer', 'cancel');
 spawnSync(EXE, ['--ipc', 'shelf', ...fs.readdirSync(filesDir).map(f => path.join(filesDir, f))], { stdio: 'ignore' });
 ipc('expand', 'shelf'); await snap('shelf', 3);
 ipc('launcher', '12*7'); await snap('launcher');
+ipc('collapse'); await sleep(0.6);
+// what extensions add: a page, and games beside the island's own
+ipc('expand', 'habits'); await snap('habits');
+ipc('game', 'menu'); await snap('games');
+// the same Home in other palettes (then back to the demo's own)
+for (const p of ['catppuccin', 'nord', 'gruvbox', 'rosepine']) {
+  ipc('theme', p); ipc('expand', 'home'); await snap(`theme-${p}`, 1.8);
+}
+ipc('theme', 'oled');
 ipc('collapse'); await sleep(1);
 ipc('quit'); await sleep(1.5);
 
@@ -182,6 +200,11 @@ startDemo(1.5);
 await sleep(7);
 ipc('settings', 'appearance'); await sleep(2.5);
 ipc('snap', snaps, 'settings'); await sleep(1.5);
+// Extensions: the list, then one extension's own settings page
+ipc('settings', 'extensions'); await sleep(2.2);
+ipc('snap', snaps, 'settings-extensions'); await sleep(1.5);
+ipc('ext', 'settings', 'habits'); await sleep(2.2);
+ipc('snap', snaps, 'settings-habits'); await sleep(1.5);
 ipc('quit'); await sleep(1);
 console.log(`snaps: ${fs.readdirSync(snaps).join(', ')}`);
 console.log('done. Start your own island again, then: node tools/media/render.mjs ' + process.argv[2]);

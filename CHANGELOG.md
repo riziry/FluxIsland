@@ -63,6 +63,11 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 - **The Games page scrolls sideways** when there are more than four games.
 - **The notification listener sleeps** while nothing needs it: with app notifications off (`notifications:enabled`) and no history kept (`notifications:history`), it no longer looks every 1.5 seconds. Notifications that arrived meanwhile aren't shown as new when it wakes.
+- **A new README and guides.** The README is now a short tour: what the island does, the three ways to make it yours (Settings, the config file, extensions), how-tos and a FAQ, with new pictures of the themes and extensions. The rest moved into [the documentation](docs/README.md): a [user guide](docs/user-guide.md), [Make it yours](docs/customizing.md), [installing](docs/install.md), [troubleshooting](docs/troubleshooting.md) and [building from source](docs/building.md).
+
+### Fixed
+
+- **Your own Bézier curves take effect.** A curve from the config file's `curves { … }` given to an animation (`island = on, 1.2, snappy`) was quietly replaced by the default one; it now shapes the animation as it should. Curves by name (`soft`, `overshoot` …) always worked.
 
 ## [2.13.0] - 2026-12-09
 
@@ -455,7 +460,7 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [2.0.0] - 2026-12-04
 
-The first release of v2: [Dynamic Island v1](https://github.com/riziry/DynamicIsland) (C# / WPF) rebuilt from scratch with a Rust core, a Qt 6 Quick (QML) interface drawn on the GPU, and a small C++ bridge. It keeps v1's features, settings, data folder and look. See [From Dynamic Island v1 to Flux Island](README.md#from-dynamic-island-v1-to-flux-island) in the README for the full picture.
+The first release of v2: [Dynamic Island v1](https://github.com/riziry/DynamicIsland) (C# / WPF) rebuilt from scratch with a Rust core, a Qt 6 Quick (QML) interface drawn on the GPU, and a small C++ bridge. It keeps v1's features, settings, data folder and look. See [Coming from v1](docs/install.md#coming-from-v1) for the full picture.
 
 ### Added
 

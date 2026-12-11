@@ -461,6 +461,23 @@ mod tests {
         assert!(found.is_empty(), "\n{}", found.join("\n"));
     }
 
+    /// A list from the island (a slice, `ext.settings` before ExtContext copies it) reaches QML as
+    /// Qt's own list type: it has `.length` and `[i]`, but `Array.isArray` says false, so a check
+    /// with it quietly drops the list. The QML sims can't see this (their stand-in slices are plain
+    /// JS), so it's caught here: read `.length` instead.
+    #[test]
+    fn qml_never_asks_array_isarray() {
+        let mut found = Vec::new();
+        for (path, text) in qml_files() {
+            for (i, line) in text.lines().enumerate() {
+                if line.contains("Array.isArray(") && !line.trim_start().starts_with("//") {
+                    found.push(format!("{}:{}: {}", path, i + 1, line.trim()));
+                }
+            }
+        }
+        assert!(found.is_empty(), "\nArray.isArray is false for the island's lists; check `.length`:\n{}", found.join("\n"));
+    }
+
     /// A moment QML asks for by name exists: a misspelled one quietly plays with the defaults and
     /// ignores the user's switch and the config file.
     #[test]
