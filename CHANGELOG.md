@@ -14,7 +14,7 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
   - **Writing one:** its QML uses `import Flux`, the island's own controls, colors and animation under names that stay put, and gets `ext`. Through `ext` it reads its settings, keeps data between runs, and opens its page, window or games. It can also show notes and notifications, and run your commands.
   - **Starting:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new <id> page|float|game`) makes a working starter and opens its folder. The island reloads it every time you save a file in it.
   - **Turning them on:** Settings → Extensions, or `extensions { load = … }` in the config file. Their settings go in `plugin { <extension> { key = value } }`. `--ext list` and `--ipc ext …` work from a terminal.
-  - **Examples:** four in `extensions/examples`: a page, a sticky note, Snake (a game with a page of its own), and Repo watch (a page whose Node helper runs `git`).
+  - **Examples:** six in `extensions/examples`: a page, a sticky note, Snake (a game with a page of its own), Repo watch (a page whose Node helper runs `git`), Habits (tick off habits each day: this week, streaks and a weekly goal, with a settings page of its own) and Comet (a game: slip your ship between falling rocks and catch stars).
   - **Trust:** extensions run as part of the island, like Neovim or zsh plugins. Each one is off until you turn it on.
 - **Helper programs in any language.** An extension can bring a program (Node, Python, an .exe …) for what QML can't do: run tools, read files, talk to devices.
   - **How it talks:** JSON lines over stdin and stdout. It publishes `ext.state`, sends and receives messages, and can show notes and keep data.
@@ -32,10 +32,37 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
   - **Debug mode** (Settings → Extensions, `extensions:debug`, `--ipc ext debug`): an extension's errors pop up on the island, its pages, games and windows get a reload button with its error count, and every line to and from its helper is logged. `ext.debug` tells the extension.
   - **Editor support:** `FluxIsland.exe --ext sdk [folder]` writes the `Flux` components for your editor's QML language server (qmlls), and a `.qmlls.ini` in your extension's folder that points at them. New extensions get one by themselves.
   - **Reload** in Settings (and `--ipc ext reload <id>`) now starts an extension's helper over too, as saving its files does.
+- **Every page's loading is yours to set, the island's own and extensions'.** Settings → Advanced → *Page loading*, or the config file:
+  - **When it's built:** *Ahead* (as the island starts), *Near* (when the island is on it or next to it, as before), or *On visit* (only when you go to it). Config: `pages:build = ai:visit, games:visit`.
+  - **Let go after a while:** a page can give its memory back some time after you leave it, and is built again on the next visit. Config: `pages:release = games:2m, system:90`. Kept, as before, unless you say so.
+  - **Compiled ahead or not**, per page: `pages:precompile = ai:off`.
+  - Each row says what the page does now and what its own default is, with a button to go back to it.
+- **Extensions choose their own defaults** in `extension.json`, and work without any of them. See [Loading and performance](docs/extensions/performance.md).
+  - **A page:** `build`, `release`, `preload`, `async`.
+  - **What it keeps:** `data.max_kb` (16 KB to 4 MB, 256 KB as before) and `data.save_ms` (how soon a change is written).
+  - **Its helper:** `stop_after` (how long it stays after its page, window or game goes; 60 s as before) and `restarts` (how many crashes a minute it gets; 3 as before).
+  - **Its window:** `resizable`.
+  - **Threads:** `Worker` in `import Flux` runs JavaScript on a thread of its own, so heavy work doesn't hold up the island.
+  - Settings → Extensions shows each one's loading, data limit and helper timings in its details.
+- **Switches for extensions** (Settings → Extensions, and `extensions { … }` in the config file):
+  - `enabled`: extensions at all. Off, none is looked for, loaded or run, and what they keep stays for when they're back.
+  - `helpers`: helper programs may run. `github`: installs and updates from GitHub (`--ext install` / `update` too). `watch`: development folders reload on save. `debug` moved here.
+- **Settings → Extensions, redone like GNOME's Extensions app.**
+  - **One switch** for all of them on top, then three tabs: **Installed** (installed ones and the ones you're writing, apart), **Get more** (from GitHub, updates) and **Develop** (a new one, the guide, reload on save, debug mode).
+  - **Each extension is a row:** its picture, name and version, what it adds (Page, Window, Game, Tile, Helper), a line about it, its errors or an update, a gear to its settings and its switch.
+  - **A click opens its own page:** who made it, its switch, *Open its page / window*, *Update*, *Reload*, *Open folder*, *On GitHub*, *Remove*, and three tabs: **Settings**, **Details** and **Log**. Esc goes back to the list.
+  - A search finds an extension by its settings' names too.
+- **Extensions get settings pages, like GNOME extensions' preferences.**
+  - **Built for them** from what they declare in `extension.json`: settings in **groups** (a card each), and new kinds: **color** (a swatch with a few colors to pick, or a #hex), **folder** and **file** (Windows' picker), **list** (chips), plus **sliders** for numbers, **menus** for long choices, choices with their own labels, units ("8 steps/s"), placeholders, and rows that show only while another setting is on (`show_if`). Each row has a button back to its default.
+  - **Or a page of their own:** `"prefs": "Prefs.qml"`, built from the same pieces Settings uses (`SettingsPage`, `SettingsGroup`, `SettingField` for a declared setting's row, `SettingRow` for one of their own, `SettingsForm` for all of them) in `import Flux`.
+  - From an extension's own QML: `ext.setSetting(key, value)`, and `ext.openSettings()` to open its page. `FluxIsland.exe --ipc ext settings <id>` does that too.
+  - Every setting is still in the config file's `plugin { <extension> { … } }`: a list is comma-separated, a color `#rrggbb`. An extension's `icon` (an icon name or an image in its folder) is its picture in Settings.
+  - See [Settings](docs/extensions/settings.md). The examples show it off: Snake (groups, a slider, a color), Repo watch (a folder), Comet (all built from its manifest), Habits and the template (settings pages of their own).
 
 ### Changed
 
 - **The Games page scrolls sideways** when there are more than four games.
+- **The notification listener sleeps** while nothing needs it: with app notifications off (`notifications:enabled`) and no history kept (`notifications:history`), it no longer looks every 1.5 seconds. Notifications that arrived meanwhile aren't shown as new when it wakes.
 
 ## [2.13.0] - 2026-12-09
 

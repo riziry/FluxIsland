@@ -10,8 +10,12 @@
     { "id": "classic", "title": "Snake", "sub": "Eat & grow", "stage": "Snake.qml", "height": 272, "color": "#9ece6a", "icon": "games" }
   ],
   "tiles": [ { "id": "snake", "label": "Snake", "icon": "games", "opens": "page" } ],
+  "icon": "games",
   "settings": [
-    { "key": "speed", "type": "int", "label": "Speed", "desc": "Steps a second", "default": 8, "min": 4, "max": 16 },
-    { "key": "walls", "type": "bool", "label": "Walls", "desc": "Hitting the edge ends the round (off: you come out the other side)", "default": false }
+    { "group": "Game" },
+    { "key": "speed", "type": "int", "style": "slider", "label": "Speed", "desc": "How fast it moves", "default": 8, "min": 4, "max": 16, "unit": "steps/s" },
+    { "key": "walls", "type": "bool", "label": "Walls", "desc": "Hitting the edge ends the round (off: you come out the other side)", "default": false },
+    { "group": "Look" },
+    { "key": "color", "type": "color", "label": "Snake color", "desc": "Empty: its own green", "default": "" }
   ]
 }

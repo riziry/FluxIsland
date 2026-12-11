@@ -135,7 +135,8 @@ pages {
 A value given there wins over the page's own default (an extension's manifest, or the island's).
 Home is always built at start and kept.
 
-**Switches**, in Settings → Extensions → Switches and the config file:
+**Switches**, in Settings → Extensions (*Use extensions* and *Helper programs* on top, *Installs from
+GitHub* under Get more, *Reload on save* and *Debug mode* under Develop) and the config file:
 
 ```ini
 extensions {

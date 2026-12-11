@@ -107,6 +107,9 @@ pub fn run(args: &[String]) -> i32 {
             for e in &found {
                 let state = if !e.ok() {
                     "can't load"
+                } else if !s.ext_enabled {
+                    // (extensions:enabled = false: none runs, whatever its own switch says)
+                    "off"
                 } else if s.ext_load.iter().any(|x| x == e.id()) {
                     "on"
                 } else {

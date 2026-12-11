@@ -24,6 +24,8 @@ Rectangle {
         : (inputHover.containsMouse ? (Backend.theme.glassEdge || "#26ffffff") : (Backend.theme.hairline || "#20ffffff"))
 
     onValueChanged: if (!input.activeFocus) input.text = value
+    // back to the setting's value (a commit that wasn't taken)
+    function reset() { input.text = box.value }
 
     MouseArea {
         id: inputHover

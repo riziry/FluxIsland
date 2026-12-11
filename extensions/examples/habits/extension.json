@@ -1,0 +1,22 @@
+{
+  "id": "habits",
+  "name": "Habits",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Flux Island",
+  "description": "Tick off your habits each day: this week at a glance, your streaks, and a weekly goal. Its settings page is its own (Prefs.qml).",
+  "icon": "checkbox-checked",
+  "page": { "file": "Page.qml", "label": "Habits", "icon": "checkbox-checked", "height": 230 },
+  "tiles": [ { "id": "habits", "label": "Habits", "icon": "checkbox-checked", "opens": "page" } ],
+  "prefs": "Prefs.qml",
+  "settings": [
+    { "group": "Habits" },
+    { "key": "habits", "type": "list", "label": "Your habits", "desc": "A row each on the page", "default": ["Water", "Walk", "Read"], "placeholder": "Add one (Enter)" },
+    { "key": "goal", "type": "int", "style": "slider", "label": "Weekly goal", "desc": "Days a week for each habit", "default": 5, "min": 1, "max": 7, "unit": "days" },
+    { "group": "Look" },
+    { "key": "color", "type": "color", "label": "Color", "desc": "Empty: the island's accent", "default": "" },
+    { "key": "week_start", "type": "choice", "label": "Week starts on", "choices": [ { "value": "monday", "label": "Monday" }, { "value": "sunday", "label": "Sunday" } ], "default": "monday" },
+    { "key": "streaks", "type": "bool", "label": "Streaks", "desc": "Days in a row, beside each habit", "default": true },
+    { "key": "streak_style", "type": "choice", "label": "Shown as", "choices": [ "days", "stars" ], "default": "days", "show_if": "streaks" }
+  ]
+}

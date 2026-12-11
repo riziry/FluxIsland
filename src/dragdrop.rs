@@ -279,6 +279,65 @@ pub fn pick_folder_dialog(hwnd: HWND, initial_dir: &str) -> Option<String> {
     }
 }
 
+/// Windows' picker for one folder (`folder`) or one file, starting at `current` (a folder, or a
+/// file's folder), titled `title`. `filter`: "Images | *.png;*.jpg" (empty: any file).
+pub fn pick_path_dialog(hwnd: HWND, current: &str, folder: bool, title: &str, filter: &str) -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER};
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{
+        FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, FOS_FILEMUSTEXIST,
+        FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+    };
+    // the folder it opens at: the current one, or the current file's
+    let start = {
+        let p = std::path::Path::new(current);
+        if current.is_empty() {
+            None
+        } else if p.is_dir() {
+            Some(p.to_path_buf())
+        } else {
+            p.parent().filter(|d| d.is_dir()).map(|d| d.to_path_buf())
+        }
+    };
+    unsafe {
+        let dlg: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let opts = dlg.GetOptions().unwrap_or_default();
+        let kind = if folder { FOS_PICKFOLDERS } else { FOS_FILEMUSTEXIST };
+        let _ = dlg.SetOptions(opts | kind | FOS_FORCEFILESYSTEM);
+        let title_w = to_wide_str(title);
+        if !title.is_empty() {
+            let _ = dlg.SetTitle(PCWSTR(title_w.as_ptr()));
+        }
+        // (the wide strings outlive the dialog)
+        let (name_w, spec_w) = match filter.split_once('|') {
+            Some((n, s)) if !folder && !s.trim().is_empty() => (to_wide_str(n.trim()), to_wide_str(s.trim())),
+            _ => (Vec::new(), Vec::new()),
+        };
+        if !spec_w.is_empty() {
+            let specs = [
+                COMDLG_FILTERSPEC { pszName: PCWSTR(name_w.as_ptr()), pszSpec: PCWSTR(spec_w.as_ptr()) },
+                COMDLG_FILTERSPEC { pszName: windows::core::w!("All files"), pszSpec: windows::core::w!("*.*") },
+            ];
+            let _ = dlg.SetFileTypes(&specs);
+        }
+        if let Some(dir) = start {
+            let w = to_wide_str(&dir.to_string_lossy());
+            if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(PCWSTR(w.as_ptr()), None) {
+                let _ = dlg.SetFolder(&item);
+            }
+        }
+        if dlg.Show(hwnd).is_err() {
+            return None;
+        }
+        let item = dlg.GetResult().ok()?;
+        let pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let s = pwstr.to_string().ok();
+        CoTaskMemFree(Some(pwstr.0 as *const c_void));
+        s
+    }
+}
+
 pub fn pick_images_dialog(hwnd: HWND) -> Vec<String> {
     use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;

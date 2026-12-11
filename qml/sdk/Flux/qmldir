@@ -19,3 +19,12 @@ CascadeBeats 1.0 ../../components/CascadeBeats.qml
 RoundedImage 1.0 ../../components/RoundedImage.qml
 RollingText 1.0 ../../components/RollingText.qml
 Worker 1.0 Worker.qml
+SettingsPage 1.0 SettingsPage.qml
+SettingsGroup 1.0 SettingsGroup.qml
+SettingRow 1.0 ../../components/SettingRow.qml
+SettingField 1.0 ../../components/ExtSettingField.qml
+SettingsForm 1.0 ../../components/ExtSettingsForm.qml
+TextField 1.0 ../../components/SettingInput.qml
+ColorField 1.0 ../../components/ColorField.qml
+ChoiceMenu 1.0 ../../components/ChoiceMenu.qml
+ListField 1.0 ../../components/ListField.qml

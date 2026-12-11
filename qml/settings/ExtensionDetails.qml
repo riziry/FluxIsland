@@ -2,15 +2,16 @@ import QtQuick
 import QtQuick.Layouts
 import "../components"
 
-// One extension's details in Settings → Extensions (built when its row is opened): where it is
-// and where it came from, its helper, what it keeps, and its log: its QML's errors and
-// console.log, ext.log, its helper's output (docs/extensions/debugging.md). `e` is its row of
-// the Extensions slice's `list`.
+// One extension's Details or Log tab on its page in Settings → Extensions (ExtensionPage.qml,
+// built when the tab is opened). Details (`part: "details"`): where it is and where it came from,
+// its helper, its loading, what it keeps, its helper's state. Log (`part: "log"`): its QML's
+// errors and console.log, ext.log, its helper's output (docs/extensions/debugging.md). `e` is
+// its row of the Extensions slice's `list`.
 ColumnLayout {
     id: det
     property var e: ({})
-    // the remove button was pressed (the section asks first)
-    signal removeAsked()
+    property string part: "details"
+    readonly property bool details: part === "details"
 
     readonly property string extId: e.id || ""
     readonly property var info: ((Backend.extensions || ({})).ext || ({}))[extId] || ({})
@@ -62,6 +63,7 @@ ColumnLayout {
 
     // ---- facts ----
     GridLayout {
+        visible: det.details
         Layout.fillWidth: true
         columns: 2
         columnSpacing: 14
@@ -114,29 +116,20 @@ ColumnLayout {
         }
     }
 
-    // ---- what to do with it ----
-    Flow {
+    // ---- its log ----
+    RowLayout {
+        visible: !det.details
         Layout.fillWidth: true
         spacing: 6
-        PillButton {
-            text: "Open folder"
-            glyph: "folder"
-            pillHeight: 26
-            fontSize: 11
-            hPad: 10
-            onClicked: Backend.dispatch("extensions:openFolder", det.extId)
+        Text {
+            Layout.fillWidth: true
+            text: det.log.length === 0 ? "" : det.log.length + (det.log.length === 1 ? " line" : " lines") + ", newest at the bottom"
+            color: Backend.theme.text3 || "#66f5f5f7"
+            font.family: Backend.theme.fontFamily || "Segoe UI"
+            font.pixelSize: 11
         }
         PillButton {
-            visible: det.loaded
-            text: "Reload"
-            glyph: "refresh"
-            pillHeight: 26
-            fontSize: 11
-            hPad: 10
-            onClicked: Backend.dispatch("extensions:reload", det.extId)
-        }
-        PillButton {
-            text: "Copy log"
+            text: "Copy"
             glyph: "copy"
             pillHeight: 26
             fontSize: 11
@@ -145,36 +138,18 @@ ColumnLayout {
             onClicked: Backend.copyText(Backend.extLogText(det.extId))
         }
         PillButton {
-            text: "Clear log"
+            text: "Clear"
             pillHeight: 26
             fontSize: 11
             hPad: 10
             enabled: det.log.length > 0
             onClicked: Backend.extLogClear(det.extId)
         }
-        PillButton {
-            visible: det.e.removable === true
-            text: "Remove"
-            glyph: "trash"
-            danger: true
-            pillHeight: 26
-            fontSize: 11
-            hPad: 10
-            onClicked: det.removeAsked()
-        }
-    }
-
-    // ---- its log ----
-    Text {
-        text: "LOG"
-        color: Backend.theme.text3 || "#66f5f5f7"
-        font.family: Backend.theme.fontFamily || "Segoe UI"
-        font.pixelSize: 10
-        font.weight: Font.Bold
     }
     Rectangle {
+        visible: !det.details
         Layout.fillWidth: true
-        implicitHeight: det.log.length === 0 ? 40 : Math.min(220, logView.contentHeight + 16)
+        implicitHeight: det.log.length === 0 ? 48 : Math.min(360, logView.contentHeight + 16)
         radius: 10
         color: Backend.theme.surface || "#121214"
         clip: true
@@ -220,7 +195,7 @@ ColumnLayout {
 
     // ---- what it keeps, and its helper's state ----
     Text {
-        visible: det.loaded
+        visible: det.details && det.loaded
         text: "WHAT IT KEEPS  (ext.store)"
         color: Backend.theme.text3 || "#66f5f5f7"
         font.family: Backend.theme.fontFamily || "Segoe UI"
@@ -228,7 +203,7 @@ ColumnLayout {
         font.weight: Font.Bold
     }
     Rectangle {
-        visible: det.loaded
+        visible: det.details && det.loaded
         Layout.fillWidth: true
         implicitHeight: Math.min(160, storeText.implicitHeight + 16)
         radius: 10
@@ -254,7 +229,7 @@ ColumnLayout {
         }
     }
     Text {
-        visible: det.loaded && det.helper !== null
+        visible: det.details && det.loaded && det.helper !== null
         text: "ITS HELPER'S STATE  (ext.state)"
         color: Backend.theme.text3 || "#66f5f5f7"
         font.family: Backend.theme.fontFamily || "Segoe UI"
@@ -262,7 +237,7 @@ ColumnLayout {
         font.weight: Font.Bold
     }
     Rectangle {
-        visible: det.loaded && det.helper !== null
+        visible: det.details && det.loaded && det.helper !== null
         Layout.fillWidth: true
         implicitHeight: Math.min(160, stateText.implicitHeight + 16)
         radius: 10

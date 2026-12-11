@@ -47,7 +47,7 @@ folder) to a GitHub release. The island takes the latest release's first `.zip`.
 
 ## How people install it
 
-Settings → Extensions → **Get one → From GitHub**, or a terminal:
+Settings → Extensions → **Get more** → **Install one**, or a terminal:
 
 | They type | They get |
 |---|---|
@@ -68,7 +68,7 @@ you trust where it came from.*
 
 ## Updates
 
-Settings → Extensions → **Check now** (or `FluxIsland.exe --ext update`) asks GitHub, for each
+Settings → Extensions → Get more → **Check now** (or `FluxIsland.exe --ext update`) asks GitHub, for each
 extension installed from it:
 
 - installed from a release: is there a release whose version (its tag, `v` or not) is newer than

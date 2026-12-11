@@ -29,6 +29,9 @@ what changed.
 2. Keep what you need: delete `page`, `float` or `games` from `extension.json` (and its file) for
    the parts you don't want.
 3. Change the QML. The comments in each file say what the island gives it.
+4. Leave the loading and limits alone at first: the defaults suit most extensions. When yours
+   needs it (a heavy page, more data, a helper that should linger), see
+   [Loading and performance](https://github.com/riziry/FluxIsland/blob/main/docs/extensions/performance.md).
 
 | File | What it is |
 |---|---|
@@ -36,6 +39,7 @@ what changed.
 | `Page.qml` | The page in the open island (`ExtPage`) |
 | `Window.qml` | The inside of the floating window (`ExtFloat`) |
 | `Game.qml` | The game on the Games page (`GameStage`) |
+| `Prefs.qml` | Its settings page in Settings → Extensions (`SettingsPage`); delete it (and `prefs`) for the page Settings builds from `settings` |
 | `.github/workflows/release.yml` | Publishes a release when you push a version tag |
 
 ## While you write it
@@ -43,7 +47,7 @@ what changed.
 - **Debug mode** (Settings → Extensions → Debug mode, or `extensions:debug = true` in the config):
   errors pop up on the island, a reload button sits on your page and window, and your helper's
   messages are logged.
-- **The log:** Settings → Extensions → your extension's row → the arrow. Its QML errors (with file
+- **The log:** Settings → Extensions → your extension → Log. Its QML errors (with file
   and line), `console.log`, `ext.log(...)` and its helper's output.
 - **Your editor:** `FluxIsland.exe --ext sdk .` in this folder writes a `.qmlls.ini` that points the
   QML language server (qmlls) at the Flux components: completion and go to definition.
@@ -62,7 +66,7 @@ what changed.
    version, zips the extension and puts the zip on a GitHub release.
 
 People install it with `FluxIsland.exe --ext install you/your-repo`, or by typing `you/your-repo`
-in Settings → Extensions → Get one. Each later release shows up there as an update.
+in Settings → Extensions → Get more. Each later release shows up there as an update.
 
 ## The guide
 

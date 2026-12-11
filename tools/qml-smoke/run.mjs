@@ -49,6 +49,36 @@ exIds.push('my-extension');
   fs.writeFileSync(path.join(dir, 'Page.qml'), 'import QtQuick\nimport Flux\n\nExtPage {\n    Rectangle { colour: "red" }\n}\n');
   exIds.push('broken-page');
 }
+// one with a setting of every kind and style (its page in Settings builds each control)
+{
+  const dir = path.join(appdata, 'FluxIsland', 'extensions', 'all-settings');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'extension.json'), JSON.stringify({
+    id: 'all-settings', name: 'All settings', version: '0.0.1', api: 1, icon: 'settings',
+    tiles: [{ id: 'all-settings', label: 'All', opens: 'float' }], float: { file: 'Float.qml' },
+    settings: [
+      { group: 'Numbers', desc: 'Steppers, sliders, a box' },
+      { key: 'count', type: 'int', default: 3, min: 1, max: 9, unit: 'x' },
+      { key: 'level', type: 'int', style: 'slider', default: 40, min: 0, max: 100, unit: '%' },
+      { key: 'ratio', type: 'number', default: 0.5 },
+      { key: 'gain', type: 'number', style: 'slider', default: 1.5, min: 0, max: 3, step: 0.1 },
+      { group: 'Choices' },
+      { key: 'on', type: 'bool', default: true },
+      { key: 'few', type: 'choice', choices: ['a', 'b'], show_if: 'on' },
+      { key: 'many', type: 'choice', choices: ['one', 'two', 'three', 'four', { value: 'five', label: 'Number five' }], show_if: '!on' },
+      { key: 'forced', type: 'choice', style: 'menu', choices: ['x', 'y'] },
+      { group: 'Words and places' },
+      { key: 'name', type: 'text', placeholder: 'a name' },
+      { key: 'tint', type: 'color', default: '#7aa2f7' },
+      { key: 'maybe', type: 'color', default: '' },
+      { key: 'where', type: 'folder' },
+      { key: 'sound', type: 'file', filter: 'Sounds | *.wav' },
+      { key: 'tags', type: 'list', default: ['red', 'green'] },
+    ],
+  }));
+  fs.writeFileSync(path.join(dir, 'Float.qml'), 'import QtQuick\nimport Flux\n\nExtFloat {}\n');
+  exIds.push('all-settings');
+}
 {
   const sp = path.join(appdata, 'FluxIsland', 'settings.json');
   let s = {};
@@ -173,6 +203,7 @@ fs.writeFileSync(path.join(work, 'qml.log'), log);
 const bad = [
   /\.qml:\d+(:\d+)?: .*(TypeError|ReferenceError|SyntaxError|RangeError)/,
   /Binding loop detected/,
+  /Detected recursive rearrange/,
   /is not a type/,
   /Cannot assign|Unable to assign|Invalid property assignment/,
   /non-existent property|Cannot read property|is not a function|is not defined/,

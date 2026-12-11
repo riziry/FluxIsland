@@ -5,6 +5,8 @@ import QtQuick.Window
 ColumnLayout {
     id: cardWrap
     property string header: ""
+    // a line under the header, about the settings in it
+    property string desc: ""
     default property alias content: innerCol.data
     Layout.fillWidth: true
     spacing: 6
@@ -29,6 +31,18 @@ ColumnLayout {
         font.weight: Font.Bold
         color: Backend.theme.text3 || "#66f5f5f7"
         leftPadding: 4
+    }
+    Text {
+        visible: cardWrap.desc.length > 0
+        Layout.fillWidth: true
+        Layout.topMargin: -2
+        text: cardWrap.desc
+        font.family: Backend.theme.fontFamily || "Segoe UI"
+        font.pixelSize: 12
+        color: Backend.theme.text2 || "#99f5f5f7"
+        wrapMode: Text.WordWrap
+        leftPadding: 4
+        rightPadding: 4
     }
 
     Rectangle {

@@ -611,7 +611,7 @@ Extensions: pages, floating windows and games made by you or others (see docs/ex
 
 ### `plugin`
 
-Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Settings → Extensions lists what each has.
+Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Each extension's page in Settings → Extensions (the gear on its row) has them all. A list is comma-separated, a color `#rrggbb`.
 
 None at first: a block per extension, `<extension> { key = value }`, with the keys its manifest lists. See [extensions/settings.md](extensions/settings.md).
 

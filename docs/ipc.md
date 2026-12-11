@@ -133,7 +133,8 @@ See the [extensions guide](extensions/README.md). `<id>` is an extension's id (i
 | `ext update [id]` | Update one installed from GitHub; without an id, look for updates |
 | `ext remove <id>` | Remove an installed one (what it kept stays) |
 | `ext debug [on\|off]` | Debug mode for writing extensions (`extensions:debug`; no argument: switch it) |
-| `ext log <id>` | Settings → Extensions with its details and log open |
+| `ext log <id>` | Settings → Extensions on its page, at its log |
+| `ext settings <id>` | Settings → Extensions on its page, at its settings |
 | `ext sdk` | Write the Flux SDK's files for editors and open their folder |
 
 From a terminal, without a running island: `FluxIsland.exe --ext new <id> [page|float|game|helper|template]`, `--ext sdk [folder]` (the SDK for editors; with an extension's folder, its `.qmlls.ini` too), `--ext install <target>`, `--ext update [id]`, `--ext remove <id>`, `--ext list`, `--ext path`.

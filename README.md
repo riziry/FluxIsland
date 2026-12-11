@@ -393,9 +393,10 @@ The full guide, with every key, its values and its default, is in [docs/config.m
 
 Make the island your own without touching its code: an extension adds a **page**, a **floating window**, **games** on the Games page, **Home tiles** and its own **settings**, written in QML. It's a folder with an `extension.json`; keep it in your own repository and share it.
 
-- **Start one:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new my-thing page`). It opens in its folder, already running, and the island reloads it every time you save a file in it.
-- **Turn them on and off** in Settings → Extensions, or in the config file: `extensions { load = snake, my-thing }`. Their settings go in `plugin { snake { speed = 7 } }`.
-- **Get them from GitHub:** Settings → Extensions → *Get one*, or `FluxIsland.exe --ext install owner/repo`. They arrive turned off; updates are one click.
+- **Start one:** Settings → Extensions → *Develop* (or `FluxIsland.exe --ext new my-thing page`). It opens in its folder, already running, and the island reloads it every time you save a file in it.
+- **Turn them on and off** in Settings → Extensions, or in the config file: `extensions { load = snake, my-thing }`.
+- **Their settings:** each extension has a page in Settings → Extensions (the gear on its row), built from the settings it declares (switches, sliders, choices, colors, folders, lists, in groups), or a settings page of its own. They're in the config file too: `plugin { snake { speed = 7 } }`.
+- **Get them from GitHub:** Settings → Extensions → *Get more*, or `FluxIsland.exe --ext install owner/repo`. They arrive turned off; updates are one click.
 - **Any language** for the parts QML can't do: an extension can bring a helper program (Node, Python, an .exe) that talks to its page in JSON lines.
 - **Examples** to start from: [extensions/examples](extensions/examples) (a page, a floating window, a game with a page of its own, and a page with a Node helper), and [the template](extensions/template): a page, a window and a game wired up, with a GitHub workflow that publishes releases (`FluxIsland.exe --ext new my-thing template`).
 - **Debugging:** each extension has a log in Settings → Extensions (its QML errors with the file and line, `console.log`, its helper's output), a broken page shows why instead of going blank, and *Debug mode* pops errors up and puts a reload button on its page. `FluxIsland.exe --ext sdk` gives your editor the `Flux` components for completion.

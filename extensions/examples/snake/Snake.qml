@@ -12,6 +12,8 @@ GameStage {
     // (its settings, with the manifest's defaults should the setting not be there)
     readonly property int speed: ext && ext.settings.speed !== undefined ? ext.settings.speed : 8
     readonly property bool walls: ext && ext.settings.walls === true
+    // (a color setting left empty: its own green)
+    readonly property color tint: ext && ext.settings.color ? ext.settings.color : "#9ece6a"
 
     // head first, each { x, y }
     property var body: []
@@ -135,7 +137,7 @@ GameStage {
                 width: game.cell - 2
                 height: game.cell - 2
                 radius: index === 0 ? 5 : 3
-                color: index === 0 ? "#b9f27c" : "#9ece6a"
+                color: index === 0 ? Qt.lighter(game.tint, 1.25) : game.tint
                 opacity: 1 - Math.min(0.5, index * 0.02)
             }
         }

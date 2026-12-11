@@ -95,7 +95,7 @@ Publishing costs a JSON round trip and re-evaluates every binding on that proper
 | `shelf:` `clip:` | `shelf.rs` | setMode, toggleKeep, copyPaths, clear, remove, open, reveal, dragOut · copy, reveal, remove, clear, toShelf, dragOut |
 | `ai:` | `ai.rs` | send, cancel, newChat, clearError, setProvider, setMethod, cycleMethod, setModel, fetchModels, fetchUsage, signIn, updateCli, setApiKey, checkStatus, pickImages, attachPaths (dropped on the floating window), removeImage, toggleBig, openUrl, float ({value, open}), floatGeom, tuck, untuck |
 | `game:` | `games.rs` | action, key, extOver (an extension's game ended a round) |
-| `ext:<id>:` `extensions:` | `ext.rs` | An extension's `ext` object: store, setting, send, openPage, float, floatGeom, tuck, untuck, game, toast, notify, run · Settings → Extensions: load, reload, openFolder, install, update, checkUpdates, remove, new, sdk, error (debug mode's toast, from the bridge) |
+| `ext:<id>:` `extensions:` | `ext.rs` | An extension's `ext` object: store, setting, openSettings, send, openPage, float, floatGeom, tuck, untuck, game, toast, notify, run · Settings → Extensions: load, reload, openFolder, install, update, checkUpdates, remove, new, sdk, show (its page at a tab), showLog, setting (on or off), pick (a folder/file setting), error (debug mode's toast, from the bridge) |
 | `launcher:` | `launcher.rs` | query, moveSel, setSel, exec (-1: nothing picked), openApp, browseAll |
 | `wall:` | `wallpaper.rs` | setTab, setProvider, setSort, search, toggleCat, togglePurity, loadMore, retryOnline, downloadOnline, applyLocal, shuffleLocal, cycleFit, openFolder, browseFolder, openPage |
 | `settings:` | `settings.rs` | set, open, close, section, and the Settings window's buttons (reset…, toggle…, movePage, setHotkey, setMoment, resetMoments, …) |
@@ -134,7 +134,7 @@ Each file is one part of the island, with its state in a struct whose fields are
 | `shelf.rs` | The Shelf's file list (cached: thumbnails are slow) |
 | `windows.rs` | Settings / setup wizard / floating To-do windows |
 | `system.rs` | The System page's stats |
-| `pages.rs` | The page registry (`PageInfo`: the built-in pages, then the loaded extensions'; each one's label, icon, height, width, keyboard), page order, hidden pages, Home's shortcuts |
+| `pages.rs` | The page registry (`PageInfo`: the built-in pages, then the loaded extensions'; each one's label, icon, height, width, keyboard, and its default `PageLoad`: build start/near/visit, release seconds, preload, async; `effective_load` lays the user's `pages:build` / `release` / `precompile` lists over it, and the island slice's `pages[].load` carries the result to each `PageSlot`), page order, hidden pages, Home's shortcuts |
 | `extensions.rs` | Extensions: what was found (`src/extensions/`: manifests, folders, the starter, the dev-folder watcher), which run, their data (`ext.store`), their floating windows, reloads, the Extensions slice |
 | `todos.rs` | To-do edits (due dates too) and the To-do slice |
 | `calendar.rs` | The Calendar page's month and picked day, what's on each day, reminders, Home's next-up card |

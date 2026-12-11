@@ -132,7 +132,7 @@ for line in sys.stdin:
 
 ## Debugging it
 
-Its log in Settings → Extensions (the arrow on its row) has its starts and stops, what it wrote on
+Its log in Settings → Extensions (its page → Log) has its starts and stops, what it wrote on
 stderr, its `log` lines, and any stdout line that wasn't JSON. With debug mode on, every line to
 and from it is there too. `error.log` (`%APPDATA%\FluxIsland\error.log`) gets its stderr as well.
 See [Debugging](debugging.md#its-helper).

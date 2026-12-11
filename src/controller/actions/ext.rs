@@ -32,16 +32,14 @@ impl AppController {
                     self.sched.ext_save_due = Some(Instant::now() + std::time::Duration::from_millis(ms));
                 }
             }
-            // { key, value }: from its row in Settings → Extensions
+            // { key, value }: one of its settings (`ext.setSetting`)
             "setting" => {
-                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("");
+                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let value = payload.get("value").cloned().unwrap_or(Value::Null);
-                if self.exts.set_setting(&mut self.store.s, &id, key, &value) {
-                    self.store.save_settings();
-                    self.push_extensions();
-                    self.tell_helper_settings(&id);
-                }
+                self.set_extension_setting(&id, &key, &value);
             }
+            // its page in Settings, on its settings (`ext.openSettings`)
+            "openSettings" => self.show_extension_page(&id, "settings"),
             // { name, data }: to its helper program (`ext.send`)
             "send" => {
                 let name = payload.get("name").and_then(|v| v.as_str()).unwrap_or("");
@@ -180,8 +178,27 @@ impl AppController {
             "checkUpdates" => self.check_extension_updates(),
             // id
             "remove" => self.remove_extension(&val_str(&payload)),
-            // id: Settings → Extensions with its details and log open
+            // id: Settings → Extensions on its page, at its log
             "showLog" => self.show_extension_log(&val_str(&payload)),
+            // { id, tab } (or an id: its settings): Settings → Extensions on its page
+            "show" => {
+                let id = payload.get("id").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| val_str(&payload));
+                let tab = payload.get("tab").and_then(|v| v.as_str()).unwrap_or("settings").to_string();
+                self.show_extension_page(&id, &tab);
+            }
+            // { id, key, value }: one of its settings, from its page in Settings (on or off)
+            "setting" => {
+                let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let value = payload.get("value").cloned().unwrap_or(Value::Null);
+                self.set_extension_setting(&id, &key, &value);
+            }
+            // { id, key }: a folder or file setting, picked in Windows' dialog
+            "pick" => {
+                let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let key = payload.get("key").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                self.pick_extension_path(&id, &key);
+            }
             // the Flux SDK's files for an editor, written afresh, their folder opened
             "sdk" => {
                 let dir = crate::extensions::sdk::default_dir();
@@ -303,6 +320,7 @@ impl AppController {
             "folder" => self.act_extensions("openFolder", Value::from(arg)),
             "sdk" => self.act_extensions("sdk", Value::Null),
             "log" => self.show_extension_log(&arg),
+            "settings" => self.show_extension_page(&arg, "settings"),
             // debug mode: on | off | toggle (nothing)
             "debug" => {
                 let on = match arg.to_ascii_lowercase().as_str() {

@@ -12,8 +12,10 @@
     { "id": "reflex", "title": "Reflex", "sub": "Catch the dot", "stage": "Game.qml", "height": 240, "color": "#7aa2f7", "icon": "target" }
   ],
   "tiles": [ { "id": "my-extension", "label": "Mine", "icon": "puzzle", "opens": "page" } ],
+  "icon": "puzzle",
+  "prefs": "Prefs.qml",
   "settings": [
     { "key": "greeting", "type": "text", "label": "Greeting", "desc": "The page's title", "default": "Hello" },
-    { "key": "seconds", "type": "int", "label": "Round length", "desc": "Seconds in a round of Reflex", "default": 15, "min": 5, "max": 60, "step": 5 }
+    { "key": "seconds", "type": "int", "style": "slider", "label": "Round length", "desc": "How long a round of Reflex lasts", "default": 15, "min": 5, "max": 60, "step": 5, "unit": "s" }
   ]
 }

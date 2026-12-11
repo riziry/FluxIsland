@@ -18,6 +18,7 @@ Your editor can know them too: see [Debugging → Editor support](debugging.md#e
 - [Card](#card) · [Icon](#icon) · [Button](#button) · [IconButton](#iconbutton)
 - [Toggle](#toggle) · [Slider](#slider) · [Stepper](#stepper) · [Segmented](#segmented)
 - [CascadeBeats](#cascadebeats) · [RoundedImage](#roundedimage) · [RollingText](#rollingtext) · [Worker](#worker)
+- [Settings pages](#settings-pages): `SettingsPage`, `SettingsGroup`, `SettingField`, `SettingsForm`, `SettingRow`, `TextField`, `ColorField`, `ChoiceMenu`, `ListField`
 
 **The controls don't change themselves.** A `Toggle` says the user flipped it (`toggled(v)`); you
 set `checked`, usually from what you keep. That way what's shown is always what's true:
@@ -204,7 +205,7 @@ Text whose digits roll as they change: a score, a count, a time.
 
 ## Worker
 
-JavaScript on a thread of its own, for work that would hold up the island if your page did it (Qt's`nWorkerScript under a name that stays put). See [Loading and performance](performance.md#threads-worker).
+JavaScript on a thread of its own, for work that would hold up the island if your page did it (Qt's `WorkerScript` under a name that stays put). See [Loading and performance](performance.md#threads-worker).
 
 | | |
 |---|---|
@@ -213,4 +214,24 @@ JavaScript on a thread of its own, for work that would hold up the island if you
 | **signal** `message(obj)` | Its answer (`onMessage: function(answer) {…}`) |
 | `ready` | It's loaded and can take messages |
 
-The worker file is plain JavaScript (no QML, no `ext`): `WorkerScript.onMessage = function(m) {…}` and`n`WorkerScript.sendMessage(answer)`.
+The worker file is plain JavaScript (no QML, no `ext`): `WorkerScript.onMessage = function(m) {…}` and `WorkerScript.sendMessage(answer)`.
+
+## Settings pages
+
+What Settings → Extensions is made of, for an extension's own settings page (its manifest's
+`prefs`). How to put one together, with an example: [Settings](settings.md#a-settings-page-of-your-own).
+
+| Type | | Properties |
+|---|---|---|
+| `SettingsPage` | The page's root | `ext` (the island sets it) |
+| `SettingsGroup` | A card of rows | `title` (shown in capitals), `desc` |
+| `SettingField` | A declared setting's row, its control picked by its kind and `style` | `key`; `level` (nested under the row above) |
+| `SettingsForm` | Every declared setting, a card per group | `keys` (only these) |
+| `SettingRow` | A row: words on the left, its children (controls) on the right | `title`, `desc`, `descError` (red), `level`, `available` (false: dimmed, inert), `valueText` (a value beside the control) |
+| `TextField` | A text box | `value`, `placeholder`, `mono`, `password`; **signal** `committed(text)` (Enter, Tab or clicking away, with new words) |
+| `ColorField` | A swatch (a click offers a few colors) and its #hex | `value`, `allowNone`; **signal** `picked(color)` |
+| `ChoiceMenu` | A button with a list under it | `model` (strings or `{ value, label }`), `currentValue`, `menuWidth`; **signal** `selected(value)` |
+| `ListField` | Words as chips, and a box to add one | `value` (a list), `placeholder`, `fieldWidth`; **signal** `changed(list)` |
+
+Like the other controls, these don't change themselves: set `value` from `ext.settings` and
+answer the signal with `ext.setSetting(key, value)`. `SettingField` does both for you.

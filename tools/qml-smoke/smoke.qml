@@ -127,7 +127,88 @@ Item {
             if (g.status !== "Score 0") console.error("SMOKE FAIL: the extension game's status is \"" + g.status + "\"")
             g.die()
         })
-        add(function() { patch("games", { activeGame: "" }); Backend.island = Backend.islandClosed })
+        add(function() { patch("games", { activeGame: "" }) })
+        // Comet (a game with no page): a key starts it and moves the ship, rocks come, a hit on the
+        // last life ends the round, restart starts over
+        // the game cards: more than four scroll sideways in a clipped row; a card under the
+        // pointer (raised 2.5 px) and its border stay inside it
+        add(function() {
+            say("game cards")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "games" })
+            patch("games", { activeGame: "" })
+        })
+        add(function() {
+            var row = find(app.islandWindow.contentItem, function(it) { return it.orientation === ListView.Horizontal && it.count >= 5 && it.contentX !== undefined })
+            if (!row) return false
+            if (!row.clip) console.error("SMOKE FAIL: " + row.count + " game cards, but their row doesn't clip")
+            var slot = row.itemAtIndex(0)
+            if (!slot) return false
+            var card = slot.children[0]
+            if (card.y - 2.5 - 1 < 0 || card.y + card.height + 1 > row.height)
+                console.error("SMOKE FAIL: a raised game card leaves its row (y " + card.y + ", height " + card.height + " of " + row.height + ")")
+        })
+        add(function() {
+            say("comet")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "games" })
+            patch("games", { activeGame: "ext:comet/comet" })
+        })
+        var comet = function() {
+            var gp = find(app.islandWindow.contentItem, function(it) { return it.extGame !== undefined && it.extItem !== undefined && it.extItem.things !== undefined })
+            return gp ? gp.extItem : null
+        }
+        add(function() {
+            var g = comet()
+            if (!g) return false
+            if (g.status.indexOf("←") !== 0) console.error("SMOKE FAIL: comet's status is \"" + g.status + "\"")
+            var from = g.lane
+            if (!g.key({ key: Qt.Key_Right })) console.error("SMOKE FAIL: comet didn't take an arrow key")
+            if (!g.started || g.lane !== from + 1) console.error("SMOKE FAIL: comet didn't start and move (lane " + g.lane + ")")
+            if (g.key({ key: Qt.Key_Q })) console.error("SMOKE FAIL: comet took a key it doesn't use")
+        })
+        // (its loop runs: a rock arrives within a second)
+        add(function() { var g = comet(); if (g.things.length === 0) return false })
+        add(function() {
+            var g = comet()
+            g.lives = 1
+            g.safeUntil = 0
+            g.things = [{ lane: g.lane, y: 0.8, size: 30, star: false }]
+        })
+        add(function() { if (comet().alive) return false })
+        add(function() {
+            var g = comet()
+            if (g.status !== "Hit!") console.error("SMOKE FAIL: comet's round didn't end on a hit (\"" + g.status + "\")")
+            g.restart()
+            if (g.started || !g.alive || g.lives !== g.startLives || g.things.length !== 0) console.error("SMOKE FAIL: comet's restart didn't start over")
+        })
+        add(function() { patch("games", { activeGame: "" }) })
+        // Habits: what it keeps becomes ticks, streaks and this week
+        add(function() {
+            say("habits")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "habits" })
+        })
+        var habits = function() { return find(app.islandWindow.contentItem, function(it) { return it.toggle !== undefined && it.habits !== undefined && it.streak !== undefined }) }
+        add(function() {
+            var p = habits()
+            if (!p) return false
+            var day = function(back) { var d = new Date(); d.setDate(d.getDate() - back); return p.dayKey(d) }
+            var done = {}
+            done[day(0)] = ["Water"]
+            done[day(1)] = ["Water", "Walk"]
+            done[day(2)] = ["Water"]
+            var x = Object.assign({}, Backend.extensions)
+            x.ext = Object.assign({}, x.ext)
+            x.ext.habits = Object.assign({}, x.ext.habits, { store: { done: done } })
+            Backend.extensions = x
+        })
+        add(function() {
+            var p = habits()
+            if (p.habits.length !== 3) console.error("SMOKE FAIL: habits has " + p.habits.length + " habits, not its 3 defaults")
+            if (p.doneToday !== 1) console.error("SMOKE FAIL: habits counts " + p.doneToday + " ticked today, not 1")
+            if (p.streak("Water") !== 3 || p.streak("Walk") !== 1 || p.streak("Read") !== 0)
+                console.error("SMOKE FAIL: habits' streaks are " + [p.streak("Water"), p.streak("Walk"), p.streak("Read")] + ", not 3,1,0")
+            if (p.week.length !== 7 || p.week.indexOf(p.today) < 0) console.error("SMOKE FAIL: habits' week doesn't hold today")
+        })
+        add(function() { Backend.island = Backend.islandClosed })
         // its floating window: made while it's open, gone when it closes
         add(function() {
             say("extension window")
@@ -224,15 +305,35 @@ Item {
                 w.currentSection = key
             })
         })
-        // an extension's details and log (built when its row is opened)
+        // Settings → Extensions: the list's other tabs, then an extension's page (built when its
+        // row is opened) on each tab, its settings built from its extension.json, and the
+        // template's own settings page (`prefs`)
+        var extSec = function() { return find(app.settingsLoader.item.contentItem, function(it) { return it.openId !== undefined && it.goBack !== undefined }) }
+        var extPage = function(id) { return find(app.settingsLoader.item.contentItem, function(it) { return it.tabPicked !== undefined && it.extId === id }) }
         add(function() {
-            say("extension details")
-            var w = app.settingsLoader.item
-            w.currentSection = "extensions"
-            var row = find(w.contentItem, function(it) { return it.expanded !== undefined && it.refreshErrors !== undefined && it.e && it.e.id === "hello-page" })
+            say("extensions: tabs")
+            app.settingsLoader.item.currentSection = "extensions"
+            var sec = extSec()
+            if (!sec) return false
+            sec.tab = 1
+        })
+        add(function() { extSec().tab = 2 })
+        add(function() {
+            say("extension page")
+            var sec = extSec()
+            sec.tab = 0
+            var row = find(app.settingsLoader.item.contentItem, function(it) { return it.hasSettings !== undefined && it.e && it.e.id === "hello-page" })
             if (!row) return false
             if (row.errors !== 1) console.error("SMOKE FAIL: the extension's row counts " + row.errors + " errors, not 1")
-            row.expanded = true
+            if (!row.hasSettings) console.error("SMOKE FAIL: hello-page's row has no way to its settings")
+            sec.open("hello-page", "settings")
+        })
+        add(function() {
+            var pg = extPage("hello-page")
+            if (!pg) return false
+            var form = find(pg, function(it) { return it.groups !== undefined && it.theId === "hello-page" })
+            if (!form || form.count !== 2) console.error("SMOKE FAIL: hello-page's settings page has " + (form ? form.count : "no") + " settings, not 2")
+            extSec().openTab = "log"
         })
         add(function() {
             var det = find(app.settingsLoader.item.contentItem, function(it) { return it.helperState !== undefined && it.extId === "hello-page" })
@@ -243,6 +344,82 @@ Item {
         add(function() {
             var det = find(app.settingsLoader.item.contentItem, function(it) { return it.helperState !== undefined && it.extId === "hello-page" })
             if (!det || det.log.length !== 4) console.error("SMOKE FAIL: a new line didn't reach the open log")
+            extSec().openTab = "details"
+        })
+        // groups, a slider and a color, built from snake's extension.json
+        add(function() { say("extension settings built"); extSec().open("snake", "settings") })
+        add(function() {
+            var pg = extPage("snake")
+            if (!pg) return false
+            var form = find(pg, function(it) { return it.groups !== undefined && it.theId === "snake" })
+            if (!form || form.groups.length !== 2 || form.count !== 3) console.error("SMOKE FAIL: snake's settings aren't 3 in 2 groups")
+            var color = find(pg, function(it) { return it.key === "color" && it.known === true })
+            if (!color) console.error("SMOKE FAIL: snake's color setting has no row")
+        })
+        // a setting of every kind and style: each row finds its setting and builds its control;
+        // `show_if` shows one choice and hides the other
+        add(function() { extSec().open("all-settings", "settings") })
+        add(function() {
+            var pg = extPage("all-settings")
+            if (!pg) return false
+            var keys = ["count", "level", "ratio", "gain", "on", "few", "many", "forced", "name", "tint", "maybe", "where", "sound", "tags"]
+            keys.forEach(function(k) {
+                var f = find(pg, function(it) { return it.key === k && it.known !== undefined })
+                if (!f || !f.known) console.error("SMOKE FAIL: all-settings has no row for " + k)
+                else if (!f.editor) console.error("SMOKE FAIL: " + k + "'s row has no control")
+            })
+            var few = find(pg, function(it) { return it.key === "few" && it.known !== undefined })
+            var many = find(pg, function(it) { return it.key === "many" && it.known !== undefined })
+            if (!few || !few.visible || !many || many.visible) console.error("SMOKE FAIL: show_if didn't show `few` and hide `many`")
+            var menus = 0
+            var walk = function(it) { if (it.currentValue !== undefined && it.menuWidth !== undefined) menus++; var k = it.children || []; for (var i = 0; i < k.length; ++i) walk(k[i]) }
+            walk(pg)
+            if (menus !== 2) console.error("SMOKE FAIL: " + menus + " menus for the choices, not 2 (`many`, `forced`)")
+        })
+        // the template's own settings page, with its `ext`, and its SettingFields finding their settings
+        add(function() { say("extension settings page"); extSec().open("my-extension", "settings") })
+        add(function() {
+            var pg = extPage("my-extension")
+            if (!pg) return false
+            var own = find(pg, function(it) { return it.fluxExtId === "my-extension" })
+            if (!own) return false
+            if (!own.ext || own.ext.id !== "my-extension") console.error("SMOKE FAIL: the settings page has no `ext`")
+            var f = find(own, function(it) { return it.key === "seconds" && it.known !== undefined })
+            if (!f || !f.known) console.error("SMOKE FAIL: the settings page's SettingField didn't find its setting")
+        })
+        // Habits' own settings page: its fields, and its History row from what it keeps; Comet's
+        // built from its manifest
+        add(function() { extSec().open("habits", "settings") })
+        add(function() {
+            var pg = extPage("habits")
+            if (!pg) return false
+            var own = find(pg, function(it) { return it.fluxExtId === "habits" })
+            if (!own) return false
+            ;["habits", "goal", "color", "week_start", "streaks", "streak_style"].forEach(function(k) {
+                var f = find(own, function(it) { return it.key === k && it.known !== undefined })
+                if (!f || !f.known || !f.editor) console.error("SMOKE FAIL: Habits' settings page has no working row for " + k)
+            })
+            if (own.ticks === undefined) console.error("SMOKE FAIL: Habits' settings page has no History")
+            extSec().open("comet", "settings")
+        })
+        add(function() {
+            var pg = extPage("comet")
+            if (!pg) return false
+            var form = find(pg, function(it) { return it.groups !== undefined && it.theId === "comet" })
+            if (!form || form.count !== 6 || form.groups.length !== 2) console.error("SMOKE FAIL: Comet's settings aren't 6 in 2 groups")
+        })
+        // Esc goes back to the list; a search finds an extension by one of its settings
+        add(function() {
+            if (!app.settingsLoader.item.sectionGoBack()) console.error("SMOKE FAIL: Esc didn't go back from an extension's page")
+            if (extSec().openId !== "") console.error("SMOKE FAIL: still on an extension's page")
+            app.settingsLoader.item.searchQuery = "round length"
+        })
+        add(function() {
+            var w = app.settingsLoader.item
+            if (!w.sectionShown("extensions")) return false
+            var row = find(w.contentItem, function(it) { return it.hasSettings !== undefined && it.e && it.e.id === "my-extension" })
+            if (!row || !row.hit) console.error("SMOKE FAIL: searching a setting's name doesn't mark its extension")
+            w.searchQuery = ""
         })
         add(function() { patch("windows", { settingsOpen: false }) })
         // let go (as two minutes after closing does); then a search asked for while there's no

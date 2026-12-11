@@ -12,7 +12,7 @@ What the island tells you about your extension, where, and the mistakes people m
 
 ## Debug mode
 
-Settings → Extensions → **Debug mode**, or in the config file:
+Settings → Extensions → Develop → **Debug mode**, or in the config file:
 
 ```ini
 extensions {
@@ -33,9 +33,8 @@ Errors are counted and logged whether debug mode is on or not. Debug mode only m
 
 ## The log
 
-Settings → Extensions → the extension's row → the arrow (or **Log** on an error card, a click on an error's note, a right-click on the reload button, `FluxIsland.exe --ipc ext log <id>`: each opens Settings right there). Its details open: where it lives, where it
-came from, its helper, **what it keeps** (`ext.store`), its helper's state (`ext.state`), and its
-**log**: the last 200 lines since the island started.
+Settings → Extensions → the extension → **Log** (or **Log** on an error card, a click on an error's note, a right-click on the reload button, `FluxIsland.exe --ipc ext log <id>`: each opens Settings right there): the last 200 lines since the island started. Its **Details** tab has where it lives, where it
+came from, its helper, **what it keeps** (`ext.store`) and its helper's state (`ext.state`).
 
 | Lands in the log | Level |
 |---|---|
@@ -72,7 +71,7 @@ Errors while it runs (in a click handler, a binding) don't take the page down: t
 A reload re-reads the manifest, takes its page, window and games down and builds them from disk.
 Its helper starts over. What it keeps in `ext.store` stays; everything else in its QML starts fresh.
 
-A new extension (`--ext new`, Settings → Make one) is put in a development folder for you.
+A new extension (`--ext new`, Settings → Extensions → Develop → New extension) is put in a development folder for you.
 Another folder becomes one with `FluxIsland.exe --ipc ext dev <folder>`.
 
 ## Editor support

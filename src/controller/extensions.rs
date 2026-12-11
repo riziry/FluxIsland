@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::features::toasts::{ToastEvent, PRI_SYSTEM};
+use serde_json::Value;
 
 /// A long line for an extension's log, cut.
 fn clip(s: &str) -> String {
@@ -61,12 +62,52 @@ impl AppController {
         self.extensions_changed(false);
     }
 
-    /// Settings → Extensions, with this extension's details and log open (the error card's Log,
-    /// an error's toast, `--ipc ext log <id>`).
+    /// Settings → Extensions, on this extension's page with its log (the error card's Log, an
+    /// error's toast, `--ipc ext log <id>`).
     pub(crate) fn show_extension_log(&mut self, id: &str) {
-        self.exts.show_details(id);
+        self.show_extension_page(id, "log");
+    }
+
+    /// Settings → Extensions, on this extension's page at `tab` ("settings", "details", "log"):
+    /// `ext.openSettings()`, `--ipc ext settings <id>`.
+    pub(crate) fn show_extension_page(&mut self, id: &str, tab: &str) {
+        if self.exts.get(id).is_none() {
+            return;
+        }
+        self.exts.show_page(id, tab);
         self.push_extensions();
         self.open_settings(Some("extensions"));
+    }
+
+    /// One of an extension's settings changed (its page in Settings, its own `ext.setSetting`):
+    /// kept, written back to the config file, and told to its QML and its helper.
+    pub(crate) fn set_extension_setting(&mut self, id: &str, key: &str, value: &Value) {
+        if self.exts.set_setting(&mut self.store.s, id, key, value) {
+            self.store.save_settings();
+            self.push_extensions();
+            self.tell_helper_settings(id);
+        }
+    }
+
+    /// A folder or file setting: Windows' picker, over Settings; the path picked is the setting.
+    pub(crate) fn pick_extension_path(&mut self, id: &str, key: &str) {
+        let Some(decl) = self.exts.get(id).and_then(|e| e.manifest.fields().find(|d| d.key == key).cloned()) else { return };
+        let folder = match decl.kind.as_str() {
+            "folder" => true,
+            "file" => false,
+            _ => return,
+        };
+        let current = self
+            .exts
+            .get(id)
+            .map(|e| self.exts.settings_of(e, &self.store.s).0)
+            .and_then(|v| v.get(key).and_then(|x| x.as_str()).map(String::from))
+            .unwrap_or_default();
+        let owner = self.shell.shown_aux("settings").unwrap_or(self.shell.island_hwnd);
+        let title = if decl.label.is_empty() { decl.key.clone() } else { decl.label.clone() };
+        if let Some(path) = crate::dragdrop::pick_path_dialog(owner, &current, folder, &title, &decl.filter) {
+            self.set_extension_setting(id, key, &Value::String(path));
+        }
     }
 
     // ---- installing from GitHub (extensions::install), on a worker -------------------------------

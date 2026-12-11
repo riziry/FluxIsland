@@ -12,11 +12,13 @@ Everything else in the folder (QML files, pictures, a helper program) is named f
   "author": "you",
   "description": "Eat, grow, don't bite yourself.",
   "repo": "you/flux-snake",
+  "icon": "games",
   "page":     { "file": "Page.qml", "label": "Snake", "icon": "games", "height": 200, "keyboard": false },
   "float":    { "file": "Float.qml", "width": 320, "height": 380, "tuck": true },
   "games":    [ { "id": "classic", "title": "Snake", "sub": "Eat & grow", "stage": "Snake.qml", "height": 272, "color": "#9ece6a", "icon": "games" } ],
   "tiles":    [ { "id": "snake", "label": "Snake", "icon": "games", "opens": "page" } ],
-  "settings": [ { "key": "speed", "type": "int", "label": "Speed", "desc": "Steps a second", "default": 8, "min": 4, "max": 16 } ],
+  "settings": [ { "group": "Game" }, { "key": "speed", "type": "int", "style": "slider", "label": "Speed", "default": 8, "min": 4, "max": 16 } ],
+  "prefs":    "Prefs.qml",
   "helper":   { "run": "node helper.js", "start": "open" }
 }
 ```
@@ -31,8 +33,9 @@ Everything else in the folder (QML files, pictures, a helper program) is named f
 | `name` | What people see: Settings, the dock's tooltip, toasts (default: the id) |
 | `version` | Yours to pick; [Publishing](publishing.md) compares it with your release tags |
 | `api` | Required: the extension API it's written for, `1` today. An extension that asks for more than the running island has isn't loaded: Settings says it needs a newer Flux Island |
-| `author`, `description` | Shown in Settings → Extensions |
-| `repo` | `owner/name` on GitHub, shown in its details |
+| `author`, `description` | Shown in Settings → Extensions: its row, and its page |
+| `repo` | `owner/name` on GitHub: its page gets an *On GitHub* button |
+| `icon` | Its picture in Settings → Extensions: an icon name ([the SDK](sdk.md#icon)), or an image in its folder (`icon.png`; also `.svg`, `.jpg`, `.webp`, `.ico`). Default `extension` |
 
 ## What it adds
 
@@ -89,7 +92,14 @@ A list: each one a tile Home can show. See [Pages](pages.md#home-tiles).
 
 ### `settings`
 
-A list of the extension's own settings. See [Settings](settings.md).
+A list of the extension's own settings, with group titles between them: each a row on its page in
+Settings → Extensions, and a key in the config file's `plugin` block. Kinds: `bool`, `int`,
+`number`, `choice`, `text`, `color`, `folder`, `file`, `list`. See [Settings](settings.md).
+
+### `prefs`
+
+A settings page of its own (a QML file, root `SettingsPage`), shown on its Settings tab instead of
+the one the island builds from `settings`. See [Settings](settings.md#a-settings-page-of-your-own).
 
 ### `helper`
 
@@ -113,10 +123,10 @@ What it keeps (`ext.store`). See [Loading and performance](performance.md#data).
 
 ## Files and limits
 
-- Paths are relative to the extension's folder, with `/` or `\`, stay inside it (no `..`), and name `.qml` files that are there.
+- Paths are relative to the extension's folder, with `/` or `\`, stay inside it (no `..`), and name `.qml` files that are there (`icon`: an image).
 - A number outside its range is brought into it.
-- A manifest that can't be read (bad JSON, a missing file, a taken id) isn't loaded. Its row in
-  Settings → Extensions says what's wrong, in red, and `FluxIsland.exe --ext list` prints it. The
+- A manifest that can't be read (bad JSON, a missing file, a taken id) isn't loaded. Its row (and
+  its page) in Settings → Extensions says what's wrong, in red, and `FluxIsland.exe --ext list` prints it. The
   island starts as usual.
 
 ## Where extensions live

@@ -19,6 +19,12 @@ QtObject {
     readonly property string dir: info.dir || ""
     // its settings (Settings → Extensions, or `plugin { <id> { key = value } }`), each as its type
     readonly property var settings: info.settings || ({})
+    // changes one of them (declared in its extension.json), as its row in Settings would
+    function setSetting(key, value) {
+        Backend.dispatch("ext:" + extId + ":setting", { key: key, value: value === undefined ? null : value })
+    }
+    // its page in Settings → Extensions, on its settings (a gear button on its page, say)
+    function openSettings() { Backend.dispatch("ext:" + extId + ":openSettings") }
     // what it keeps between runs, as a plain object (read it; change it with `store.set`)
     readonly property var data: info.store || ({})
 

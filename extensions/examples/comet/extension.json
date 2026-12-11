@@ -1,0 +1,22 @@
+{
+  "id": "comet",
+  "name": "Comet",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "Flux Island",
+  "description": "Rocks fall down the lanes: slip your ship from lane to lane, catch the stars. A game on the Games page, its settings built from extension.json.",
+  "icon": "star",
+  "games": [
+    { "id": "comet", "title": "Comet", "sub": "Dodge & catch", "stage": "Comet.qml", "height": 270, "color": "#7dcfff", "icon": "star" }
+  ],
+  "settings": [
+    { "group": "Game" },
+    { "key": "difficulty", "type": "choice", "label": "Difficulty", "desc": "How fast the rocks fall, and how many", "choices": [ "easy", "normal", "hard" ], "default": "normal" },
+    { "key": "lanes", "type": "int", "style": "slider", "label": "Lanes", "default": 5, "min": 3, "max": 7 },
+    { "key": "lives", "type": "int", "label": "Lives", "desc": "Hits a round can take", "default": 3, "min": 1, "max": 5 },
+    { "key": "stars", "type": "bool", "label": "Stars", "desc": "Catch one for 5 points", "default": true },
+    { "group": "Look" },
+    { "key": "ship", "type": "color", "label": "Ship", "default": "#7dcfff" },
+    { "key": "trail", "type": "bool", "label": "Engine glow", "desc": "A flame under the ship while you fly", "default": true }
+  ]
+}

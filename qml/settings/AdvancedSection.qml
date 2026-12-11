@@ -102,8 +102,11 @@ ColumnLayout {
                     format: function(v) { return adv.timeText(adv.releaseSteps[v] || 0) }
                     onChanged: function(v) { lrow.put({ release: adv.releaseSteps[v] }) }
                 }
+                // (its room kept in every row, so the controls line up)
                 IconButton {
-                    visible: lrow.changed && !lrow.home
+                    visible: !lrow.home
+                    opacity: lrow.changed ? 1 : 0
+                    enabled: lrow.changed
                     anchors.verticalCenter: parent.verticalCenter
                     size: 26
                     iconSize: 11

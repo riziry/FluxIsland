@@ -52,6 +52,7 @@ const STARTERS: &[(&str, &str, &[(&str, &str)])] = &[
             ("Page.qml", include_str!("../../extensions/template/Page.qml")),
             ("Window.qml", include_str!("../../extensions/template/Window.qml")),
             ("Game.qml", include_str!("../../extensions/template/Game.qml")),
+            ("Prefs.qml", include_str!("../../extensions/template/Prefs.qml")),
             ("README.md", include_str!("../../extensions/template/README.md")),
             (".gitignore", include_str!("../../extensions/template/.gitignore")),
             (".github/workflows/release.yml", include_str!("../../extensions/template/.github/workflows/release.yml")),

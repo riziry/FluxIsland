@@ -51,7 +51,7 @@ pub const SECTIONS: &[(&str, &str)] = &[
     ("shelf", "Shelf page and clipboard history"),
     ("todo", "To-do page"),
     ("extensions", "Extensions: pages, floating windows and games made by you or others (see docs/extensions/README.md). Each lives in a folder of its own in %APPDATA%\\FluxIsland\\extensions"),
-    ("plugin", "Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Settings → Extensions lists what each has"),
+    ("plugin", "Your extensions' own settings, one block per extension: `snake { speed = 7 }`. Each extension's page in Settings → Extensions (the gear on its row) has them all. A list is comma-separated, a color `#rrggbb`"),
     ("ai", "AI chat"),
     ("launcher", "The launcher (Alt+Space)"),
     ("wallpaper", "Wallpaper picker"),

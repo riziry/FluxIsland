@@ -19,7 +19,7 @@ QML helps, but each step shows all the code it needs.
 
 ## 1. Make it
 
-Settings → Extensions → **Make one**: type `cups` as its name, pick **Page**, click **Make it**.
+Settings → Extensions → **Develop** → **New extension**: pick **Page**, type `cups` as its name, click **Make it**.
 Or from a terminal:
 
 ```powershell
@@ -42,11 +42,11 @@ in it, the island reads it again and rebuilds what's on screen.
 
 ## 2. Turn on debug mode
 
-Settings → Extensions → **Debug mode**. While it's on:
+Settings → Extensions → Develop → **Debug mode**. While it's on:
 
 - an error in your extension pops up on the island, with the file and line;
 - your page gets a small reload button in its top right corner;
-- everything your extension logs is kept in its log: Settings → Extensions → its row → the arrow.
+- everything your extension logs is kept in its log: Settings → Extensions → your extension → Log.
 
 Leave it on while you work. Turn it off when you're done.
 
@@ -133,7 +133,7 @@ Say the user wants a daily goal. Add a `settings` list to `extension.json`:
 }
 ```
 
-Save it. Settings → Extensions now has a **Daily goal** stepper under *Cups*. In the page, read it
+Save it. Settings → Extensions → *Cups* (or the gear on its row) now has a **Daily goal** stepper. In the page, read it
 from `ext.settings`:
 
 ```qml
@@ -238,7 +238,7 @@ release with the zip. Anyone can now install it:
 FluxIsland.exe --ext install you/flux-cups
 ```
 
-or type `you/flux-cups` in Settings → Extensions → **Get one**. It arrives turned off. Each later
+or type `you/flux-cups` in Settings → Extensions → **Get more**. It arrives turned off. Each later
 release (`v1.1.0` …) shows up for them as an update. See [Publishing](publishing.md).
 
 ## Where next

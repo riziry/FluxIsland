@@ -38,6 +38,8 @@ root's id (`page.ext`) from nested items.
 | | |
 |---|---|
 | `ext.settings` | Its [settings](settings.md), by key, each as its type (`ext.settings.speed` is a number, a `bool` is true/false). Every key is there: a value nobody set is the manifest's `default` |
+| `ext.setSetting(key, value)` | Change one (a declared one: others aren't kept), as its row in Settings would: checked, kept in range, written to the config file, told to its helper |
+| `ext.openSettings()` | Open Settings → Extensions on its page, at its settings (a gear button on your page) |
 
 The object is replaced when a setting changes, so a binding that reads `ext.settings.speed` updates
 by itself.

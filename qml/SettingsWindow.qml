@@ -244,6 +244,17 @@ Window {
     // Takes keyboard focus off text fields (a section starting to record a hotkey calls this).
     function focusShell() { shell.forceActiveFocus() }
 
+    // Esc: the open section goes back a step if it has one to go back from (its `goBack()` says
+    // whether it did).
+    function sectionGoBack() {
+        for (var i = 0; i < contentCol.children.length; ++i) {
+            var c = contentCol.children[i]
+            if (c.sectionKey !== currentSection || !c.item) continue
+            return typeof c.item.goBack === "function" && c.item.goBack() === true
+        }
+        return false
+    }
+
     // While searching: does the section with this key show (it matches)? Used by the sidebar.
     function sectionShown(key) {
         for (var i = 0; i < contentCol.children.length; ++i) {
@@ -409,6 +420,8 @@ Window {
             if (event.key === Qt.Key_Escape) {
                 if (settingsSearchInput.text.length > 0) {
                     settingsSearchInput.text = ""
+                } else if (settingsWin.sectionGoBack()) {
+                    // (the open section went back a step: Extensions from an extension's page)
                 } else {
                     Backend.dispatch("settings:close")
                 }

@@ -51,18 +51,18 @@ pub struct Extensions {
     note: (String, bool),
     /// debug mode: when each one's last error popped up (one error a frame mustn't flood the island)
     error_toasts: HashMap<String, std::time::Instant>,
-    /// Settings is asked to open this one's details (and how many times: the same one again
-    /// opens it again)
-    show: (String, u32),
+    /// Settings is asked to open this one's page, on a tab ("settings", "details", "log"), and how
+    /// many times (the same one again opens it again)
+    show: (String, u32, String),
 }
 
 /// Debug mode: one extension's errors pop up at most this often.
 const ERROR_TOAST_GAP: std::time::Duration = std::time::Duration::from_secs(3);
 
 impl Extensions {
-    /// Settings → Extensions opens this one's details (its log).
-    pub fn show_details(&mut self, id: &str) {
-        self.show = (id.to_string(), self.show.1 + 1);
+    /// Settings → Extensions opens this one's page, on `tab` ("settings", "details", "log").
+    pub fn show_page(&mut self, id: &str, tab: &str) {
+        self.show = (id.to_string(), self.show.1 + 1, tab.to_string());
     }
 
     /// Settings closed: the ask is done (a Settings opened later doesn't open those details
@@ -102,7 +102,7 @@ impl Extensions {
             busy: false,
             note: (String::new(), false),
             error_toasts: HashMap::new(),
-            show: (String::new(), 0),
+            show: (String::new(), 0, String::new()),
         };
         e.rescan(s);
         e
@@ -312,7 +312,7 @@ impl Extensions {
         let raw = s.plugin_settings.get(e.id());
         let mut out = Map::new();
         let mut notes = Vec::new();
-        for d in &e.manifest.settings {
+        for d in e.manifest.fields() {
             let (v, problem) = d.read(raw.and_then(|r| r.get(&d.key)).map(String::as_str));
             if let Some(p) = problem {
                 notes.push(format!("plugin {{ {} {{ … }} }}: {}", e.id(), p));
@@ -325,7 +325,7 @@ impl Extensions {
     /// A setting changed in Settings → Extensions: kept in the settings (the config file gets it
     /// written back). False when there's no such setting.
     pub fn set_setting(&self, s: &mut AppSettings, id: &str, key: &str, value: &Value) -> bool {
-        let Some(decl) = self.found.iter().find(|e| e.id() == id).and_then(|e| e.manifest.settings.iter().find(|d| d.key == key))
+        let Some(decl) = self.found.iter().find(|e| e.id() == id).and_then(|e| e.manifest.fields().find(|d| d.key == key))
         else {
             return false;
         };
@@ -416,6 +416,13 @@ impl Extensions {
             let loaded = e.ok() && s.ext_load.iter().any(|x| x == id);
             let (values, notes) = if e.ok() { self.settings_of(e, s) } else { (Map::new(), Vec::new()) };
             let settings: Vec<Value> = e.manifest.settings.iter().map(|d| setting_row(d, values.get(&d.key))).collect();
+            let m = &e.manifest;
+            // its picture: an image in its folder, or a FluentIcon name
+            let (icon, icon_url) = if crate::extensions::manifest::icon_is_file(&m.icon) && e.ok() {
+                (String::new(), e.url(&m.icon))
+            } else {
+                (if m.icon.is_empty() { "extension".to_string() } else { m.icon.clone() }, String::new())
+            };
             list.push(json!({
                 "id": id,
                 "name": e.manifest.name,
@@ -430,7 +437,22 @@ impl Extensions {
                 "problems": e.problems,
                 "notes": notes,
                 "contributes": e.manifest.contributes(),
+                // what it adds, for its row's badges
+                "adds": {
+                    "page": m.page.is_some(),
+                    "float": m.float.is_some(),
+                    "games": m.games.len(),
+                    "tiles": m.tiles.len(),
+                    "helper": m.helper.is_some(),
+                },
+                "icon": icon,
+                "iconUrl": icon_url,
+                // its settings (with the group titles between them, `kind: "group"`), and its own
+                // settings page (`prefs`), built only while it's on
                 "settings": settings,
+                "hasPrefs": e.ok() && !m.prefs.is_empty(),
+                "prefs": if loaded && !m.prefs.is_empty() { e.url(&m.prefs) } else { String::new() },
+                "rev": self.rev(id),
                 // installed from GitHub: from where, whether it was ever turned on, a newer version
                 "source": e.source.as_ref().map(|s| s.describe()).unwrap_or_default(),
                 "trusted": e.source.as_ref().map_or(true, |s| s.trusted),
@@ -518,23 +540,33 @@ impl Extensions {
             "github": s.ext_github,
             "watch": s.ext_watch,
             // Settings opens this one's details (`n` counts the asks)
-            "show": { "id": self.show.0, "n": self.show.1 },
+            "show": { "id": self.show.0, "n": self.show.1, "tab": self.show.2 },
         })
     }
 }
 
-/// A setting's row for Settings → Extensions.
+/// A setting's row on its page in Settings → Extensions (a group's title: `kind: "group"`).
 fn setting_row(d: &SettingDecl, value: Option<&Value>) -> Value {
+    if d.is_group() {
+        return json!({ "kind": "group", "label": d.group, "desc": d.desc });
+    }
     json!({
         "key": d.key,
         "kind": d.kind,
         "label": if d.label.is_empty() { d.key.clone() } else { d.label.clone() },
         "desc": d.desc,
         "value": value.cloned().unwrap_or_else(|| d.default_value()),
+        "default": d.default_value(),
         "min": d.min,
         "max": d.max,
         "step": d.step,
-        "choices": d.choices,
+        "choices": d.choices.iter().map(|c| json!({ "value": c.value, "label": c.label })).collect::<Vec<_>>(),
+        "style": d.style,
+        "unit": d.unit,
+        "placeholder": d.placeholder,
+        // shown while `key` is `value` (`equal`) or isn't
+        "showIf": d.show_if().map(|(k, v, eq)| json!({ "key": k, "value": v, "equal": eq })),
+        "filter": d.filter,
     })
 }
 
