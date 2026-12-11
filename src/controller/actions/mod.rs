@@ -176,3 +176,43 @@ fn copy_utf16_clipboard(text: &str) {
         let _ = CloseClipboard();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The bridge hands a bare value from QML over wrapped (`Backend.dispatch("x", false)` arrives
+    /// as `{ "value": false }`): a handler that matches the payload itself as a bool or a string
+    /// never sees it, and takes its default instead (an extension's window that wouldn't close,
+    /// the launcher's list that toggled rather than closed). Read them through `val_bool`,
+    /// `val_str`, … (or `.get("value")` first; a bare value after that is fine, for `--ipc`).
+    #[test]
+    fn actions_read_bare_values_the_way_qml_sends_them() {
+        assert!(!val_bool(&serde_json::json!({ "value": false }), true));
+        assert!(!val_bool(&Value::Bool(false), true));
+        assert!(val_bool(&serde_json::json!({}), true));
+        assert_eq!(val_str(&serde_json::json!({ "value": "snake" })), "snake");
+
+        let bare = regex::Regex::new(r"match &?payload \{\s*Value::(Bool|String)\(|payload\.as_(bool|str|f64|i64|u64)\(\)").unwrap();
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/controller/actions");
+        let mut wrong = Vec::new();
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let path = e.path();
+            if path.file_name().is_some_and(|n| n == "mod.rs") || path.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).unwrap();
+            for m in bare.find_iter(&src) {
+                let line_start = src[..m.start()].rfind('\n').map_or(0, |i| i + 1);
+                let line = &src[line_start..src[m.start()..].find('\n').map_or(src.len(), |i| m.start() + i)];
+                // a fallback after `.get("value")` was tried (`_ => match payload { … }`)
+                if line.contains("_ =>") || line.contains("\"value\"") {
+                    continue;
+                }
+                let n = src[..m.start()].matches('\n').count() + 1;
+                wrong.push(format!("{}:{}: {}", path.file_name().unwrap().to_string_lossy(), n, line.trim()));
+            }
+        }
+        assert!(wrong.is_empty(), "a bare value read straight from the payload (use val_bool / val_str …):\n{}", wrong.join("\n"));
+    }
+}

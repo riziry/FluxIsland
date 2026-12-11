@@ -50,12 +50,11 @@ impl AppController {
                 }
             }
             "openPage" => self.open_extension(&id),
-            // true / false (nothing: open it if it's closed, bring it forward if it's out)
+            // true / false (nothing: open it if it's closed, bring it forward if it's out). From
+            // QML a bare value arrives wrapped, { "value": false }: read either way, or the window's
+            // own close (and `ext.closeFloat()`) was taken for "open" and the window stayed, empty
             "float" => {
-                let on = match &payload {
-                    Value::Bool(b) => *b,
-                    _ => true,
-                };
+                let on = val_bool(&payload, true);
                 if self.exts.set_float_open(&mut self.store.s, &id, on) {
                     self.store.save_settings();
                     self.push_extensions();

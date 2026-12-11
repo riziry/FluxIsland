@@ -19,10 +19,9 @@ impl AppController {
             // the empty launcher's "All apps" (payload true / false; none toggles): the island
             // grows to the whole list or back to the compact start
             "launcher:browseAll" => {
-                let on = match payload {
-                    Value::Bool(b) => b,
-                    _ => !self.launcher.browse_all(),
-                };
+                // (from QML a bare true / false arrives wrapped: { "value": false })
+                let toggled = !self.launcher.browse_all();
+                let on = val_bool(&payload, toggled);
                 if self.launcher.set_browse_all(on) {
                     self.push_launcher();
                     self.push_island();
