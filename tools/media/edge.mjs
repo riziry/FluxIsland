@@ -12,7 +12,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -30,13 +30,30 @@ export function findBrowser() {
   return hit;
 }
 
+/** Ends a browser run: the process it started and everything that browser started, found by the
+ * run's own profile folder (on Windows, killing the first process leaves its renderer, GPU and
+ * crash-handler processes behind, and a browser still alive on a profile swallows the next launch
+ * on it: the next job's page never loaded and it hung for its whole timeout). */
+function endBrowser(browser, profile) {
+  try { browser && browser.kill(); } catch { /* gone */ }
+  if (process.platform !== 'win32') return;
+  const like = profile.replace(/'/g, "''");
+  spawnSync('powershell', ['-NoProfile', '-Command',
+    `Get-CimInstance Win32_Process -Filter "name='msedge.exe' or name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${like}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`],
+    { stdio: 'ignore', windowsHide: true, timeout: 15000 });
+  // (a profile folder each run: let it go once nothing holds it)
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* still held: the next run uses its own */ }
+}
+
 /** Serves the page and resolves when it posts /done (rejects on "fail" or after `timeoutS`). */
 export function runPage(work, page, timeoutS = 1200) {
   const WORK = path.resolve(work);
   const inside = (root, p) => { const full = path.resolve(root, p); return full.startsWith(root + path.sep) || full === root ? full : null; };
+  // its own browser profile: one left behind by an earlier run can't take this launch over
+  const profile = path.join(WORK, '.browser-profiles', `${process.pid}-${Date.now()}`);
   return new Promise((resolve, reject) => {
     let browser;
-    const end = (err) => { try { browser && browser.kill(); } catch { /* gone */ } server.close(); clearTimeout(timer); err ? reject(err) : resolve(); };
+    const end = (err) => { endBrowser(browser, profile); server.close(); clearTimeout(timer); err ? reject(err) : resolve(); };
     const server = http.createServer((req, res) => {
       const url = decodeURIComponent(req.url.split('?')[0]);
       if (req.method === 'GET') {
@@ -73,7 +90,7 @@ export function runPage(work, page, timeoutS = 1200) {
     const timer = setTimeout(() => end(new Error(`${page}: no result after ${timeoutS} s`)), timeoutS * 1000);
     server.listen(0, '127.0.0.1', () => {
       const port = server.address().port;
-      browser = spawn(findBrowser(), ['--headless=new', `--user-data-dir=${path.join(WORK, '.browser-profile')}`, '--no-first-run',
+      browser = spawn(findBrowser(), ['--headless=new', `--user-data-dir=${profile}`, '--no-first-run',
         '--disable-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
         `http://127.0.0.1:${port}/t/${page}`], { stdio: 'ignore' });
       browser.on('error', end);

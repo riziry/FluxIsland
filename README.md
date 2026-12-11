@@ -91,6 +91,10 @@ fullscreen games and video.
     <td align="center"><img src="docs/screenshots/focus.png" width="400" alt="Timer page in a Focus session: round 1 of 4, the session's plan along the top, Pause, Skip and End"><br><sub>Focus session</sub></td>
     <td align="center"><img src="docs/screenshots/ai.png" width="400" alt="AI chat page with provider tabs, model picker and suggestions"><br><sub>AI chat</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/shelf.png" width="400" alt="Shelf page: three files parked on the island, two pictures and a text file, with Copy or Move and Clear"><br><sub>Shelf</sub></td>
+    <td align="center"><img src="docs/screenshots/system.png" width="400" alt="System page: CPU, memory and disk, the CPU load of the last minute, and the page dock with every page, extensions' too, fitting inside the island"><br><sub>System, and every page in the dock</sub></td>
+  </tr>
 </table>
 
 ### And more
