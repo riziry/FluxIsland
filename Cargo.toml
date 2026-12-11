@@ -1,6 +1,6 @@
 [package]
 name = "flux-island"
-version = "2.13.0"
+version = "3.0.0"
 edition = "2021"
 description = "Flux Island: a living island for the top of your Windows screen"
 license = "MIT"

@@ -7,6 +7,10 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-12
+
+The extensions release: pages, floating windows, games and tiles made by you or by others, installed from GitHub or a folder after you've seen what each one can do. Nothing you set up in 2.x changes: your settings, config file and data carry over, and every new knob starts out doing what the island did before.
+
 ### Added
 
 - **Extensions: your own pages, floating windows and games.** Make the island your own without touching its code, the way you would Hyprland, zsh or Neovim. See the [extensions guide](docs/extensions/README.md).
@@ -538,7 +542,8 @@ The first release.
 - **Wallpaper picker:** your local folder, plus Wallhaven, Konachan, Unsplash and Bing's images of the day, with Wallhaven filters and four fit modes.
 - **Also:** Caffeine, a dozen themes (or one from your wallpaper, or your own colours), the bundled Inter and JetBrainsMono Nerd Font, spring animations with adjustable speed, global hotkeys, a setup wizard that can install the app for your user (Start menu, *Start with Windows*, Apps & features), an uninstaller, and a hidden easter egg in Settings.
 
-[Unreleased]: https://github.com/riziry/FluxIsland/compare/v2.13.0...HEAD
+[Unreleased]: https://github.com/riziry/FluxIsland/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/riziry/FluxIsland/releases/tag/v3.0.0
 [2.13.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.13.0
 [2.12.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.12.0
 [2.11.0]: https://github.com/riziry/FluxIsland/releases/tag/v2.11.0

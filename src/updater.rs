@@ -1192,5 +1192,8 @@ mod tests {
         assert!(!is_newer("2.10.0", "2.10.0"));
         assert!(is_newer("2.10.1", "2.10.0"));
         assert!(is_newer("3.0.0", "2.10.0"));
+        // 3.0.0 reaching the last 2.x (a tag's `v` is gone before this: `parse_release`)
+        assert!(is_newer("3.0.0", "2.13.0"));
+        assert!(!is_newer("2.13.0", "3.0.0"));
     }
 }
