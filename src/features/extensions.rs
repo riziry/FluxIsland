@@ -7,8 +7,10 @@
 //! built again when that goes up: a file in its development folder changed). Which run, their
 //! settings and their windows' places are settings (`ext_load`, `plugin_settings`, `ext_floats`).
 
+use crate::extensions::install::Staged;
 use crate::extensions::manifest::{GameDecl, SettingDecl};
 use crate::extensions::registry::{self, file_url, Ext};
+use crate::extensions::review::Access;
 use crate::extensions::store;
 use crate::features::pages::{PageInfo, HOME_SHORTCUT_CATALOG};
 use crate::store::{AppSettings, ExtFloatState};
@@ -49,11 +51,17 @@ pub struct Extensions {
     busy: bool,
     /// what the last one said, and whether it went wrong
     note: (String, bool),
+    /// what that work is about: "github" or "folder"
+    origin: &'static str,
     /// debug mode: when each one's last error popped up (one error a frame mustn't flood the island)
     error_toasts: HashMap<String, std::time::Instant>,
     /// Settings is asked to open this one's page, on a tab ("settings", "details", "log"), and how
     /// many times (the same one again opens it again)
     show: (String, u32, String),
+    /// downloaded and read, waiting for you to trust it or not (Settings shows what it can do)
+    review: Option<Staged>,
+    /// installing this one, trusted on its review: (its id, turn it on once it's in)
+    after_review: Option<(String, bool)>,
 }
 
 /// Debug mode: one extension's errors pop up at most this often.
@@ -101,14 +109,17 @@ impl Extensions {
             updates: HashMap::new(),
             busy: false,
             note: (String::new(), false),
+            origin: "github",
             error_toasts: HashMap::new(),
             show: (String::new(), 0, String::new()),
+            review: None,
+            after_review: None,
         };
         e.rescan(s);
         e
     }
 
-    // ---- installs from GitHub (extensions::install; the network work happens on a worker) ----
+    // ---- installs from GitHub or a folder (extensions::install; the work happens on a worker) ----
 
     pub fn busy(&self) -> bool {
         self.busy
@@ -117,6 +128,12 @@ impl Extensions {
     pub fn set_busy(&mut self, busy: bool, note: &str) {
         self.busy = busy;
         self.note = (note.to_string(), false);
+    }
+
+    /// What the work under way (and its note) is about: "github" or "folder" (Settings says it
+    /// on that one's row).
+    pub fn set_origin(&mut self, origin: &'static str) {
+        self.origin = origin;
     }
 
     /// An install, update or check finished: what to say (and whether it went wrong).
@@ -134,9 +151,9 @@ impl Extensions {
         self.updates.remove(id);
     }
 
-    /// What `install` takes to fetch it again: "owner/repo[@branch][/path]".
+    /// What `install` takes to fetch it again: "owner/repo[@branch][/path]" (one from GitHub).
     pub fn source_target(&self, id: &str) -> Option<String> {
-        let src = self.found.iter().find(|e| e.id() == id)?.source.as_ref()?;
+        let src = self.found.iter().find(|e| e.id() == id)?.source.as_ref().filter(|s| s.is_github())?;
         let mut t = src.repo.clone();
         if !src.branch.is_empty() {
             t = format!("{}@{}", t, src.branch);
@@ -149,7 +166,41 @@ impl Extensions {
 
     /// The installed extensions from GitHub: (id, where they came from), to check for updates.
     pub fn sources(&self) -> Vec<(String, crate::extensions::install::Source)> {
-        self.found.iter().filter_map(|e| e.source.clone().map(|s| (e.id().to_string(), s))).collect()
+        self.found
+            .iter()
+            .filter_map(|e| e.source.clone().filter(|s| s.is_github()).map(|s| (e.id().to_string(), s)))
+            .collect()
+    }
+
+    /// One downloaded and read: Settings shows what it can do until you install it or not. Returns
+    /// the one that was waiting before, if any (its download is to be thrown away).
+    pub fn set_review(&mut self, st: Staged) -> Option<Staged> {
+        self.review.replace(st)
+    }
+
+    /// The one waiting for your answer, taken (to install it, or throw it away).
+    pub fn take_review(&mut self) -> Option<Staged> {
+        self.review.take()
+    }
+
+    /// The folder of the one waiting for your answer (to read its files).
+    pub fn review_dir(&self) -> Option<&Path> {
+        self.review.as_ref().map(|st| st.dir.as_path())
+    }
+
+    /// `id` is being installed because you trusted it on its review (`turn_on`: and asked for it
+    /// to be turned on once it's in).
+    pub fn set_after_review(&mut self, id: &str, turn_on: bool) {
+        self.after_review = Some((id.to_string(), turn_on));
+    }
+
+    /// An install finished (one runs at a time), `id` if it went in: whether it came from its
+    /// review, and if so whether to turn it on. Forgotten either way.
+    pub fn take_after_review(&mut self, id: &str) -> Option<bool> {
+        match self.after_review.take() {
+            Some((x, on)) if x == id => Some(on),
+            _ => None,
+        }
     }
 
     /// Turned on for the first time: from now on it's trusted (Settings asked before).
@@ -456,8 +507,14 @@ impl Extensions {
                 // installed from GitHub: from where, whether it was ever turned on, a newer version
                 "source": e.source.as_ref().map(|s| s.describe()).unwrap_or_default(),
                 "trusted": e.source.as_ref().map_or(true, |s| s.trusted),
+                // what a read of it found when it was installed (its details show it)
+                "access": e.source.as_ref().and_then(|s| s.access.as_ref()).map(|a| access_rows(a, &[])).unwrap_or_default(),
                 "update": self.updates.get(id).cloned().unwrap_or_default(),
-                "removable": !e.dev,
+                // installed: deleted; being written: taken off the list (its folder stays)
+                "removable": true,
+                // being written, in the extensions folder itself (Settings' Make one): off the
+                // list, it's found there under Installed
+                "inInstalled": e.dev && e.dir.starts_with(&self.installed_root),
                 "api": e.manifest.api,
                 // its helper program, if it has one (the controller adds `status`)
                 "helper": e.manifest.helper.as_ref().map(|h| json!({
@@ -531,7 +588,7 @@ impl Extensions {
             "floats": floats,
             "games": games,
             "folder": self.installed_root.to_string_lossy(),
-            "install": { "busy": self.busy, "note": self.note.0, "error": self.note.1 },
+            "install": { "busy": self.busy, "note": self.note.0, "error": self.note.1, "origin": self.origin },
             // extensions:debug (errors pop up, helpers' messages logged, reload buttons)
             "debug": s.ext_debug,
             // the switches: extensions at all, helper programs, GitHub, reload on save
@@ -541,8 +598,69 @@ impl Extensions {
             "watch": s.ext_watch,
             // Settings opens this one's details (`n` counts the asks)
             "show": { "id": self.show.0, "n": self.show.1, "tab": self.show.2 },
+            // one downloaded and read, waiting for you to trust it or not
+            "review": self.review.as_ref().map(review_row).unwrap_or(Value::Null),
         })
     }
+}
+
+/// What a read of an extension found, for Settings (`new`: the copy it replaces didn't have it).
+fn access_rows(a: &Access, new: &[String]) -> Vec<Value> {
+    a.items
+        .iter()
+        .map(|f| json!({ "key": f.key, "level": f.level, "title": f.title, "detail": f.detail, "at": f.at, "new": new.contains(&f.key) }))
+        .collect()
+}
+
+/// The one waiting for your answer, as Settings shows it: who it is, from where, and what it can do.
+fn review_row(st: &Staged) -> Value {
+    let m = &st.manifest;
+    let src = &st.src;
+    let (icon, icon_url) = if crate::extensions::manifest::icon_is_file(&m.icon) {
+        (String::new(), file_url(&st.dir.join(&m.icon)))
+    } else {
+        (if m.icon.is_empty() { "extension".to_string() } else { m.icon.clone() }, String::new())
+    };
+    // its code on GitHub, as it was fetched (a branch: at that commit; a folder: none)
+    let web = if !src.is_github() {
+        String::new()
+    } else if src.from == "branch" && !src.commit.is_empty() {
+        let mut u = format!("https://github.com/{}/tree/{}", src.repo, src.commit);
+        if !src.path.is_empty() {
+            u = format!("{}/{}", u, src.path);
+        }
+        u
+    } else {
+        format!("https://github.com/{}/releases/latest", src.repo)
+    };
+    json!({
+        "id": m.id,
+        "name": m.name,
+        "version": if src.version.is_empty() { m.version.clone() } else { src.version.clone() },
+        "author": m.author,
+        "description": m.description,
+        "source": src.describe(),
+        "from": src.from,
+        "commit": src.commit.chars().take(7).collect::<String>(),
+        "web": web,
+        "update": st.installed.is_some(),
+        "oldVersion": st.installed.as_ref().map(|s| s.version.clone()).unwrap_or_default(),
+        "level": st.access.level(),
+        "items": access_rows(&st.access, &st.new_findings()),
+        "files": st.access.files,
+        "read": st.access.read,
+        "lines": st.access.lines,
+        "adds": {
+            "page": m.page.is_some(),
+            "float": m.float.is_some(),
+            "games": m.games.len(),
+            "tiles": m.tiles.len(),
+            "helper": m.helper.is_some(),
+        },
+        "icon": icon,
+        "iconUrl": icon_url,
+        "folder": st.dir.to_string_lossy(),
+    })
 }
 
 /// A setting's row on its page in Settings → Extensions (a group's title: `kind: "group"`).
@@ -568,6 +686,16 @@ fn setting_row(d: &SettingDecl, value: Option<&Value>) -> Value {
         "showIf": d.show_if().map(|(k, v, eq)| json!({ "key": k, "value": v, "equal": eq })),
         "filter": d.filter,
     })
+}
+
+/// Takes a development folder out of `extensions:dev` (however it was written there: case, a
+/// slash at the end). True when it was there.
+pub fn forget_dev_folder(s: &mut AppSettings, dir: &Path) -> bool {
+    let norm = |p: &str| p.trim().trim_end_matches(['\\', '/']).replace('/', "\\").to_lowercase();
+    let want = norm(&dir.to_string_lossy());
+    let before = s.ext_dev.len();
+    s.ext_dev.retain(|d| norm(d) != want);
+    s.ext_dev.len() != before
 }
 
 /// Where a floating window was left (from its window's own report). Sizes are kept in range.
@@ -665,6 +793,16 @@ mod tests {
         assert!(x.page_infos(&s).is_empty());
         assert!(!x.set_store(&s, "snake", "best", Value::from(1)));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_folder_being_written_comes_off_the_list_however_it_was_written() {
+        let mut s = AppSettings::default();
+        s.ext_dev = vec![r"C:\Code\Comet\".into(), "c:/code/habits".into(), r"D:\other".into()];
+        assert!(forget_dev_folder(&mut s, Path::new(r"C:\code\comet")));
+        assert!(forget_dev_folder(&mut s, Path::new(r"C:\Code\Habits")));
+        assert!(!forget_dev_folder(&mut s, Path::new(r"C:\Code\Habits")));
+        assert_eq!(s.ext_dev, vec![r"D:\other".to_string()]);
     }
 
     #[test]

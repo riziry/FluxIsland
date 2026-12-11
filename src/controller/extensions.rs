@@ -3,8 +3,14 @@
 //! building an extension's QML again when its files change.
 
 use super::*;
+use crate::extensions::install::Staged;
 use crate::features::toasts::{ToastEvent, PRI_SYSTEM};
 use serde_json::Value;
+
+/// Throws a download that wasn't installed away, off the main thread (it may be big).
+pub(crate) fn discard_download(st: Staged) {
+    let _ = std::thread::Builder::new().name("ext-discard".into()).spawn(move || crate::extensions::install::discard(st));
+}
 
 /// A long line for an extension's log, cut.
 fn clip(s: &str) -> String {
@@ -122,22 +128,125 @@ impl AppController {
         false
     }
 
-    /// Installs (or updates) an extension from GitHub ("owner/repo[@branch][/folder]") on a
-    /// worker; Settings shows it's busy meanwhile. One at a time.
+    /// Gets an extension from GitHub ("owner/repo[@branch][/folder]") and reads it, on a worker,
+    /// installing nothing yet: then Settings shows what it can do and asks whether you trust it
+    /// (an update of one you trusted that can't do more goes straight in). One at a time.
     pub(crate) fn install_extension(&mut self, target: &str) {
         if self.exts.busy() || target.trim().is_empty() {
             return;
         }
+        self.exts.set_origin("github");
         if !self.github_allowed() {
             return;
         }
+        // one still waiting for an answer goes: this is the newer ask
+        if let Some(old) = self.exts.take_review() {
+            discard_download(old);
+        }
         let root = self.exts.installed_root().to_path_buf();
         let target = target.trim().to_string();
-        self.exts.set_busy(true, &format!("Getting {}…", target));
+        self.exts.set_busy(true, &format!("Getting {} and reading it…", target));
         self.push_extensions();
         let sink = self.sink.clone();
         let _ = std::thread::Builder::new().name("ext-install".into()).spawn(move || {
-            let res = crate::extensions::install::install(&root, &target);
+            let res = crate::extensions::install::fetch(&root, &target).map(Box::new);
+            sink.send(AppEvent::ExtensionFetched(res));
+        });
+    }
+
+    /// Imports an extension from a folder on your PC (none given: Windows' folder picker, over
+    /// Settings). Copied and read on a worker, then, as for one from GitHub, Settings shows what
+    /// it can do and asks. Needs no GitHub.
+    pub(crate) fn import_extension(&mut self, folder: &str) {
+        if self.exts.busy() {
+            return;
+        }
+        let folder = folder.trim().trim_matches('"').to_string();
+        let folder = if folder.is_empty() {
+            let owner = self.shell.shown_aux("settings").unwrap_or(self.shell.island_hwnd);
+            match crate::dragdrop::pick_path_dialog(owner, "", true, "Import an extension: pick its folder", "") {
+                Some(p) => p,
+                None => return,
+            }
+        } else {
+            folder
+        };
+        // one still waiting for an answer goes: this is the newer ask
+        if let Some(old) = self.exts.take_review() {
+            discard_download(old);
+        }
+        let root = self.exts.installed_root().to_path_buf();
+        self.exts.set_origin("folder");
+        self.exts.set_busy(true, &format!("Copying {} and reading it…", folder));
+        self.push_extensions();
+        let sink = self.sink.clone();
+        let _ = std::thread::Builder::new().name("ext-import".into()).spawn(move || {
+            let res = crate::extensions::install::import(&root, std::path::Path::new(&folder)).map(Box::new);
+            sink.send(AppEvent::ExtensionFetched(res));
+        });
+    }
+
+    /// Downloaded and read: Settings shows what it can do and waits for your answer (Settings
+    /// opens for it: it may have been closed meanwhile, or the ask came from a terminal).
+    pub(crate) fn extension_fetched(&mut self, res: Result<Staged, String>) {
+        match res {
+            Err(e) => {
+                crate::app_info::log_write(&format!("extension install: {}", e));
+                self.exts.done(e, true);
+                self.push_extensions();
+            }
+            // an update of one you trusted that can't do more than the copy you have
+            Ok(st) if !st.needs_review() => self.commit_extension(st, false),
+            Ok(st) => {
+                let note = if st.installed.is_some() {
+                    format!("{} can do more than the copy you have: look before you update", st.manifest.name)
+                } else {
+                    format!("Read {}: look at what it can do before you install it", st.manifest.name)
+                };
+                if let Some(old) = self.exts.set_review(st) {
+                    discard_download(old);
+                }
+                self.exts.done(note, false);
+                self.push_extensions();
+                self.open_settings(Some("extensions"));
+            }
+        }
+    }
+
+    /// Settings' answer to the one waiting: install it, trusted (`turn_on`: and turn it on once
+    /// it's in), or throw the download away.
+    pub(crate) fn answer_review(&mut self, install: bool, turn_on: bool) {
+        let Some(st) = self.exts.take_review() else { return };
+        if install {
+            self.exts.set_after_review(st.id(), turn_on && st.installed.is_none());
+            self.commit_extension(st, true);
+        } else {
+            let note = if st.installed.is_some() {
+                format!("{} stays as it was", st.manifest.name)
+            } else {
+                format!("{} wasn't installed", st.manifest.name)
+            };
+            discard_download(st);
+            self.exts.done(note, false);
+            self.push_extensions();
+        }
+    }
+
+    /// The folder of the one waiting for an answer, to read its files yourself.
+    pub(crate) fn open_review_folder(&self) {
+        if let Some(dir) = self.exts.review_dir() {
+            crate::launcher::shell_open(&dir.to_string_lossy());
+        }
+    }
+
+    /// Puts what was read in the extensions folder, on a worker (it may copy a lot).
+    fn commit_extension(&mut self, st: Staged, trusted: bool) {
+        let root = self.exts.installed_root().to_path_buf();
+        self.exts.set_busy(true, &format!("Installing {}…", st.manifest.name));
+        self.push_extensions();
+        let sink = self.sink.clone();
+        let _ = std::thread::Builder::new().name("ext-install".into()).spawn(move || {
+            let res = crate::extensions::install::commit(&root, st, trusted);
             sink.send(AppEvent::ExtensionInstalled(res));
         });
     }
@@ -146,11 +255,15 @@ impl AppController {
         match res {
             Ok((id, version, updated)) => {
                 self.exts.clear_update(&id);
+                // trusted on its review: turned on if you asked, and Settings goes to its page
+                let reviewed = self.exts.take_after_review(&id);
                 let v = if version.is_empty() { String::new() } else { format!(" {}", version) };
                 let note = if updated {
                     format!("Updated {} to{}", id, v)
+                } else if reviewed == Some(true) {
+                    format!("Installed {}{}, and turned it on", id, v)
                 } else {
-                    format!("Installed {}{}. It's off: turn it on below", id, v)
+                    format!("Installed {}{}. It's off: turn it on when you like", id, v)
                 };
                 // an update of one that runs: its new files are read, its helper starts over
                 if updated && self.exts.is_loaded(&self.store.s, &id) {
@@ -160,6 +273,14 @@ impl AppController {
                 }
                 self.exts.done(note.clone(), false);
                 self.extensions_changed(true);
+                if reviewed == Some(true) && self.exts.set_loaded(&mut self.store.s, &id, true) {
+                    self.helpers.forgive(&id);
+                    self.store.save_settings();
+                    self.extensions_changed(false);
+                }
+                if reviewed.is_some() {
+                    self.show_extension_page(&id, "settings");
+                }
                 let toast = ToastEvent::system("ext-install", PRI_SYSTEM, 5000)
                     .glyph("extension")
                     .accent(self.accent())
@@ -170,6 +291,7 @@ impl AppController {
             }
             Err(e) => {
                 crate::app_info::log_write(&format!("extension install: {}", e));
+                self.exts.take_after_review("");
                 self.exts.done(e, true);
                 self.push_extensions();
             }
@@ -178,7 +300,11 @@ impl AppController {
 
     /// Asks GitHub whether the extensions installed from it have newer versions (on a worker).
     pub(crate) fn check_extension_updates(&mut self) {
-        if self.exts.busy() || !self.github_allowed() {
+        if self.exts.busy() {
+            return;
+        }
+        self.exts.set_origin("github");
+        if !self.github_allowed() {
             return;
         }
         let sources = self.exts.sources();
@@ -222,6 +348,11 @@ impl AppController {
     /// deleted. Its data stays (extension-data\<id>.json), for if it comes back. One in a
     /// development folder isn't removed (that folder is yours).
     pub(crate) fn remove_extension(&mut self, id: &str) {
+        // one being written: off the list, its folder untouched (it's yours)
+        if let Some(e) = self.exts.found().iter().find(|e| e.id() == id && e.dev).cloned() {
+            self.forget_dev_extension(&e);
+            return;
+        }
         let Some(e) = self.exts.found().iter().find(|e| e.id() == id && !e.dev).cloned() else { return };
         self.stop_helper(id);
         self.exts.set_loaded(&mut self.store.s, id, false);
@@ -233,6 +364,29 @@ impl AppController {
             Err(err) => self.exts.done(err, true),
         }
         self.exts.clear_update(id);
+        self.extensions_changed(true);
+    }
+
+    /// Takes one being written off the list: turned off, its helper and window closed, its folder
+    /// out of `extensions:dev` (so no longer watched). Nothing in the folder is touched, and its
+    /// settings and data stay, for if you add the folder again. One made in the extensions folder
+    /// (Settings' *Make one*) is then found there, under Installed.
+    fn forget_dev_extension(&mut self, e: &crate::extensions::registry::Ext) {
+        let id = e.id().to_string();
+        self.stop_helper(&id);
+        self.exts.set_loaded(&mut self.store.s, &id, false);
+        crate::features::extensions::forget_dev_folder(&mut self.store.s, &e.dir);
+        self.store.save_settings();
+        let inside = e.dir.starts_with(self.exts.installed_root());
+        self.exts.done(
+            if inside {
+                format!("Took {} off the list of ones being written: it's in your extensions folder, so it's under Installed now", e.manifest.name)
+            } else {
+                format!("Took {} off the list (its folder stays as it is: {})", e.manifest.name, e.dir.display())
+            },
+            false,
+        );
+        crate::qt::ext_log(&id, "log", "taken off the list of extensions being written");
         self.extensions_changed(true);
     }
 

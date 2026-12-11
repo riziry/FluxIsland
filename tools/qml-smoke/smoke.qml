@@ -130,6 +130,36 @@ Item {
         add(function() { patch("games", { activeGame: "" }) })
         // Comet (a game with no page): a key starts it and moves the ship, rocks come, a hit on the
         // last life ends the round, restart starts over
+        // the page dock with every page (the island's and the extensions'): never wider than the
+        // island; the page you're on in view, at the far end and back at the start
+        var dockOf = function() { return find(app.islandWindow.contentItem, function(it) { return it.maxTrack !== undefined && it.cellAt !== undefined }) }
+        var dockCheck = function(where) {
+            var d = dockOf()
+            if (!d) return false
+            if (d.trackItem.width > d.width - 20) console.error("SMOKE FAIL: the page dock is " + d.trackItem.width + " wide in a " + d.width + " island (" + d.pages.length + " pages)")
+            if (d.cellW < d.minCell || d.cellW > d.fullCell) console.error("SMOKE FAIL: the dock's tabs are " + d.cellW + " wide")
+            var c = d.cellAt(d.activeIndex)
+            var p = c.mapToItem(d.viewItem, 0, 0)
+            if (p.x < -1 || p.x + d.activeCell > d.viewItem.width + 1)
+                console.error("SMOKE FAIL: the page you're on (" + where + ") is out of the dock's view (x " + p.x + " of " + d.viewItem.width + ")")
+        }
+        add(function() {
+            say("page dock")
+            var pages = Backend.islandOpen.pages || []
+            if (pages.length <= 12) console.error("SMOKE FAIL: only " + pages.length + " pages: the dock's cap isn't tested")
+            Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: pages[pages.length - 1].key })
+        })
+        add(function() {})
+        add(function() {})
+        add(function() { return dockCheck("the last page") })
+        add(function() { Backend.island = Object.assign({}, Backend.islandOpen, { currentPage: "home" }) })
+        add(function() {})
+        add(function() {})
+        add(function() {
+            if (dockCheck("home") === false) return false
+            var d = dockOf()
+            if (d.viewItem.contentX > 1) console.error("SMOKE FAIL: back on Home the dock stays scrolled (" + d.viewItem.contentX + ")")
+        })
         // the game cards: more than four scroll sideways in a clipped row; a card under the
         // pointer (raised 2.5 px) and its border stay inside it
         add(function() {
@@ -317,7 +347,18 @@ Item {
             if (!sec) return false
             sec.tab = 1
         })
-        add(function() { extSec().tab = 2 })
+        add(function() {
+            // Get more: from GitHub, and from a folder (its own row, its own note)
+            var imp = find(extSec(), function(it) { return it.text === "Import…" && it.glyph === "folder" })
+            if (!imp || !imp.visible) console.error("SMOKE FAIL: Get more has no Import button")
+            patch("extensions", { install: { busy: false, note: "there's no extension.json in it", error: true, origin: "folder" } })
+        })
+        add(function() {
+            var sec = extSec()
+            if (sec.folderNote === "" || sec.githubNote !== "") console.error("SMOKE FAIL: an import's note isn't on the folder's row only")
+            patch("extensions", { install: { busy: false, note: "", error: false, origin: "github" } })
+            sec.tab = 2
+        })
         add(function() {
             say("extension page")
             var sec = extSec()
@@ -420,6 +461,82 @@ Item {
             var row = find(w.contentItem, function(it) { return it.hasSettings !== undefined && it.e && it.e.id === "my-extension" })
             if (!row || !row.hit) console.error("SMOKE FAIL: searching a setting's name doesn't mark its extension")
             w.searchQuery = ""
+        })
+        // one from GitHub, downloaded and read, waiting for an answer: the section shows what it
+        // can do instead of the list; an update marks what's new; Esc is "don't install"; an
+        // installed one's details show what its read found
+        var review = {
+            id: "cups", name: "Cups", version: "1.2.0", author: "someone", description: "Counts your cups of tea.",
+            source: "github.com/someone/flux-cups", from: "branch", commit: "abc1234",
+            web: "https://github.com/someone/flux-cups/tree/abc1234", update: false, oldVersion: "", level: "high",
+            files: 5, read: 3, lines: 210, adds: { page: true, float: false, games: 0, tiles: 1, helper: true },
+            icon: "extension", iconUrl: "", folder: "C:/tmp/cups",
+            items: [
+                { key: "helper", level: "high", title: "Runs a program on your PC", detail: "`node helper.js`", at: ["extension.json"], "new": true },
+                { key: "network", level: "medium", title: "Uses the internet", detail: "Addresses in its code: api.example.com.", at: ["helper.js:12"], "new": false },
+                { key: "adds", level: "low", title: "Adds to the island", detail: "A page and a Home tile.", at: [], "new": false }
+            ]
+        }
+        var reviewPage = function() { return find(app.settingsLoader.item.contentItem, function(it) { return it.turnOn !== undefined && it.newCount !== undefined }) }
+        add(function() { say("extension review"); patch("extensions", { review: review }) })
+        add(function() {
+            var rv = reviewPage()
+            if (!rv) return false
+            var acc = find(rv, function(it) { return it.markNew !== undefined && it.glyphs !== undefined })
+            if (!acc || acc.items.length !== 3) console.error("SMOKE FAIL: the review lists " + (acc ? acc.items.length : "no") + " findings, not 3")
+            if (!extSec().reviewing || extSec().listing) console.error("SMOKE FAIL: the list still shows beside the review")
+            patch("extensions", { review: Object.assign({}, review, { update: true, oldVersion: "1.1.0" }) })
+        })
+        add(function() {
+            var rv = reviewPage()
+            if (!rv || !rv.update || rv.newCount !== 1) console.error("SMOKE FAIL: the update's review doesn't mark what's new")
+            // one imported from a folder: no GitHub to show
+            patch("extensions", { review: Object.assign({}, review, { from: "folder", source: "the folder C:/Users/me/cups", commit: "", web: "" }) })
+        })
+        add(function() {
+            var rv = reviewPage()
+            var gh = rv ? find(rv, function(it) { return it.text === "On GitHub" }) : null
+            if (!rv || !gh || gh.visible) console.error("SMOKE FAIL: a folder's review offers GitHub")
+            if (!app.settingsLoader.item.sectionGoBack()) console.error("SMOKE FAIL: Esc didn't answer the review")
+            patch("extensions", { review: null })
+        })
+        add(function() {
+            if (extSec().reviewing || !extSec().listing) console.error("SMOKE FAIL: the list didn't come back after the review")
+            var x = Object.assign({}, Backend.extensions)
+            x.list = x.list.map(function(e) {
+                return e.id !== "hello-page" ? e : Object.assign({}, e, { access: [
+                    { key: "network", level: "medium", title: "Uses the internet", detail: "Addresses in its code: api.example.com.", at: ["Page.qml:3"], "new": false }
+                ] })
+            })
+            Backend.extensions = x
+            extSec().open("hello-page", "details")
+        })
+        add(function() {
+            var pg = extPage("hello-page")
+            if (!pg) return false
+            var acc = find(pg, function(it) { return it.markNew !== undefined && it.glyphs !== undefined })
+            if (!acc) return false
+            if (acc.items.length !== 1 || !acc.visible) console.error("SMOKE FAIL: an installed one's details don't show what its read found")
+            extSec().goBack()
+            // one being written: its page takes it off the list (asked first), its folder kept
+            var x = Object.assign({}, Backend.extensions)
+            x.list = x.list.map(function(e) { return e.id !== "comet" ? e : Object.assign({}, e, { dev: true, source: "", inInstalled: false }) })
+            Backend.extensions = x
+            extSec().open("comet", "details")
+        })
+        add(function() {
+            var pg = extPage("comet")
+            if (!pg) return false
+            var off = find(pg, function(it) { return it.text === "Remove from the list" })
+            if (!off || !off.visible) { console.error("SMOKE FAIL: a page of one being written can't take it off the list"); return }
+            off.clicked()
+        })
+        add(function() {
+            var pg = extPage("comet")
+            var ask = pg ? find(pg, function(it) { return it.title !== undefined && it.title === "Take Comet off the list?" }) : null
+            if (!ask || !ask.visible || ask.desc.indexOf("Nothing in that folder is touched") < 0) console.error("SMOKE FAIL: taking one being written off the list doesn't ask, or doesn't say its folder stays")
+            pg.removing = false
+            extSec().goBack()
         })
         add(function() { patch("windows", { settingsOpen: false }) })
         // let go (as two minutes after closing does); then a search asked for while there's no

@@ -30,11 +30,22 @@ Every knob and its default: [Loading and performance](performance.md).
 An extension runs as part of the island, like a plugin in Neovim or zsh: it can do whatever the
 island can, and its helper program runs with the user's rights. There's no sandbox. So:
 
-- An extension is **off until the user turns it on**, and one from GitHub asks before its first
-  time.
-- Install and turn on only extensions whose source you trust, the way you would a script.
+- **Nothing from GitHub goes in unread.** Before an install, the island reads the extension's
+  manifest and code and shows the user what it can do, each with where it was seen
+  (`helper.js:12`): a helper program, other programs it starts, Windows' settings, what you type or
+  see, files it changes or reads, the internet (with the addresses in its code), the clipboard,
+  links it opens, `Backend` used directly, code that's hard to read (eval, encoded text, minified
+  lines), compiled programs and bundled packages it couldn't read, and what it adds to the island.
+  The user installs it only by saying they trust it. An update that can do more than the copy
+  they have shows what's new and asks again.
+- That read is a quick look at the text, not a sandbox: code can hide what it does. Install only
+  extensions whose source you trust, the way you would a script.
+- An installed extension is **off until the user turns it on** (or asks for it to be turned on
+  when they install it).
 - As an author: do what your README says and nothing else. Don't send data anywhere the user
-  didn't ask for. Ask before deleting anything.
+  didn't ask for. Ask before deleting anything. Keep your code readable (no encoded or minified
+  code), and say in your README why you need anything the read finds outside the island: users
+  see it before they install.
 
 ## What's API, and what isn't
 

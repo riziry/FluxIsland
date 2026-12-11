@@ -19,6 +19,33 @@ Item {
         return 0
     }
 
+    // ---- its width: never past the island ----
+    // The track is at most this wide. With more pages than fit (extensions add theirs), the closed
+    // tabs first draw closer (30 → 24 px each); past that the row scrolls inside the track, the
+    // page you're on kept in view and the ends fading where there's more.
+    readonly property real maxTrack: Math.max(120, width - 24)
+    readonly property real cellGap: 2
+    readonly property real fullCell: 30
+    readonly property real minCell: 24
+    TextMetrics {
+        id: activeMetrics
+        font.family: Backend.theme.fontFamily || "Segoe UI"
+        font.pixelSize: 11
+        font.weight: Font.DemiBold
+        text: (dock.pages[dock.activeIndex] || ({})).label || ""
+    }
+    readonly property real activeCell: 27 + Math.ceil(activeMetrics.advanceWidth) + 9
+    // (for the QML smoke test: the track, the scrolling row, a tab)
+    readonly property Item trackItem: track
+    readonly property Item viewItem: rowView
+    function cellAt(i) { return pagesRepeater.itemAt(i) }
+    readonly property real cellW: {
+        var n = pages.length
+        if (n <= 1) return fullCell
+        var room = (maxTrack - 8 - activeCell - (n - 1) * cellGap) / (n - 1)
+        return Math.max(minCell, Math.min(fullCell, Math.floor(room)))
+    }
+
     WheelHandler {
         property double lastWheelMs: 0
         onWheel: function(event) {
@@ -75,7 +102,7 @@ Item {
         Rectangle {
             id: track
             height: 30
-            width: itemsRow.implicitWidth + 8
+            width: Math.min(dock.maxTrack, itemsRow.implicitWidth + 8)
             radius: 15
             color: "#10ffffff"
             border.width: 1
@@ -94,6 +121,21 @@ Item {
             // (It used to have Behaviors on x/width bound to the tab's geometry: the tab widens every
             // frame, each change restarted the Behavior from zero, and the pill stood still until the
             // tab was done, then set off late, so a long label like "Notifications" sat outside it.)
+            // the tabs (and the pill under the one you're on): scrolled sideways inside the track when
+            // there are more than fit (see maxTrack)
+            Flickable {
+                id: rowView
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                clip: overflow
+                contentWidth: itemsRow.implicitWidth
+                contentHeight: height
+                readonly property bool overflow: itemsRow.implicitWidth > width + 0.5
+                interactive: overflow
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+
             Rectangle {
                 id: slidingPill
                 readonly property Item activeItem: (dock.activeIndex >= 0 && dock.activeIndex < pagesRepeater.count)
@@ -164,8 +206,9 @@ Item {
 
             Row {
                 id: itemsRow
-                anchors.centerIn: parent
-                spacing: 2
+                x: 0
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: dock.cellGap
 
                 Repeater {
                     id: pagesRepeater
@@ -185,7 +228,7 @@ Item {
                         height: 24
                         // the icon keeps its place (where it sits in a closed tab) and the label
                         // follows it, so a tab opens from its icon outwards
-                        width: isActive ? (27 + Math.ceil(tabLabel.implicitWidth) + 9) : 30
+                        width: isActive ? (27 + Math.ceil(tabLabel.implicitWidth) + 9) : dock.cellW
                         anchors.verticalCenter: parent.verticalCenter
 
                         Behavior on width { enabled: dock.visible; NumberAnimation { duration: Motion.slow; easing.type: Motion.settle } }
@@ -214,7 +257,9 @@ Item {
 
                                 FluentIcon {
                                     id: tabIcon
-                                    x: 9
+                                    // (centred in a closed tab that drew closer; where the label starts from in an open one)
+                                    x: cell.isActive ? 9 : Math.min(9, Math.round((dock.cellW - 13) / 2))
+                                    Behavior on x { enabled: dock.visible; NumberAnimation { duration: Motion.slow; easing.type: Motion.settle } }
                                     // unread (the notification center): a dot on the icon
                                     Rectangle {
                                         visible: (cell.pg.badge || 0) > 0
@@ -299,6 +344,59 @@ Item {
                                 Backend.dispatch("page:go", cell.pg.key)
                             }
                         }
+                    }
+                }
+            }
+
+                // Keeps the page you're on in view: where its tab will be once it has opened (the
+                // tabs before it closed), centred when it can be. Snaps while the dock is hidden;
+                // waits while you drag the row yourself.
+                function follow() {
+                    if (!overflow) { followAnim.stop(); contentX = 0; return }
+                    if (dragging || flicking) return
+                    var n = dock.pages.length
+                    var full = dock.activeCell + (n - 1) * (dock.cellW + dock.cellGap)
+                    var at = dock.activeIndex * (dock.cellW + dock.cellGap)
+                    var want = Math.max(0, Math.min(full - width, at + dock.activeCell / 2 - width / 2))
+                    followAnim.stop()
+                    if (!dock.visible || !Motion.enabled("pages")) { contentX = want; return }
+                    followAnim.to = want
+                    followAnim.duration = Motion.dur("pages", 300, 120)
+                    followAnim.start()
+                }
+                NumberAnimation { id: followAnim; target: rowView; property: "contentX"; easing.type: Motion.settle }
+                onOverflowChanged: follow()
+                onWidthChanged: follow()
+                Component.onCompleted: follow()
+                Connections {
+                    target: dock
+                    function onActiveIndexChanged() { rowView.follow() }
+                    function onCellWChanged() { rowView.follow() }
+                    function onVisibleChanged() { rowView.follow() }
+                }
+            }
+
+            // more tabs that way: the row fades into the track's ends
+            Repeater {
+                model: 2
+                Rectangle {
+                    id: fade
+                    required property int index
+                    readonly property bool atRight: index === 1
+                    readonly property color base: Backend.theme.island || "#000000"
+                    visible: rowView.overflow
+                    x: atRight ? parent.width - width - 1 : 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18
+                    height: parent.height - 2
+                    radius: height / 2
+                    opacity: atRight ? (rowView.contentX < rowView.contentWidth - rowView.width - 1 ? 1 : 0)
+                                   : (rowView.contentX > 1 ? 1 : 0)
+                    Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: fade.atRight ? Qt.rgba(fade.base.r, fade.base.g, fade.base.b, 0) : fade.base }
+                        GradientStop { position: 1.0; color: fade.atRight ? fade.base : Qt.rgba(fade.base.r, fade.base.g, fade.base.b, 0) }
                     }
                 }
             }

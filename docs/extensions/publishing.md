@@ -61,10 +61,29 @@ Settings → Extensions → **Get more** → **Install one**, or a terminal:
 FluxIsland.exe --ext install you/flux-cups
 ```
 
-What arrives is checked (its size and, when GitHub gives one, its SHA-256), checked like any
-extension, put in the extensions folder **turned off**, and remembered with where it came from.
-The first time they turn it on, Settings asks: *it runs as part of the island; turn it on only if
-you trust where it came from.*
+What arrives is checked (its size and, when GitHub gives one, its SHA-256) and checked like any
+extension, then **read before anything is installed**: Settings shows them what your extension
+can do, from its `extension.json` (a helper program, its settings that ask for a folder, what it
+adds) and from its code (the internet and the addresses in it, files it reads or changes, programs
+it starts, Windows' settings, the clipboard, `Backend` used directly, code that's hard to read,
+compiled files and bundled packages it couldn't read), each with the file and line where it was
+seen. They can open its files to read them, then **Trust and install** or not. Only then does it
+go in the extensions folder, remembered with where it came from and what the read found.
+
+`--ext install` prints the same read and installs only with `--trust`.
+
+So: keep your code readable (no encoded or minified code; a bundled `node_modules` is listed as
+code that wasn't read), and say in your README why you need what the read will find. To see what
+users will see, run `FluxIsland.exe --ext import <your folder>` (or, once you've pushed,
+`--ext install you/flux-cups`) yourself: without `--trust` it prints the read and installs
+nothing.
+
+## Without GitHub
+
+An extension is a folder, so you can also hand it over as one (or as a zip they unpack). They
+pick it in Settings → Extensions → Get more → **Import…** (or run `FluxIsland.exe --ext import
+<folder>`): it's copied and read the same way, and goes in only once they trust it. Importing the
+same folder again updates it; *Check now* doesn't look for updates of imported ones.
 
 ## Updates
 

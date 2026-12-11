@@ -238,8 +238,9 @@ release with the zip. Anyone can now install it:
 FluxIsland.exe --ext install you/flux-cups
 ```
 
-or type `you/flux-cups` in Settings → Extensions → **Get more**. It arrives turned off. Each later
-release (`v1.1.0` …) shows up for them as an update. See [Publishing](publishing.md).
+or type `you/flux-cups` in Settings → Extensions → **Get more**. Before it's installed they see
+what a read of its files found it can do, and install it if they trust it. Each later release
+(`v1.1.0` …) shows up for them as an update. See [Publishing](publishing.md).
 
 ## Where next
 

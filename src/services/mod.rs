@@ -74,6 +74,8 @@ pub enum AppEvent {
     ExtHelperStderr { id: String, line: String },
     /// An extension's helper program stopped (its output ended).
     ExtHelperExited { id: String, gen: u64 },
+    /// An extension from GitHub was downloaded and read, nothing installed yet (or what went wrong).
+    ExtensionFetched(Result<Box<crate::extensions::install::Staged>, String>),
     /// An install / update from GitHub finished: (id, version, it was an update), or what went wrong.
     ExtensionInstalled(Result<(String, String, bool), String>),
     /// The check for extensions' updates finished: id → the newer version; what couldn't be checked.

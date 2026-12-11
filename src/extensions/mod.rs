@@ -13,12 +13,14 @@
 //! | cli.rs      | `--ext new / sdk / install / update / remove / list / path` from a terminal |
 //! | helper.rs   | an extension's helper program (any language, JSON lines over stdin/stdout)  |
 //! | install.rs  | install / update / remove from GitHub (a release's zip, or a branch)        |
+//! | review.rs   | reading one before it's trusted: what its files show it can do              |
 
 pub mod cli;
 pub mod helper;
 pub mod install;
 pub mod manifest;
 pub mod registry;
+pub mod review;
 pub mod scaffold;
 pub mod sdk;
 pub mod store;

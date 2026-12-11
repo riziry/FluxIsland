@@ -4,7 +4,8 @@ import "../components"
 
 // One extension's Details or Log tab on its page in Settings → Extensions (ExtensionPage.qml,
 // built when the tab is opened). Details (`part: "details"`): where it is and where it came from,
-// its helper, its loading, what it keeps, its helper's state. Log (`part: "log"`): its QML's
+// its helper, its loading, what it can do (one from GitHub: what a read of it found when it was
+// installed, ExtensionAccess.qml), what it keeps, its helper's state. Log (`part: "log"`): its QML's
 // errors and console.log, ext.log, its helper's output (docs/extensions/debugging.md). `e` is
 // its row of the Extensions slice's `list`.
 ColumnLayout {
@@ -113,6 +114,33 @@ ColumnLayout {
                     font.pixelSize: 11
                 }
             }
+        }
+    }
+
+    // ---- what a read of it found when it was installed (one from GitHub) ----
+    readonly property var access: e.access || []
+    Text {
+        visible: det.details && det.access.length > 0
+        Layout.topMargin: 6
+        text: "WHAT IT CAN DO  (read when it was installed)"
+        color: Backend.theme.text3 || "#66f5f5f7"
+        font.family: Backend.theme.fontFamily || "Segoe UI"
+        font.pixelSize: 10
+        font.weight: Font.Bold
+    }
+    Rectangle {
+        visible: det.details && det.access.length > 0
+        Layout.fillWidth: true
+        implicitHeight: accessList.implicitHeight + 8
+        radius: 10
+        color: Backend.theme.surface || "#121214"
+        ExtensionAccess {
+            id: accessList
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: 4
+            items: det.access
         }
     }
 

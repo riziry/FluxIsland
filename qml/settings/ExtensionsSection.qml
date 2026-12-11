@@ -8,6 +8,8 @@ import "../components"
 // reload on save, debug mode. A row opens that extension's own page (ExtensionPage.qml, by file):
 // its settings (its own page, or one built from its extension.json), its details and its log.
 // While Settings searches, the three tabs show one under the other. docs/extensions/ is the guide.
+// One from GitHub is downloaded and read before it's installed: while it waits for your answer
+// the section shows what it can do instead (ExtensionReview.qml, by file).
 // `win` is the Settings window (its settings slice `s`, `setField`, …); the list itself is the
 // Extensions slice.
 ColumnLayout {
@@ -17,7 +19,7 @@ ColumnLayout {
     readonly property var s: win.s
     readonly property var ext: Backend.extensions || ({})
     readonly property var list: ext.list || []
-    readonly property bool shown: win.showSec("extensions", "extensions extension plugin plugins add-on addon mod mods custom page pages floating window game games tile tiles settings preferences prefs developer develop dev new starter folder reload trust debug log logs errors guide sdk editor github install update")
+    readonly property bool shown: win.showSec("extensions", "extensions extension plugin plugins add-on addon mod mods custom page pages floating window game games tile tiles settings preferences prefs developer develop dev new starter folder reload trust review access permissions safe safety debug log logs errors guide sdk editor github install import local update")
     visible: shown
     Layout.fillWidth: true
     spacing: 14
@@ -34,7 +36,18 @@ ColumnLayout {
         for (var i = 0; i < list.length; ++i) if (list[i].id === openId) return list[i]
         return null
     }
-    readonly property bool paging: extOn && !searching && openEntry !== null
+    // one from GitHub, downloaded and read, waiting for you to trust it or not
+    readonly property var review: ext.review || null
+    readonly property bool reviewing: extOn && !searching && review !== null && (review.id || "") !== ""
+    readonly property bool paging: extOn && !searching && !reviewing && openEntry !== null
+    // (the list and its tabs: neither an extension's page nor a review)
+    readonly property bool listing: !paging && !reviewing
+    onReviewingChanged: {
+        if (!reviewing) return
+        openId = ""
+        win.startCascade()
+        Qt.callLater(function() { sec.win.revealItem(sec) })
+    }
 
     function open(id, tab) {
         openTab = tab || "settings"
@@ -42,8 +55,13 @@ ColumnLayout {
         win.startCascade()
         Qt.callLater(function() { sec.win.revealItem(sec) })
     }
-    // the back arrow, and Esc (the Settings window asks the open section first)
+    // the back arrow, and Esc (the Settings window asks the open section first). On a review:
+    // don't install it (an update: keep the copy you have)
     function goBack() {
+        if (reviewing) {
+            Backend.dispatch("extensions:discard")
+            return true
+        }
         if (!paging) return false
         openId = ""
         win.startCascade()
@@ -91,9 +109,13 @@ ColumnLayout {
     readonly property var developing: list.filter(function(e) { return e.dev === true })
     readonly property int onCount: list.filter(function(e) { return e.loaded === true }).length
 
-    // an install from GitHub on its way, and what the last one said
+    // an install from GitHub (or an import from a folder) on its way, and what the last one said
     readonly property var install: ext.install || ({})
     readonly property bool installing: install.busy === true
+    // whose note it is: the GitHub row's, or the folder row's
+    readonly property bool fromFolder: install.origin === "folder"
+    readonly property string githubNote: fromFolder ? "" : (install.note || "")
+    readonly property string folderNote: fromFolder ? (install.note || "") : ""
     property string target: ""
     // a new one's name and kind
     property string newId: ""
@@ -103,14 +125,14 @@ ColumnLayout {
     readonly property string guideUrl: "https://github.com/" + (s.repo || "riziry/FluxIsland") + "/blob/main/docs/extensions/README.md"
 
     SettingsHeader {
-        visible: !sec.paging
+        visible: sec.listing
         title: "Extensions"
         subtitle: "Pages, floating windows, games and tiles made by you or others, each with its own settings."
     }
 
     // ---- the one switch (config `extensions { enabled, helpers }`) ----
     SettingCard {
-        visible: !sec.paging
+        visible: sec.listing
         SettingRow {
             title: "Use extensions"
             desc: sec.extOn
@@ -135,7 +157,7 @@ ColumnLayout {
 
     // ---- the tabs ----
     RowLayout {
-        visible: sec.extOn && !sec.paging && !sec.searching
+        visible: sec.extOn && sec.listing && !sec.searching
         Layout.fillWidth: true
         Layout.topMargin: 4
         spacing: 10
@@ -168,7 +190,7 @@ ColumnLayout {
 
     // ==== Installed ====
     ColumnLayout {
-        visible: sec.extOn && !sec.paging && (sec.searching || sec.tab === 0)
+        visible: sec.extOn && sec.listing && (sec.searching || sec.tab === 0)
         Layout.fillWidth: true
         spacing: 14
 
@@ -203,7 +225,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
-                    text: "Get one from GitHub, or make your own: the starter works as it is, and the guide walks you through changing it."
+                    text: "Get one from GitHub, import one from a folder, or make your own: the starter works as it is, and the guide walks you through changing it."
                     color: Backend.theme.text2 || "#99f5f5f7"
                     font.family: Backend.theme.fontFamily || "Segoe UI"
                     font.pixelSize: 12
@@ -218,6 +240,12 @@ ColumnLayout {
                         glyph: "download"
                         primary: true
                         onClicked: { sec.tab = 1; sec.win.startCascade() }
+                    }
+                    PillButton {
+                        text: "Import one"
+                        glyph: "folder"
+                        enabled: !sec.installing
+                        onClicked: Backend.dispatch("extensions:import", "")
                     }
                     PillButton {
                         text: "Make one"
@@ -244,7 +272,7 @@ ColumnLayout {
         SettingCard {
             visible: sec.developing.length > 0
             header: "BEING WRITTEN"
-            desc: "From your own folders (extensions:dev): each reloads as you save its files."
+            desc: "From your own folders (extensions:dev): each reloads as you save its files. Its page takes it off this list (your files stay)."
             Repeater {
                 model: sec.developing.length
                 delegate: ExtensionRow {
@@ -258,7 +286,7 @@ ColumnLayout {
 
     // ==== Get more ====
     ColumnLayout {
-        visible: sec.extOn && !sec.paging && (sec.searching || sec.tab === 1)
+        visible: sec.extOn && sec.listing && (sec.searching || sec.tab === 1)
         Layout.fillWidth: true
         spacing: 14
 
@@ -275,10 +303,10 @@ ColumnLayout {
             SettingRow {
                 available: sec.githubOn
                 title: "Install one"
-                desc: (sec.install.note || "") !== ""
-                    ? sec.install.note
-                    : "A repository (owner/repo), a branch of it (owner/repo@branch), or a folder in it (owner/repo/extensions/snake). It's checked, and arrives turned off."
-                descError: sec.install.error === true
+                desc: sec.githubNote !== ""
+                    ? sec.githubNote
+                    : "A repository (owner/repo), a branch of it (owner/repo@branch), or a folder in it (owner/repo/extensions/snake). It's downloaded and read first: you see what it can do, then decide."
+                descError: sec.githubNote !== "" && sec.install.error === true
             }
             // (under its row: the box gets the card's width)
             RowLayout {
@@ -297,10 +325,10 @@ ColumnLayout {
                     onCommitted: function(t) { sec.target = t.trim() }
                 }
                 PillButton {
-                    text: sec.installing ? "Working…" : "Install"
+                    text: sec.installing && !sec.fromFolder ? "Working…" : "Install…"
                     glyph: "download"
                     primary: true
-                    busy: sec.installing
+                    busy: sec.installing && !sec.fromFolder
                     enabled: sec.target.length > 0 && !sec.installing && sec.githubOn
                     onClicked: Backend.dispatch("extensions:install", { target: sec.target })
                 }
@@ -308,7 +336,7 @@ ColumnLayout {
             SettingRow {
                 available: sec.githubOn
                 title: "Updates"
-                desc: "Asks GitHub whether the ones installed from it have newer versions. Each one with an update says so in its row."
+                desc: "Asks GitHub whether the ones installed from it have newer versions. Each one with an update says so in its row. An update that can do more than the copy you have shows what's new, and asks."
                 PillButton {
                     text: "Check now"
                     glyph: "refresh"
@@ -318,17 +346,34 @@ ColumnLayout {
             }
         }
         SettingCard {
+            header: "FROM A FOLDER"
+            SettingRow {
+                title: "Import one"
+                desc: sec.folderNote !== ""
+                    ? sec.folderNote
+                    : "An extension's folder on your PC (the one with its extension.json, or a folder holding one), from a friend, a zip you unpacked, or one you wrote. It's copied and read first: you see what it can do, then decide. Importing the same folder again updates it."
+                descError: sec.folderNote !== "" && sec.install.error === true
+                PillButton {
+                    text: sec.installing && sec.fromFolder ? "Working…" : "Import…"
+                    glyph: "folder"
+                    busy: sec.installing && sec.fromFolder
+                    enabled: !sec.installing
+                    onClicked: Backend.dispatch("extensions:import", "")
+                }
+            }
+        }
+        SettingCard {
             header: "BEFORE YOU INSTALL ONE"
             SettingRow {
                 title: "Trust"
-                desc: "An extension can do what the island can: read your files, run programs. Install the ones whose code or author you trust. Settings asks once more the first time you turn one on."
+                desc: "An extension runs as part of the island and can do what it can: read your files, run programs. Before one goes in, Settings reads its files and shows what it can do (the internet, your files, programs it starts, Windows' settings…), with where each was seen. Install the ones you trust, from authors you trust."
             }
         }
     }
 
     // ==== Develop ====
     ColumnLayout {
-        visible: sec.extOn && !sec.paging && (sec.searching || sec.tab === 2)
+        visible: sec.extOn && sec.listing && (sec.searching || sec.tab === 2)
         Layout.fillWidth: true
         spacing: 14
 
@@ -414,6 +459,19 @@ ColumnLayout {
                     onToggled: function(v) { sec.win.setField("ExtDebug", v) }
                 }
             }
+        }
+    }
+
+    // ==== one from GitHub, read, waiting for your answer ====
+    Loader {
+        id: reviewLd
+        Layout.fillWidth: true
+        active: sec.reviewing
+        visible: active
+        source: active ? "ExtensionReview.qml" : ""
+        onLoaded: {
+            item.host = sec
+            item.r = Qt.binding(function() { return sec.review || ({}) })
         }
     }
 

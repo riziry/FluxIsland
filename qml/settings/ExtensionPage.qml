@@ -241,8 +241,8 @@ ColumnLayout {
             }
             PillButton {
                 visible: pg.e.removable === true
-                text: "Remove"
-                glyph: "trash"
+                text: pg.e.dev ? "Remove from the list" : "Remove"
+                glyph: pg.e.dev ? "close" : "trash"
                 danger: true
                 pillHeight: 28
                 fontSize: 11
@@ -252,8 +252,12 @@ ColumnLayout {
         }
         SettingRow {
             visible: pg.removing
-            title: "Remove " + (pg.e.name || pg.extId) + "?"
-            desc: "Its folder goes. What it kept between runs stays, for if it comes back."
+            title: pg.e.dev ? "Take " + (pg.e.name || pg.extId) + " off the list?"
+                            : "Remove " + (pg.e.name || pg.extId) + "?"
+            desc: !pg.e.dev ? "Its folder goes. What it kept between runs stays, for if it comes back."
+                : pg.e.inInstalled === true
+                ? "The island stops treating it as one being written. Its folder is in your extensions folder, so it then shows under Installed (where Remove deletes it)."
+                : "The island stops loading it from its folder (Details says where). Nothing in that folder is touched, and its settings and data stay, for if you add it again."
             Row {
                 spacing: 6
                 PillButton {
@@ -261,9 +265,9 @@ ColumnLayout {
                     onClicked: pg.removing = false
                 }
                 PillButton {
-                    text: "Remove"
+                    text: pg.e.dev ? "Take it off" : "Remove"
                     danger: true
-                    glyph: "trash"
+                    glyph: pg.e.dev ? "close" : "trash"
                     onClicked: {
                         pg.removing = false
                         Backend.dispatch("extensions:remove", pg.extId)

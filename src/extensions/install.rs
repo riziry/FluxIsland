@@ -1,12 +1,20 @@
 //! Installing extensions from GitHub (`--ext install owner/repo`, Settings → Extensions →
 //! Install): the repository's latest release (its .zip, checked by size and SHA-256 like the app's
 //! own updates), or, without one, its default branch. A path after the repository picks an
-//! extension inside it (`owner/repo/extensions/snake`, always from the branch). It's checked like
-//! any extension and put in the extensions folder turned off: you turn it on (Settings asks once).
+//! extension inside it (`owner/repo/extensions/snake`, always from the branch). Or from a folder
+//! on your PC (`--ext import <folder>`, Settings → Extensions → Import): copied, so what's read is
+//! what goes in.
+//!
+//! Nothing is installed before you've seen what it can do: `fetch` (or `import`) puts it in a
+//! folder of its own and reads it (`review`), Settings (or `--ext install`) shows what it found,
+//! and then `commit` puts it in the extensions folder, trusted, or `discard` throws the copy away.
+//! An update of one you trusted goes straight in unless it can do something the old copy couldn't
+//! (importing the same folder again is an update).
 //! Updating replaces its files; removing deletes its folder. Either way its data
 //! (extension-data\<id>.json) stays, for if it comes back.
 
 use super::manifest::{Manifest, FILE_NAME};
+use super::review::{self, Access};
 use crate::updater;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -18,24 +26,35 @@ pub const SOURCE_FILE: &str = ".flux-source.json";
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Source {
-    /// "owner/repo"
+    /// "owner/repo" ("" for a folder)
     pub repo: String,
-    /// the extension's folder in the repository ("" for the top)
+    /// the extension's folder in the repository ("" for the top); imported: the folder on your PC
     pub path: String,
     /// the branch it came from ("" = the repository's default)
     pub branch: String,
-    /// "release" | "branch"
+    /// "release" | "branch" | "folder" (imported from your PC)
     pub from: String,
     /// the release's version, or the manifest's for a branch
     pub version: String,
     /// the branch's commit it was installed at (branch only)
     pub commit: String,
-    /// turned on at least once (Settings asks before the first time)
+    /// you said you trust it, having seen what it can do (before it was installed, or when you
+    /// first turned it on)
     pub trusted: bool,
+    /// what a read of it found when it was installed (None: installed before reads were made)
+    pub access: Option<Access>,
 }
 
 impl Source {
+    /// From GitHub (updates come from there), not imported from a folder.
+    pub fn is_github(&self) -> bool {
+        self.from != "folder"
+    }
+
     pub fn describe(&self) -> String {
+        if !self.is_github() {
+            return format!("the folder {}", self.path);
+        }
         let mut at = self.repo.clone();
         if !self.branch.is_empty() {
             at = format!("{}@{}", at, self.branch);
@@ -111,9 +130,10 @@ pub fn parse_target(s: &str) -> Result<Target, String> {
     Ok(Target { repo: format!("{}/{}", parts[0], repo_name), path: rest.join("/"), branch })
 }
 
-/// The folder in what was unpacked that holds the extension: `want` inside the top folder (a
-/// branch zip has one, "owner-repo-<commit>"), or the one `extension.json` there is.
-fn find_extension(unpacked: &Path, want: &str) -> Result<PathBuf, String> {
+/// The folder in what was unpacked (or picked) that holds the extension: `want` inside the top
+/// folder (a branch zip has one, "owner-repo-<commit>"), or the one `extension.json` there is.
+/// `github`: several there are named the way `install` takes them.
+fn find_extension(unpacked: &Path, want: &str, github: bool) -> Result<PathBuf, String> {
     let mut base = unpacked.to_path_buf();
     // a single top folder (a branch zip, or a release zip made of a folder): go in
     let entries: Vec<PathBuf> = fs::read_dir(&base).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
@@ -155,17 +175,30 @@ fn find_extension(unpacked: &Path, want: &str) -> Result<PathBuf, String> {
                 .filter_map(|p| p.strip_prefix(&base).ok())
                 .map(|p| p.to_string_lossy().replace('\\', "/"))
                 .collect();
-            Err(format!("it has several extensions; name one: owner/repo/{}", names.join(", owner/repo/")))
+            if github {
+                Err(format!("it has several extensions; name one: owner/repo/{}", names.join(", owner/repo/")))
+            } else {
+                Err(format!("it has several extensions: pick one of their folders ({})", names.join(", ")))
+            }
         }
     }
 }
 
+/// Copies a folder, without its `.git` (history isn't part of an extension) and without links
+/// (one could point anywhere, or back at itself).
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for e in fs::read_dir(from)?.flatten() {
         let p = e.path();
         let dest = to.join(e.file_name());
-        if p.is_dir() {
+        let ft = e.file_type()?;
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            if e.file_name() == ".git" {
+                continue;
+            }
             copy_dir(&p, &dest)?;
         } else {
             fs::copy(&p, &dest)?;
@@ -186,9 +219,9 @@ pub fn place(root: &Path, ext_dir: &Path, mut src: Source) -> Result<(String, bo
     let mut updated = false;
     if dest.exists() {
         match source_of(&dest) {
-            Some(old) if old.repo.eq_ignore_ascii_case(&src.repo) && old.path == src.path => {
+            Some(old) if same_place(&old, &src) => {
                 // an update: still trusted if it was
-                src.trusted = old.trusted;
+                src.trusted = src.trusted || old.trusted;
                 let _ = fs::remove_dir_all(&aside);
                 let _ = fs::create_dir_all(aside.parent().unwrap_or(root));
                 fs::rename(&dest, &aside).map_err(|e| format!("can't replace {}: {}", dest.display(), e))?;
@@ -198,7 +231,7 @@ pub fn place(root: &Path, ext_dir: &Path, mut src: Source) -> Result<(String, bo
                 return Err(format!("`{}` is already installed from {}: remove that one first", m.id, old.describe()));
             }
             None => {
-                return Err(format!("an extension `{}` is already in {} (not from GitHub): remove it first", m.id, dest.display()));
+                return Err(format!("an extension `{}` is already in {} (put there by hand): remove it first", m.id, dest.display()));
             }
         }
     }
@@ -223,17 +256,62 @@ pub fn place(root: &Path, ext_dir: &Path, mut src: Source) -> Result<(String, bo
     Ok((m.id, updated))
 }
 
-/// Installs (or updates) an extension from GitHub into `root`. Returns its id, version, and
-/// whether it was an update.
-pub fn install(root: &Path, target: &str) -> Result<(String, String, bool), String> {
+/// The same extension as before: from the same repository and folder.
+fn same_place(old: &Source, new: &Source) -> bool {
+    old.repo.eq_ignore_ascii_case(&new.repo) && old.path == new.path
+}
+
+/// An extension downloaded and read, not installed yet: what it can do is shown, then it's
+/// installed (`commit`) or not (`discard`).
+#[derive(Clone, Debug)]
+pub struct Staged {
+    pub manifest: Manifest,
+    /// its folder, inside `work`
+    pub dir: PathBuf,
+    /// the download's own folder (it goes once the extension is in, or isn't wanted)
+    work: PathBuf,
+    /// where it comes from
+    pub src: Source,
+    /// the copy it would replace (an update): where that one came from, and what it could do
+    pub installed: Option<Source>,
+    /// what a read of it found
+    pub access: Access,
+}
+
+impl Staged {
+    pub fn id(&self) -> &str {
+        &self.manifest.id
+    }
+
+    /// The findings the copy it replaces didn't have (none for a new one: it's all new).
+    pub fn new_findings(&self) -> Vec<String> {
+        match self.installed.as_ref().and_then(|s| s.access.as_ref()) {
+            Some(before) => self.access.new_since(before),
+            None => Vec::new(),
+        }
+    }
+
+    /// Whether you're asked before it goes in: always for a new one; for an update of one you
+    /// trusted, when it can do something the old copy couldn't (or the old copy was never read).
+    /// An update of one never trusted goes in as it is (it's asked about when it's turned on).
+    pub fn needs_review(&self) -> bool {
+        match &self.installed {
+            None => true,
+            Some(old) if !old.trusted => false,
+            Some(old) => match &old.access {
+                Some(before) => !self.access.new_since(before).is_empty(),
+                None => true,
+            },
+        }
+    }
+}
+
+/// Downloads an extension from GitHub ("owner/repo[@branch][/folder]") and reads it, installing
+/// nothing. It's checked like any extension, and must be able to go in: new, or an update of the
+/// one from the same place.
+pub fn fetch(root: &Path, target: &str) -> Result<Staged, String> {
     let t = parse_target(target)?;
-    let work = std::env::temp_dir().join(format!(
-        "FluxIsland-ext-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
-    ));
-    let _ = fs::remove_dir_all(&work);
-    fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let work = work_dir()?;
     let res = (|| {
         let zip = work.join("package.zip");
         // a release, unless a folder or a branch was asked for (a release is a package, not the
@@ -254,20 +332,105 @@ pub fn install(root: &Path, target: &str) -> Result<(String, String, bool), Stri
         }
         let unpacked = work.join("x");
         updater::unzip(&zip, &unpacked)?;
-        let dir = find_extension(&unpacked, &t.path)?;
-        let version = src.version.clone();
-        let (id, updated) = place(root, &dir, src)?;
-        let version = if version.is_empty() { source_of(&root.join(&id)).map(|s| s.version).unwrap_or_default() } else { version };
-        Ok((id, version, updated))
+        let _ = fs::remove_file(&zip);
+        let dir = find_extension(&unpacked, &t.path, true)?;
+        stage(root, &work, dir, src)
     })();
-    let _ = fs::remove_dir_all(&work);
+    if res.is_err() {
+        let _ = fs::remove_dir_all(&work);
+    }
     res
 }
 
+/// A new, empty folder for one download or import (in %TEMP%: it never sits in the extensions
+/// folder, where it would be found as one).
+fn work_dir() -> Result<PathBuf, String> {
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let work = std::env::temp_dir().join(format!(
+        "FluxIsland-ext-{}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0),
+        N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    Ok(work)
+}
+
+/// Copies the extension in `folder` (the folder itself, or the one extension inside it) from your
+/// PC and reads it, installing nothing. The copy is what's read and what goes in, so changing the
+/// folder afterwards changes nothing; importing the same folder again is an update.
+pub fn import(root: &Path, folder: &Path) -> Result<Staged, String> {
+    if !folder.is_dir() {
+        return Err(format!("{} isn't a folder", folder.display()));
+    }
+    // looked for in place first (cheap): a wrong pick copies nothing
+    let dir = find_extension(folder, "", false)?;
+    let dir = dir.canonicalize().map(|d| PathBuf::from(d.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap_or(dir);
+    if let Ok(r) = root.canonicalize() {
+        let r = PathBuf::from(r.to_string_lossy().trim_start_matches(r"\\?\"));
+        if dir.starts_with(&r) {
+            return Err("it's already in your extensions folder".to_string());
+        }
+    }
+    let work = work_dir()?;
+    let res = (|| {
+        let name = dir.file_name().map(|n| n.to_os_string()).unwrap_or_else(|| "extension".into());
+        let copy = work.join("x").join(name);
+        copy_dir(&dir, &copy).map_err(|e| format!("can't copy {}: {}", dir.display(), e))?;
+        let src = Source { from: "folder".into(), path: dir.to_string_lossy().into_owned(), ..Default::default() };
+        stage(root, &work, copy, src)
+    })();
+    if res.is_err() {
+        let _ = fs::remove_dir_all(&work);
+    }
+    res
+}
+
+/// Reads the extension unpacked at `dir` (inside `work`), and checks it can go into `root`.
+pub(crate) fn stage(root: &Path, work: &Path, dir: PathBuf, mut src: Source) -> Result<Staged, String> {
+    let m = Manifest::read(&dir).map_err(|p| format!("it isn't an extension that can be loaded: {}", p.join("; ")))?;
+    let dest = root.join(&m.id);
+    let installed = if dest.exists() {
+        match source_of(&dest) {
+            Some(old) if same_place(&old, &src) => Some(old),
+            Some(old) => return Err(format!("`{}` is already installed from {}: remove that one first", m.id, old.describe())),
+            None => return Err(format!("an extension `{}` is already in {} (put there by hand): remove it first", m.id, dest.display())),
+        }
+    } else {
+        None
+    };
+    if src.version.is_empty() {
+        src.version = m.version.clone();
+    }
+    let access = review::read(&dir, &m);
+    Ok(Staged { manifest: m, dir, work: work.to_path_buf(), src, installed, access })
+}
+
+/// Installs what was fetched. `trusted`: you said so, having seen what it can do (an update keeps
+/// the trust of the copy it replaces either way). Returns its id, version, and whether it was an
+/// update. The download goes, whatever happens.
+pub fn commit(root: &Path, staged: Staged, trusted: bool) -> Result<(String, String, bool), String> {
+    let mut src = staged.src.clone();
+    src.trusted = trusted;
+    src.access = Some(staged.access.clone());
+    let version = src.version.clone();
+    let res = place(root, &staged.dir, src).map(|(id, updated)| (id, version, updated));
+    let _ = fs::remove_dir_all(&staged.work);
+    res
+}
+
+/// Throws away what was fetched (you didn't want it).
+pub fn discard(staged: Staged) {
+    let _ = fs::remove_dir_all(&staged.work);
+}
+
 /// A newer version on GitHub for this source (a release's version, or the branch's new commit,
-/// short), or None.
+/// short), or None. One imported from a folder has none (import it again to update it).
 pub fn update_available(src: &Source) -> Result<Option<String>, String> {
-    if src.from == "release" {
+    if !src.is_github() {
+        Ok(None)
+    } else if src.from == "release" {
         Ok(updater::latest_release_zip(&src.repo)?
             .map(|r| r.version)
             .filter(|v| updater::is_newer(v, &src.version)))
@@ -323,9 +486,9 @@ mod tests {
         let unpacked = root.join("x");
         ext(&unpacked.join("owner-repo-abc123").join("exts").join("one"), "one");
         ext(&unpacked.join("owner-repo-abc123").join("exts").join("two"), "two");
-        assert!(find_extension(&unpacked, "").unwrap_err().contains("several extensions"));
-        let one = find_extension(&unpacked, "exts/one").unwrap();
-        assert!(find_extension(&unpacked, "exts/none").is_err());
+        assert!(find_extension(&unpacked, "", true).unwrap_err().contains("several extensions"));
+        let one = find_extension(&unpacked, "exts/one", true).unwrap();
+        assert!(find_extension(&unpacked, "exts/none", true).is_err());
 
         let installed = root.join("installed");
         let src = Source { repo: "owner/repo".into(), path: "exts/one".into(), from: "branch".into(), commit: "abc".into(), ..Default::default() };
@@ -349,28 +512,128 @@ mod tests {
         ext(&installed.join("local"), "local");
         let mine = root.join("mine");
         ext(&mine, "local");
-        assert!(place(&installed, &mine, Source { repo: "a/b".into(), ..Default::default() }).unwrap_err().contains("not from GitHub"));
+        assert!(place(&installed, &mine, Source { repo: "a/b".into(), ..Default::default() }).unwrap_err().contains("by hand"));
         remove(&installed.join("one")).unwrap();
         assert!(!installed.join("one").exists());
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A real install from GitHub (needs the network): this repository's Snake example.
-    /// `cargo test live_install_from_github -- --ignored --nocapture`
+    /// Nothing goes in before it's read; what it can do goes in with it; an update of one you
+    /// trusted is asked about only when it can do more.
+    #[test]
+    fn an_extension_is_read_before_it_goes_in_and_updates_ask_only_for_more() {
+        let root = std::env::temp_dir().join(format!("flux-ext-stage-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let installed = root.join("installed");
+        let src = Source { repo: "owner/repo".into(), from: "release".into(), version: "1.2.0".into(), ..Default::default() };
+
+        // a new one: read, asked about, and only then in, trusted, with what it can do
+        let work = root.join("w1");
+        ext(&work.join("one"), "one");
+        let st = stage(&installed, &work, work.join("one"), src.clone()).unwrap();
+        assert!(!installed.join("one").exists(), "staging installs nothing");
+        assert!(st.needs_review() && st.installed.is_none());
+        assert_eq!(st.access.keys(), vec!["adds".to_string()]);
+        let (id, version, updated) = commit(&installed, st, true).unwrap();
+        assert_eq!((id.as_str(), version.as_str(), updated), ("one", "1.2.0", false));
+        assert!(!work.exists(), "the download goes once it's in");
+        let kept = source_of(&installed.join("one")).unwrap();
+        assert!(kept.trusted);
+        assert_eq!(kept.access.as_ref().map(|a| a.keys()), Some(vec!["adds".to_string()]));
+
+        // an update that can't do more: straight in, still trusted
+        let work = root.join("w2");
+        ext(&work.join("one"), "one");
+        let st = stage(&installed, &work, work.join("one"), src.clone()).unwrap();
+        assert!(!st.needs_review() && st.new_findings().is_empty());
+        commit(&installed, st, false).unwrap();
+        assert!(source_of(&installed.join("one")).unwrap().trusted);
+
+        // an update that brings a helper program: asked about again, the helper named as new
+        let work = root.join("w3");
+        ext(&work.join("one"), "one");
+        fs::write(
+            work.join("one").join(FILE_NAME),
+            r#"{ "id": "one", "version": "1.3.0", "api": 1, "page": { "file": "P.qml" }, "helper": { "run": "node h.js" } }"#,
+        )
+        .unwrap();
+        let st = stage(&installed, &work, work.join("one"), src.clone()).unwrap();
+        assert!(st.needs_review());
+        assert_eq!(st.new_findings(), vec!["helper".to_string()]);
+        // not wanted: the download goes, the old copy stays as it was
+        discard(st);
+        assert!(!work.exists());
+        assert!(source_of(&installed.join("one")).unwrap().access.unwrap().keys() == vec!["adds".to_string()]);
+
+        // from somewhere else: turned away before anything is read
+        let work = root.join("w4");
+        ext(&work.join("one"), "one");
+        let err = stage(&installed, &work, work.join("one"), Source { repo: "someone/else".into(), ..Default::default() }).unwrap_err();
+        assert!(err.contains("already installed"), "{}", err);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A folder on your PC: copied (without .git) and read, in only once trusted; the same folder
+    /// again is an update; a wrong pick copies nothing.
+    #[test]
+    fn a_folder_is_imported_like_a_download() {
+        let root = std::env::temp_dir().join(format!("flux-ext-import-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let installed = root.join("installed");
+        // a folder of yours, with its git history
+        let mine = root.join("mine").join("cups");
+        ext(&mine, "cups");
+        fs::create_dir_all(mine.join(".git")).unwrap();
+        fs::write(mine.join(".git").join("HEAD"), "ref").unwrap();
+
+        // picking the folder above it finds the one extension inside
+        let st = import(&installed, &root.join("mine")).unwrap();
+        assert!(st.needs_review() && st.installed.is_none());
+        assert!(!st.src.is_github() && st.src.describe().starts_with("the folder ") && st.src.describe().ends_with("cups"));
+        assert!(st.dir.join("P.qml").is_file() && !st.dir.join(".git").exists());
+        assert!(!installed.exists(), "reading installs nothing");
+        commit(&installed, st, true).unwrap();
+        let kept = source_of(&installed.join("cups")).unwrap();
+        assert!(kept.trusted && kept.from == "folder");
+        assert!(!installed.join("cups").join(".git").exists());
+        assert_eq!(update_available(&kept), Ok(None), "a folder isn't asked about on GitHub");
+
+        // the same folder again: an update of a trusted one that can't do more
+        let st = import(&installed, &mine).unwrap();
+        assert!(st.installed.is_some() && !st.needs_review());
+        commit(&installed, st, false).unwrap();
+        assert!(source_of(&installed.join("cups")).unwrap().trusted);
+
+        // wrong picks: nothing there, two of them, one already in the extensions folder
+        fs::create_dir_all(root.join("empty")).unwrap();
+        assert!(import(&installed, &root.join("empty")).unwrap_err().contains("no extension.json"));
+        ext(&root.join("two").join("a"), "a");
+        ext(&root.join("two").join("b"), "b");
+        assert!(import(&installed, &root.join("two")).unwrap_err().contains("pick one of their folders (a, b)"));
+        assert!(import(&installed, &installed.join("cups")).unwrap_err().contains("already in your extensions folder"));
+        assert!(import(&installed, &root.join("nope")).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A real download and read from GitHub (needs the network), installing nothing: this
+    /// repository's Repo watch example, or `FLUX_EXT_TARGET`.
+    /// `cargo test live_fetch_from_github -- --ignored --nocapture`
     #[test]
     #[ignore]
-    fn live_install_from_github() {
+    fn live_fetch_from_github() {
         let root = std::env::temp_dir().join(format!("flux-ext-live-install-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let target = std::env::var("FLUX_EXT_TARGET").unwrap_or_else(|_| "riziry/FluxIsland/extensions/examples/snake".into());
-        match install(&root, &target) {
-            Ok((id, version, updated)) => {
-                println!("installed {} {} (update: {})", id, version, updated);
-                let src = source_of(&root.join(&id)).unwrap();
-                println!("source: {:?}", src);
-                println!("update available: {:?}", update_available(&src));
+        let target = std::env::var("FLUX_EXT_TARGET").unwrap_or_else(|_| "riziry/FluxIsland/extensions/examples/repo-watch".into());
+        match fetch(&root, &target) {
+            Ok(st) => {
+                println!("{} {} from {} ({} files, {} read, {} lines)", st.id(), st.src.version, st.src.describe(), st.access.files, st.access.read, st.access.lines);
+                for f in &st.access.items {
+                    println!("  [{}] {}: {} {:?}", f.level, f.title, f.detail, f.at);
+                }
+                println!("update available: {:?}", update_available(&st.src));
+                discard(st);
             }
-            Err(e) => println!("install failed: {}", e),
+            Err(e) => println!("fetch failed: {}", e),
         }
         let _ = fs::remove_dir_all(&root);
     }

@@ -91,7 +91,7 @@ ColumnLayout {
                     // (as wide as it needs, narrower with an … when the row is short of room)
                     Text {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
+                        Layout.maximumWidth: Math.ceil(implicitWidth) + 1
                         text: r.e.name || r.e.id || ""
                         elide: Text.ElideRight
                         color: Backend.theme.text || "#f5f5f7"

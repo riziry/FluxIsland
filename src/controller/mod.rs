@@ -274,6 +274,10 @@ impl AppController {
         self.store.save_todos();
         self.exts.flush();
         self.helpers.close();
+        // a download still waiting for an answer isn't kept
+        if let Some(st) = self.exts.take_review() {
+            crate::extensions::install::discard(st);
+        }
         qt::quit_app();
     }
 }

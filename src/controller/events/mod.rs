@@ -44,6 +44,7 @@ impl AppController {
             | E::ExtHelperLine { .. }
             | E::ExtHelperStderr { .. }
             | E::ExtHelperExited { .. }
+            | E::ExtensionFetched { .. }
             | E::ExtensionInstalled { .. }
             | E::ExtensionUpdates { .. }
             | E::PowerBroadcast { .. }

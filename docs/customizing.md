@@ -221,12 +221,23 @@ plugin {
 ### Getting more
 
 Settings → Extensions → **Get more**: type the GitHub repository (`owner/repo`) and press Install.
-A release is checked by its size and checksum, and it arrives turned off. Updates show on its row;
-removing one keeps what it saved, for if it comes back. From a terminal:
-`FluxIsland.exe --ext install owner/repo`.
+It's downloaded (a release is checked by its size and checksum) and read, but not installed yet:
+Settings shows what it can do, from what it adds to the island to whether it uses the internet,
+reads or changes your files, starts programs or changes Windows' settings, each with where in its
+files it was seen. *Open its files* to read them yourself. Then **Trust and install** (and turn it
+on, if you like) or **Don't install**. Updates show on its row; an update that can do more than
+the copy you have shows what's new and asks again. Removing one keeps what it saved, for if it
+comes back. From a terminal: `FluxIsland.exe --ext install owner/repo` prints the same read, and
+installs it only with `--trust`.
+
+Got one as a folder (from a friend, a zip you unpacked, one you wrote)? **Import…** under *From a
+folder* opens Windows' folder picker: pick its folder, or a folder holding it. It's copied and
+read the same way, and goes in only once you trust it; importing the same folder again updates it.
+From a terminal: `FluxIsland.exe --ext import <folder>` (with `--trust` to install).
 
 Extensions run as part of the island, like Neovim or zsh plugins: they can do what the island can.
-Turn on only the ones you trust; Settings asks once more the first time you turn one on.
+The read is a quick look at their files, not a sandbox (code can hide what it does), so install
+only the ones you trust. An installed one's **Details** keep what its read found.
 
 ### Making your own
 

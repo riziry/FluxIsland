@@ -15,15 +15,21 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
   - **Starting:** Settings → Extensions → *Make one* (or `FluxIsland.exe --ext new <id> page|float|game`) makes a working starter and opens its folder. The island reloads it every time you save a file in it.
   - **Turning them on:** Settings → Extensions, or `extensions { load = … }` in the config file. Their settings go in `plugin { <extension> { key = value } }`. `--ext list` and `--ipc ext …` work from a terminal.
   - **Examples:** six in `extensions/examples`: a page, a sticky note, Snake (a game with a page of its own), Repo watch (a page whose Node helper runs `git`), Habits (tick off habits each day: this week, streaks and a weekly goal, with a settings page of its own) and Comet (a game: slip your ship between falling rocks and catch stars).
-  - **Trust:** extensions run as part of the island, like Neovim or zsh plugins. Each one is off until you turn it on.
+  - **Trust:** extensions run as part of the island, like Neovim or zsh plugins. One from GitHub is read before it's installed and goes in only if you say you trust it; each one is off until you turn it on.
 - **Helper programs in any language.** An extension can bring a program (Node, Python, an .exe …) for what QML can't do: run tools, read files, talk to devices.
   - **How it talks:** JSON lines over stdin and stdout. It publishes `ext.state`, sends and receives messages, and can show notes and keep data.
   - **When it runs:** only while its page, window or game is on screen (plus a minute), unless it asks to run always. It's stopped on quit, started over when its files change, and given up on if it keeps crashing.
   - **Its own channel:** a helper's updates wake only its own extension.
 - **Install extensions from GitHub.** Settings → Extensions → *Get one*, or `FluxIsland.exe --ext install owner/repo` (also `@branch` and `/folder`).
   - **Where it comes from:** a repository's latest release (its zip, checked by size and SHA-256 like the app's updates), or its branch.
-  - **Turning it on:** it arrives turned off, and Settings asks before the first time you turn it on.
-  - **Updates and removal:** *Check now* / `--ext update` finds updates. Removing one keeps what it saved.
+  - **Read before it's installed:** it's downloaded and read, and Settings shows what it can do before anything goes in. From its `extension.json` and its code: a helper program that runs with your rights, other programs it starts, changes to Windows' settings, watching what you type or see, files it changes or reads, the internet (with the addresses in its code), the clipboard, links it opens, the island's insides used directly, code that's hard to read (eval, encoded text, minified lines), compiled programs and bundled packages that couldn't be read, and what it adds to the island. Each comes with where in its files it was seen, the most serious first. *Open its files* lets you read them yourself.
+  - **You decide:** *Trust and install* (and turn it on, if you like), or *Don't install*, which throws the download away. Its Details keep what the read found.
+  - **Updates and removal:** *Check now* / `--ext update` finds updates. An update that can do more than the copy you have shows what's new and asks again; one that can't goes straight in. Removing one keeps what it saved.
+  - **From a terminal:** `--ext install` prints the same read and installs only with `--trust` (`--ext update` too, for an update that can do more).
+- **Import an extension from a folder.** Settings → Extensions → Get more → *Import…* (or *Import one* on an empty list) opens Windows' folder picker: pick an extension's folder, or a folder holding one (a friend's, a zip you unpacked, one you wrote).
+  - It's copied (without its `.git`) and read the same way as one from GitHub, and goes in only once you trust it. What's installed is the copy you saw, whatever happens to the folder later.
+  - Importing the same folder again updates it. A folder holding several extensions says which ones to pick from.
+  - No GitHub needed: it works with `extensions:github` off. From a terminal: `FluxIsland.exe --ext import <folder> [--trust]`, or `--ipc ext import [folder]` (no folder: the picker).
 - **Writing extensions: a guide, a template and debugging.**
   - **The guide** is now a set in [docs/extensions](docs/extensions/README.md): a tutorial from an empty folder to a published release, and a page each for the manifest, the `ext` object, every `Flux` component, settings, pages, windows, games, helper programs, debugging, publishing and the rules.
   - **The template** (`extensions/template`, or `FluxIsland.exe --ext new <id> template`): a page, a floating window and a game wired up, a README, and a GitHub workflow that publishes a release when you push a version tag.
@@ -51,6 +57,7 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
   - **One switch** for all of them on top, then three tabs: **Installed** (installed ones and the ones you're writing, apart), **Get more** (from GitHub, updates) and **Develop** (a new one, the guide, reload on save, debug mode).
   - **Each extension is a row:** its picture, name and version, what it adds (Page, Window, Game, Tile, Helper), a line about it, its errors or an update, a gear to its settings and its switch.
   - **A click opens its own page:** who made it, its switch, *Open its page / window*, *Update*, *Reload*, *Open folder*, *On GitHub*, *Remove*, and three tabs: **Settings**, **Details** and **Log**. Esc goes back to the list.
+  - **One being written comes off the list** from its page (*Remove from the list*, asked first): the island stops loading it from that folder and stops watching it, and nothing in the folder is touched. Its settings and data stay, for if you add it again.
   - A search finds an extension by its settings' names too.
 - **Extensions get settings pages, like GNOME extensions' preferences.**
   - **Built for them** from what they declare in `extension.json`: settings in **groups** (a card each), and new kinds: **color** (a swatch with a few colors to pick, or a #hex), **folder** and **file** (Windows' picker), **list** (chips), plus **sliders** for numbers, **menus** for long choices, choices with their own labels, units ("8 steps/s"), placeholders, and rows that show only while another setting is on (`show_if`). Each row has a button back to its default.
@@ -62,6 +69,7 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 ### Changed
 
 - **The Games page scrolls sideways** when there are more than four games.
+- **The page dock always fits inside the island**, however many pages you have (extensions add theirs). Its tabs first draw a little closer; past that the row scrolls sideways, fading at the ends where there's more, and always keeps the page you're on in view.
 - **The notification listener sleeps** while nothing needs it: with app notifications off (`notifications:enabled`) and no history kept (`notifications:history`), it no longer looks every 1.5 seconds. Notifications that arrived meanwhile aren't shown as new when it wakes.
 - **A new README and guides.** The README is now a short tour: what the island does, the three ways to make it yours (Settings, the config file, extensions), how-tos and a FAQ, with new pictures of the themes and extensions. The rest moved into [the documentation](docs/README.md): a [user guide](docs/user-guide.md), [Make it yours](docs/customizing.md), [installing](docs/install.md), [troubleshooting](docs/troubleshooting.md) and [building from source](docs/building.md).
 

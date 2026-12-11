@@ -318,8 +318,10 @@ too. Your settings stay either way.
 <summary><b>Are extensions safe?</b></summary>
 
 Extensions run as part of the island, like plugins in Neovim or zsh, so they can do what the island
-can. Each one is off until you turn it on, and Settings asks once more the first time you turn on
-one from GitHub. Install the ones whose code or author you trust.
+can. Before one from GitHub is installed, Settings reads its files and shows you what it can do
+(use the internet, read or change your files, start programs, change Windows' settings…) and where
+in its code each one is, and installs it only if you say you trust it. That read is a quick look,
+not a sandbox, so install the ones whose code or author you trust.
 </details>
 
 <details>

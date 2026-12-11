@@ -164,11 +164,27 @@ impl AppController {
                 });
                 shell_open(&dir.to_string_lossy());
             }
-            // { target }: "owner/repo[@branch][/folder]" from GitHub (off until turned on)
+            // { target }: "owner/repo[@branch][/folder]" from GitHub: downloaded and read, then
+            // Settings shows what it can do and asks
             "install" => {
                 let target = payload.get("target").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| val_str(&payload));
                 self.install_extension(&target);
             }
+            // [folder] (or { folder }): one from a folder on your PC (none: Windows' folder
+            // picker); copied and read, then Settings asks as for one from GitHub
+            "import" => {
+                let folder = payload.get("folder").and_then(|v| v.as_str()).map(String::from).unwrap_or_else(|| val_str(&payload));
+                self.import_extension(&folder);
+            }
+            // the answer to the one waiting: { on }: install it, trusted (and turn it on, or not)
+            "trust" => {
+                let on = payload.get("on").and_then(|v| v.as_bool()).unwrap_or(false);
+                self.answer_review(true, on);
+            }
+            // don't install it (an update: keep the copy you have)
+            "discard" => self.answer_review(false, false),
+            // its files, to read them yourself first
+            "reviewFolder" => self.open_review_folder(),
             // id: from where it came
             "update" => {
                 if let Some(t) = self.exts.source_target(&val_str(&payload)) {
@@ -331,6 +347,8 @@ impl AppController {
                 self.dispatch_qml_action("settings:set", serde_json::json!({ "key": "ExtDebug", "value": on }));
             }
             "install" => self.install_extension(&arg),
+            // a folder (none: the picker): Settings asks before it goes in
+            "import" => self.import_extension(&args[1..].join(" ")),
             // an id: that one; none: look for updates
             "update" if arg.is_empty() => self.check_extension_updates(),
             "update" => self.act_extensions("update", Value::from(arg)),

@@ -20,6 +20,7 @@ impl AppController {
             // (a warning: plenty of programs write ordinary messages to stderr)
             AppEvent::ExtHelperStderr { id, line } => crate::qt::ext_log(&id, "warning", &format!("helper: {}", line)),
             AppEvent::ExtHelperExited { id, gen } => self.helper_exited(&id, gen),
+            AppEvent::ExtensionFetched(res) => self.extension_fetched(res.map(|st| *st)),
             AppEvent::ExtensionInstalled(res) => self.extension_installed(res),
             AppEvent::ExtensionUpdates { found, errors } => self.extension_updates(found, errors),
             AppEvent::PowerBroadcast => {

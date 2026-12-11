@@ -129,7 +129,8 @@ See the [extensions guide](extensions/README.md). `<id>` is an extension's id (i
 | `ext float <id>` | Open its floating window |
 | `ext game <id> <game>` | One of its games on the Games page |
 | `ext folder [id]` | Open its folder (none: the folder installed extensions live in) |
-| `ext install <owner/repo[@branch][/folder]>` | Install one from GitHub (turned off; Settings → Extensions turns it on) |
+| `ext install <owner/repo[@branch][/folder]>` | Get one from GitHub and read it: Settings → Extensions opens on what it can do, and installs it only if you trust it |
+| `ext import [folder]` | Import one from a folder on your PC (no folder: Windows' folder picker): it's copied and read, and Settings asks as for one from GitHub |
 | `ext update [id]` | Update one installed from GitHub; without an id, look for updates |
 | `ext remove <id>` | Remove an installed one (what it kept stays) |
 | `ext debug [on\|off]` | Debug mode for writing extensions (`extensions:debug`; no argument: switch it) |
@@ -137,7 +138,7 @@ See the [extensions guide](extensions/README.md). `<id>` is an extension's id (i
 | `ext settings <id>` | Settings → Extensions on its page, at its settings |
 | `ext sdk` | Write the Flux SDK's files for editors and open their folder |
 
-From a terminal, without a running island: `FluxIsland.exe --ext new <id> [page|float|game|helper|template]`, `--ext sdk [folder]` (the SDK for editors; with an extension's folder, its `.qmlls.ini` too), `--ext install <target>`, `--ext update [id]`, `--ext remove <id>`, `--ext list`, `--ext path`.
+From a terminal, without a running island: `FluxIsland.exe --ext new <id> [page|float|game|helper|template]`, `--ext sdk [folder]` (the SDK for editors; with an extension's folder, its `.qmlls.ini` too), `--ext install <target> [--trust]` (prints what a read of it found; installs only with `--trust`), `--ext import <folder> [--trust]` (the same, from a folder), `--ext update [id] [--trust]`, `--ext remove <id>`, `--ext list`, `--ext path`.
 
 ## Toggles
 
