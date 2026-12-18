@@ -1,7 +1,15 @@
 import QtQuick
+import "a11y.js" as A11y
 
 Rectangle {
     id: btn
+    // what a screen reader calls it ("" = its tooltip, else the Settings row it sits in, else its icon)
+    property string accessibleName: ""
+    Accessible.role: Accessible.Button
+    Accessible.name: accessibleName.length > 0 ? accessibleName
+        : (tooltipText.length > 0 ? tooltipText : (A11y.rowTitle(btn) || glyph))
+    Accessible.focusable: true
+    Accessible.onPressAction: if (btn.enabled) btn.clicked()
     property string glyph: ""
     property int iconSize: 13
     property int size: 28

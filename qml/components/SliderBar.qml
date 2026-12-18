@@ -1,4 +1,5 @@
 import QtQuick
+import "a11y.js" as A11y
 
 Item {
     id: slider
@@ -22,6 +23,16 @@ Item {
 
     signal moved(real newValue)
     signal committed(real finalValue)
+
+    // what a screen reader calls it ("" = the title of the Settings row it sits in); arrow keys in
+    // Narrator / NVDA step it
+    property string accessibleName: ""
+    Accessible.role: Accessible.Slider
+    Accessible.name: accessibleName.length > 0 ? accessibleName : A11y.rowTitle(slider)
+    Accessible.description: A11y.rowDesc(slider)
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: slider.moved(slider.snapVal(slider.value + (slider.stepSize > 0 ? slider.stepSize : (slider.to - slider.from) / 20)))
+    Accessible.onDecreaseAction: slider.moved(slider.snapVal(slider.value - (slider.stepSize > 0 ? slider.stepSize : (slider.to - slider.from) / 20)))
 
     implicitWidth: 160
     implicitHeight: 22

@@ -295,6 +295,26 @@ impl Drop for WindowTopologyWatcher {
     }
 }
 
+/// The monitor the island window is on (`island:monitor` picks it; the bridge moves the window):
+/// its whole area and work area, in physical px. The primary monitor before the window exists.
+pub fn island_monitor_rects(island_hwnd: HWND) -> (RECT, RECT) {
+    if island_hwnd.0.is_null() {
+        return primary_monitor_rects();
+    }
+    unsafe {
+        let hmon = MonitorFromWindow(island_hwnd, MONITOR_DEFAULTTOPRIMARY);
+        let mut mi = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(hmon, &mut mi).as_bool() {
+            (mi.rcMonitor, mi.rcWork)
+        } else {
+            primary_monitor_rects()
+        }
+    }
+}
+
 pub fn primary_monitor_rects() -> (RECT, RECT) {
     unsafe {
         let hmon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);

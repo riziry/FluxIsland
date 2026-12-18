@@ -22,10 +22,89 @@ Window {
     // `animations`): bouncy or smooth springs, or a glide along a curve when one is set for it.
     readonly property bool springy: Motion.enabled("island") && Motion.style("island") !== "smooth"
 
+    // The screen it sits on (island:monitor; the bridge picks it and follows the pointer or the
+    // focused window in those modes), in Qt's own coordinates. Until the bridge says, its own screen.
+    // `placed` is where the window is now: a move to another screen waits until the island is out
+    // of sight (placeScreen), so the window never jumps with the island showing.
+    readonly property var scr: Backend.islandScreen || ({})
+    property var placed: ({})
+    // (until the window is complete it follows the bridge, so it's built on the right screen)
+    property bool placedSet: false
+    readonly property var shownScr: placedSet ? placed : scr
+    readonly property bool hasScr: shownScr.w !== undefined && shownScr.w > 0
+    readonly property real scrX: hasScr ? shownScr.x : (Screen.virtualX || 0)
+    readonly property real scrY: hasScr ? shownScr.y : (Screen.virtualY || 0)
+    readonly property real scrW: hasScr ? shownScr.w : Screen.width
+    readonly property real scrH: hasScr ? shownScr.h : Screen.height
+
+    // ---- moving to another screen (the `screen` moment) --------------------------------------
+    // The island rises into the top edge, the window moves while it's out of sight, and it drops
+    // onto the new screen (style "fade": it only fades out and in). Sliding the window across the
+    // gap would repaint the whole way and jump where two screens' scaling differ.
+    // 0 here … 1 gone; the arrival's overshoot dips below 0 for a moment.
+    property real travel: 0
+    readonly property bool travelFade: Motion.style("screen") === "fade"
+    function placeScreen() {
+        var next = Backend.islandScreen || ({})
+        var same = (next.key || "") === (placed.key || "")
+        // a first placement, the same screen resized, or nothing to animate: there at once
+        if (!placedSet || !(placed.w > 0) || same || !(next.w > 0) || !visible || !Motion.enabled("screen")) {
+            placedSet = true
+            travelOut.stop()
+            travelIn.stop()
+            arriveTimer.stop()
+            travel = 0
+            placed = next
+            return
+        }
+        // (already on its way out: it lands on whichever screen is wanted when it's gone)
+        if (travelOut.running) return
+        travelIn.stop()
+        arriveTimer.stop()
+        travelOut.from = travel
+        travelOut.restart()
+    }
+    Connections {
+        target: Backend
+        function onIslandScreenChanged() { islandWin.placeScreen() }
+    }
+    NumberAnimation {
+        id: travelOut
+        target: islandWin
+        property: "travel"
+        to: 1
+        duration: Motion.dur("screen", 220)
+        easing.type: Motion.exit
+        onFinished: {
+            islandWin.placed = Backend.islandScreen || ({})
+            // a frame or two for the window to land (and take the new screen's scale)
+            arriveTimer.restart()
+        }
+    }
+    Timer {
+        id: arriveTimer
+        interval: 48
+        onTriggered: {
+            travelIn.from = 1
+            travelIn.restart()
+        }
+    }
+    NumberAnimation {
+        id: travelIn
+        target: islandWin
+        property: "travel"
+        to: 0
+        duration: Motion.dur("screen", 520)
+        easing: Motion.curve("screen", islandWin.travelFade ? Easing.OutCubic : Easing.OutBack)
+    }
+
     width: 860
     height: 680
-    x: Math.round((Screen.width - width) * 0.5 + (isl.offsetX || 0))
-    y: Screen.virtualY !== undefined ? Screen.virtualY : 0
+    x: Math.round(scrX + (scrW - width) * 0.5 + (isl.offsetX || 0))
+    y: scrY
+    // (Qt converts the position with the new screen's scale, so a move between screens of different
+    // scaling lands where it should; the window's own screen follows)
+    onScreenChanged: Backend.dispatch("island:screen", scr.key || "")
     visible: isl.visible !== false
     color: "transparent"
     objectName: "islandWindow"
@@ -303,7 +382,27 @@ Window {
     }
 
     function screenRect() {
-        return { x: Screen.virtualX, y: Screen.virtualY, w: Screen.width, h: Screen.height }
+        return { x: scrX, y: scrY, w: scrW, h: scrH }
+    }
+
+    // Screen readers (Narrator, NVDA, JAWS) read each note and notification as it comes
+    // (events:announce). Never volume or brightness: those come many to a second while dragged.
+    // Here, not in EventToast, which is built only when a note first shows.
+    readonly property var announceEv: Backend.activeEvent || ({})
+    readonly property string announceKey: (announceEv.kind || "") + "|" + (announceEv.title || "") + "|"
+        + (announceEv.subtitle || "") + "|" + (announceEv.body || "")
+    property string lastAnnounced: ""
+    onAnnounceKeyChanged: {
+        var e = announceEv
+        if (!e.kind || e.kind === "osd" || announceKey === lastAnnounced) return
+        lastAnnounced = announceKey
+        if (Backend.settings.Announce === false) return
+        var words = []
+        if (e.kind === "notify" && (e.appName || "").length > 0 && e.appName !== e.title) words.push(e.appName)
+        if ((e.title || "").length > 0) words.push(e.title)
+        if ((e.subtitle || "").length > 0) words.push(e.subtitle)
+        if ((e.body || "").length > 0) words.push(e.body)
+        if (words.length > 0) islandContainer.Accessible.announce(words.join(". "))
     }
 
     onIsExpandedChanged: {
@@ -508,6 +607,8 @@ Window {
     }
 
     Component.onCompleted: {
+        placed = Backend.islandScreen || ({})
+        placedSet = true
         expStageW = targetW
         expStageH = targetH
         syncCarouselTarget(false)
@@ -595,9 +696,15 @@ Window {
     Connections {
         target: Backend
         function onPartyTriggered(seed) {
-            confetti.burst()
             outlineTop.triggerShine()
             islandWin.bumpIsland(0.8)
+            // the light show, ending in confetti; with its moment off, only the confetti
+            if (Motion.enabled("lightshow")) {
+                if (lightShowLoader.item) lightShowLoader.item.start()
+                else lightShowLoader.wanted = true
+            } else {
+                confetti.burst()
+            }
         }
         function onMiniPingTriggered(colHex) {
             closedPill.triggerMiniPing(colHex)
@@ -692,18 +799,41 @@ Window {
         anchors.fill: parent
         focus: true
 
+        // moving to another screen (`travel`, see placeScreen): the whole island rises into the top
+        // edge as it fades, and drops back in on the new screen. One layer only while it travels, so
+        // the shadow doesn't show through the island as both fade.
+        readonly property real travelGone: Math.max(0, Math.min(1, islandWin.travel))
+        opacity: 1.0 - travelGone
+        layer.enabled: islandWin.travel !== 0
+        transform: [
+            Scale {
+                origin.x: keyRoot.width * 0.5
+                origin.y: 0
+                xScale: islandWin.travelFade ? 1.0 : 1.0 - 0.14 * islandWin.travel
+                yScale: xScale
+            },
+            Translate {
+                y: islandWin.travelFade ? 0 : -islandWin.travel * (islandWin.topGap + islandWin.bodyH + 18) * islandWin.uiScale
+            }
+        ]
+
         Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
                 Backend.dispatch("island:escape")
                 event.accepted = true
                 return
             }
-            if (!islandWin.isExpanded || islandWin.overlayMode !== "") return
-
             var af = islandWin.activeFocusItem
-            if (af && (af.toString().indexOf("TextInput") >= 0 || af.toString().indexOf("TextArea") >= 0)) {
+            var typing = af && (af.toString().indexOf("TextInput") >= 0 || af.toString().indexOf("TextArea") >= 0)
+            // ? or F1: every shortcut (again: closed); ? only while not typing
+            if ((event.key === Qt.Key_F1 || (event.key === Qt.Key_Question && !typing))
+                    && (islandWin.isExpanded || islandWin.overlayMode === "shortcuts")) {
+                Backend.dispatch("island:shortcuts")
+                event.accepted = true
                 return
             }
+            if (!islandWin.isExpanded || islandWin.overlayMode !== "") return
+            if (typing) return
             if (islandWin.currentPage === "games" && (Backend.games.activeGame || "") !== "") {
                 return
             }
@@ -732,9 +862,42 @@ Window {
         readonly property bool showShadow: partyGlow || playingGlow
             || ((Backend.theme.shadows !== false) && (islandWin.isExpanded || islandWin.overlayMode !== "" || islandWin.closedMode === "event"))
 
+        // The secret's light show (island/LightShow.qml), built only while one plays. Declared
+        // before the island so its beams come out from under the island's bottom edge; the island's
+        // rim and halo follow it (outlineTop.rim, the shadow's color).
+        readonly property var show: lightShowLoader.item
+        Loader {
+            id: lightShowLoader
+            property bool wanted: false
+            anchors.fill: parent
+            source: wanted ? "island/LightShow.qml" : ""
+            onLoaded: {
+                item.originX = Qt.binding(function() { return keyRoot.width * 0.5 + islandWin.shakeX })
+                item.originY = Qt.binding(function() { return islandContainer.y + islandContainer.height * islandWin.uiScale * islandWin.bodyScale })
+                item.islandW = Qt.binding(function() { return islandWin.bodyW * islandWin.uiScale })
+                item.start()
+            }
+        }
+        Connections {
+            target: lightShowLoader.item
+            // the island dances a little on each beat, and jolts with the thunder
+            function onBeat(n) { islandWin.bumpIsland(0.16) }
+            function onStrike() { islandWin.bumpIsland(0.5) }
+            // the beams have met: the confetti cannon, in the rig's colors
+            function onFinale() {
+                confetti.burst(lightShowLoader.item.confettiColors)
+                outlineTop.triggerShine()
+                islandWin.bumpIsland(0.8)
+            }
+            // let it go (after its own signal has returned)
+            function onFinished() { Qt.callLater(function() { lightShowLoader.wanted = false }) }
+        }
+
         // Main Scaled & Spring-Animated Island Container
         Item {
             id: islandContainer
+            Accessible.role: Accessible.Grouping
+            Accessible.name: Backend.appName
             width: islandWin.bodyW + islandWin.earS * 2
             height: islandWin.bodyH
             x: (parent.width - width) * 0.5 + islandWin.shakeX
@@ -764,10 +927,16 @@ Window {
                 topRightRadius: radius * (1 - topSq)
                 bottomLeftRadius: radius
                 bottomRightRadius: radius
-                blur: glow ? 22 : 26
-                spread: glow ? 2.5 : 0
+                // during the light show the halo takes the beat's color and swells with it
+                readonly property real showGlow: keyRoot.show ? keyRoot.show.glow : 0
+                blur: glow ? 22 + 10 * showGlow : 26
+                spread: glow ? 2.5 + 5 * showGlow : 0
                 offset: Qt.vector2d(0, glow ? 2 : 8)
                 color: {
+                    if (keyRoot.partyGlow && keyRoot.show) {
+                        var c = keyRoot.show.glowColor
+                        return Qt.rgba(c.r, c.g, c.b, 0.85)
+                    }
                     if (keyRoot.partyGlow) return "#d9a78bfa"
                     if (keyRoot.playingGlow) return Backend.media.artColor || "#800a84ff"
                     return "#96000000"
@@ -1146,6 +1315,21 @@ Window {
                     onTapped: Backend.dispatch("island:click")
                 }
 
+                // The open island, clicked where there's no control: it takes the keyboard, so ← →,
+                // 1–8, Space, ? and F1 reach it after a hover opened it (a hover never takes it, and
+                // a button pressed doesn't either: playing a song mustn't steal your typing). The
+                // press goes on (not accepted), so a page swipe still starts from here.
+                MouseArea {
+                    anchors.fill: parent
+                    visible: islandWin.isExpanded && islandWin.overlayMode === ""
+                    z: -1
+                    onPressed: function(mouse) {
+                        Backend.setKeyboardFocusAllowed(true, true)
+                        keyRoot.forceActiveFocus()
+                        mouse.accepted = false
+                    }
+                }
+
                 // ============================================================
                 // Stage C: Expanded Pages Carousel + Interactive Drag + PageDock
                 // (island/ExpandedStage.qml)
@@ -1197,6 +1381,22 @@ Window {
                     scale: shown ? Math.min(1.0, islandWin.bodyW / 668.0) : 0.95
                     Behavior on opacity { NumberAnimation { duration: Motion.ms(180); easing.type: Motion.enter } }
                     source: (shown || wanted) ? "overlays/WallpaperOverlay.qml" : ""
+                }
+
+                // every shortcut (? / F1, the menu, --ipc shortcuts): built when first asked for
+                Loader {
+                    readonly property bool shown: islandWin.overlayMode === "shortcuts"
+                    property bool wanted: false
+                    onShownChanged: if (shown) wanted = true
+                    width: 560
+                    height: 456
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: opacity > 0.01
+                    opacity: shown ? 1.0 : 0.0
+                    scale: shown ? Math.min(1.0, islandWin.bodyW / 560.0) : 0.95
+                    Behavior on opacity { NumberAnimation { duration: Motion.ms(180); easing.type: Motion.enter } }
+                    source: (shown || wanted) ? "overlays/ShortcutsOverlay.qml" : ""
                 }
 
                 // Incoming File Drag-and-Drop Overlay Ring & DropArea
@@ -1276,6 +1476,10 @@ Window {
                 att: islandWin.att
                 showFill: false
                 showOutline: true
+                // the light show: the rim lit in the rig's color, a spot running round it
+                rim: keyRoot.show ? keyRoot.show.rim : 0
+                rimColor: keyRoot.show ? keyRoot.show.rimColor : "white"
+                rimAngle: keyRoot.show ? keyRoot.show.rimAngle : 0
                 z: 20
             }
         }

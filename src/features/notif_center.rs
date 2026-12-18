@@ -11,7 +11,7 @@ use crate::app_info::data_dir;
 use crate::features::notifications::is_muted;
 use crate::gfx::BgraImage;
 use crate::qt;
-use crate::store::{read_json, write_atomic, AppSettings};
+use crate::store::{read_data_json, write_atomic, AppSettings};
 use chrono::{DateTime, Local, TimeZone};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -120,7 +120,7 @@ impl NotifCenter {
     }
 
     pub fn load_from(dir: PathBuf) -> Self {
-        let notes: Vec<Note> = read_json(&file_path(&dir)).unwrap_or_default();
+        let notes: Vec<Note> = read_data_json(&file_path(&dir)).unwrap_or_default();
         let next_id = notes.iter().map(|n| n.id).max().unwrap_or(0) + 1;
         Self { notes, next_id, icons_shown: HashSet::new(), dir }
     }

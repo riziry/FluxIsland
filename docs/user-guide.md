@@ -4,6 +4,7 @@ Everything Flux Island does, and how to use it. New here? The [README](../README
 version and the download. Making it look and behave your way is in [Make it yours](customizing.md).
 
 - [The closed island](#the-closed-island)
+- [More than one screen](#more-than-one-screen)
 - [Pill or notch](#pill-or-notch)
 - [The pages](#the-pages)
 - [Floating To-do and AI chat](#floating-to-do-and-ai-chat)
@@ -13,6 +14,7 @@ version and the download. Making it look and behave your way is in [Make it your
 - [Mouse and touchpad](#mouse-and-touchpad)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Setting up the extras](#setting-up-the-extras)
+- [Comfort: motion, screen readers, battery](#comfort-motion-screen-readers-battery)
 - [Settings](#settings)
 - [Where your data lives](#where-your-data-lives)
 
@@ -47,8 +49,25 @@ version and the download. Making it look and behave your way is in [Make it your
   messages from the same app are grouped on one card with a counter. Click a card to bring the app
   forward. (Windows has to allow it once: see [Setting up the extras](#notifications-from-other-apps).)
 - **Do not disturb**: holds app notifications and gives you a summary when you turn it off.
+  `Ctrl+Alt+Q`, the island's menu or Home's moon chip switch it. It also goes on while Windows' own
+  Do not disturb is on (Focus assist on Windows 10, or a focus session); Settings → Notifications
+  → *Follow Windows' Do not disturb* turns that off.
 - **Smart visibility**: tucks into a tiny tab over fullscreen video and games, or when a window sits
   under it.
+
+## More than one screen
+
+The island sits on your main screen. Settings → Size & position → *Screen* puts it on another one,
+or lets it move:
+
+- **A screen of your choice**, by name. While that screen isn't connected (a laptop away from its
+  dock), the island waits on the main screen and goes back when it returns.
+- **Where the pointer is**: it moves to the screen you point at, a moment after you get there.
+- **Where you're working**: it moves to the screen of the window in front.
+
+When it moves, it rises into the top edge and drops onto the new screen (the `screen` animation in
+Settings → Animation). It never moves while it's open. Settings opens on the island's screen. In the config file:
+`island:monitor = primary | mouse | active | 2 | <part of a screen's name>` (numbers count from the left).
 
 <p align="center">
   <img src="screenshots/event-notify.png" width="485" alt="A Discord message shown on the island">
@@ -77,12 +96,12 @@ can add pages of their own.
 |---|---|
 | **Home** | Greeting, clock, battery, the weather (type a city in Settings → Pages & Home; from Open-Meteo, no account needed), a "Now" card (running timer, what's on the calendar within the hour, the playing song, today's next entry or to-do) and up to 5 shortcuts you choose. Click the date for the Calendar. |
 | **Media** | Artwork, title, artist, the source app, a seek bar that shows the time under the pointer, play/pause/skip, a volume slider (click the speaker to mute), blurred ambient artwork, a record that turns beside the artwork, and equalizer bars that follow the actual audio. **Lyrics** (the Lyrics button; from LRCLIB, no account needed): the words scroll with the song and the line being sung lights up; drag or wheel to read ahead, click a line to jump there, and nudge a song's timing with − / + if its lyrics run early or late. Works with any app that shows media controls in Windows. |
-| **Calendar** | **Week** (a strip of the week and the picked day's list) or **Month** (a grid). Add in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `rapat besok jam 3 sore`; the field reads back where it will land as you type. Reminders show on the island 10 minutes ahead. Everything stays on your PC: nothing is synced with Google or Outlook. |
+| **Calendar** | **Week** (a strip of the week and the picked day's list) or **Month** (a grid). Add in plain words, in English or Indonesian: `lunch 12:30`, `gym every monday 7am`, `dentist tomorrow 3pm`, `call mom in an hour`, `rent on the 15th`, `review next month`, `standup every other monday`, `movie tonight at 8`, `rapat besok jam 3 sore`, `bayar kos tanggal 15`; the field reads back where it will land as you type. Reminders show on the island 10 minutes ahead. Everything stays on your PC: nothing is synced with Google or Outlook. |
 | **Notifications** | The notification center: app notifications the island received (also while Do Not Disturb held them back) and calendar reminders, newest first, with a dot on the dock while some are unread. Click one to bring its app to the front, × to remove it, or Clear all. |
 | **AI chat** | Claude, Gemini or GPT. Sign in through the official CLIs in your browser, or use an API key. Markdown replies (tables, code blocks with copy, task lists…), with the model name under every answer. |
-| **Timer** | A ring you set like a kitchen timer: drag its knob round (one turn is an hour), scroll, use − / +, or pick a quick start. **Focus** mode runs focus and break rounds back to back (25 / 5 min, four rounds and a long break by default; all adjustable), with the whole session drawn round the ring and a chime at each change. |
-| **To-do** | Add, edit in place, tick off, drag to reorder, *Undo* a delete. Give a task a date as you type it (`pay rent friday`, `call bank tomorrow 9am`) or with the calendar button on its row: dated tasks show on the Calendar and remind you. Pop it out into a [floating window](#floating-to-do-and-ai-chat). |
-| **Shelf** | Drop files on the island to park them, and drag them out later (Copy or Move). The **Clipboard** tab keeps your last 40 text copies: click one to copy it again, drag it out as a .txt, or pin it to the Shelf. Passwords stay hidden behind dots until you press the eye. Kept in memory only, never saved. |
+| **Timer** | A ring you set like a kitchen timer: drag its knob round (one turn is an hour), scroll, use − / +, or pick a quick start. Or type it in the field under the Timer / Focus switch, in plain words: `tea 4 min`, `half an hour`, `25`, `until 5pm`, `masak mie sejam`; the field says how it reads it, Enter starts it, and a name (`tea`) shows on the page, on the timer bubble and in the note when it ends. **Focus** mode runs focus and break rounds back to back (25 / 5 min, four rounds and a long break by default; all adjustable), with the whole session drawn round the ring and a chime at each change. |
+| **To-do** | Add, edit in place, tick off, drag to reorder, *Undo* a delete. Give a task a date as you type it (`pay rent friday`, `call bank tomorrow 9am`, `renew lease in 2 months`) or with the calendar button on its row: dated tasks show on the Calendar and remind you. The field says when it will be due as you type. A task can repeat: `water plants every monday`, `vitamins every morning`, `review every other friday`; ticked off, it comes back on its next day instead of being done. Pop it out into a [floating window](#floating-to-do-and-ai-chat). |
+| **Shelf** | Drop files on the island to park them, and drag them out later (Copy or Move). The **Clipboard** tab keeps your last 40 copies, pictures and screenshots too (up to 12): click one to copy it again, drag it out as a .txt or .png, or pin it to the Shelf. Passwords stay hidden behind dots until you press the eye, and a picture an app marks private isn't kept. Kept in memory only, never saved. |
 | **System** | CPU, memory and disk gauges that change colour under load, a CPU history chart, uptime and process count. |
 | **Games** | Blocks, Sudoku (three levels), Mines and Merge, with best scores kept, plus the games your extensions bring. Past four games the row scrolls sideways. |
 
@@ -137,7 +156,8 @@ can add pages of their own.
 ## Launcher
 
 Press **Alt+Space** to search installed apps and your files, calculate (`12*7`), start a timer
-(`5 min`, `1h30`, `90s`, or `5 menit`), open websites, or search the web with `?term`.
+(`5 min`, `1h30`, `90s`, `five minutes`, `5 menit`; with a name or an end after the word *timer*:
+`timer 10 min pasta`, `timer until 5pm`), open websites, or search the web with `?term`.
 
 - **Your schedule**: `schedule dentist tomorrow 3pm` (or `remind me to call mom at 6`, `jadwal rapat
   besok jam 3 sore`) puts it on the calendar, and `todo pay rent friday` adds a to-do with that
@@ -175,6 +195,8 @@ Press **Alt+Space** to search installed apps and your files, calculate (`12*7`),
   slide, cross-fade, stack or zoom.
 - **Quick to start**: the island builds only what its first frame shows; the other pages are
   built when you first open them.
+- **What's new**: after an update, a note on the island opens Settings → About, which lists what
+  changed in this version (turn the note off there, or `general:whats_new = false`).
 - **Setup wizard** on first start (run it again from the tray menu → *Setup wizard…*), and a hidden
   easter egg somewhere in Settings.
 
@@ -187,7 +209,7 @@ Press **Alt+Space** to search installed apps and your files, calculate (`12*7`),
 | Click the clock or timer bubble | Open Home, or the Timer page |
 | Swipe on the touchpad, scroll over the page dots, or press ← → | Change page |
 | Hover the page dots | See every page as an icon dock; click one to jump there |
-| Right-click the island (or the tray icon) | The menu: Settings, Wallpapers, Do not disturb, Setup wizard, Quit |
+| Right-click the island (or the tray icon) | The menu: Settings, Wallpapers, Keyboard shortcuts, Do not disturb, Setup wizard, Quit |
 | Scroll over the closed island | Change the volume |
 | Middle-click the island | Play / pause |
 | Drop files on the island | Add them to the Shelf |
@@ -211,8 +233,14 @@ All of them can be changed in Settings → Shortcuts, or in the config file's `h
 | `Ctrl+Alt+W` | Wallpaper picker |
 | `Ctrl+Alt+D` | Dismiss the current event |
 | `Ctrl+Alt+S` | Settings |
+| `Ctrl+Alt+Q` | Do not disturb on / off |
 
-Inside the open island: `1`–`8` jump to a page, and `Space` plays/pauses (or pauses the timer).
+Inside the open island: `1`–`8` jump to a page, `Space` plays/pauses (or pauses the timer), and
+`?` or `F1` shows every shortcut on the island (also *Keyboard shortcuts* in the island's menu, or a
+shortcut of its own in Settings → Shortcuts). These keys reach the island once it has the keyboard:
+opened with `Ctrl+Alt+I` (or another shortcut), or, after a hover opened it, once you click an empty
+spot on it. A hover never takes the keyboard, and neither does pressing a button on the island, so
+playing a song never steals your typing.
 Games have their own keys (Blocks: ← → ↑ ↓ Space P; Sudoku: 1–9, arrows, Backspace).
 
 ## Setting up the extras
@@ -248,6 +276,21 @@ Wallhaven only returns NSFW results to a signed-in account:
 
 NSFW thumbnails are blurred until you hover them (this can be turned off).
 
+## Comfort: motion, screen readers, battery
+
+- **Calm motion** (Settings → Animation → *Comfort*): nothing bounces, flashes or shakes, pages
+  fade instead of sliding, and the extras (confetti, the light show) stay off. It only ever turns
+  animations down. The island also follows Windows' own switch (Windows Settings → Accessibility →
+  Visual effects → *Animation effects*): while that's off it moves calmly, or not at all, as you
+  choose there.
+- **Screen readers**: Narrator, NVDA and JAWS read each note and notification aloud as it comes
+  (not volume or brightness; Settings → Notifications → *Read notes aloud*). Settings' switches,
+  sliders and menus are named after their rows, and the page dock reads as tabs.
+- **Saving power** (Settings → Advanced → *Saving power*): while Windows' energy saver is on (or on
+  battery, or always, as you choose), the island pauses the sound bars and the audio capture behind
+  them, turns off the blurred artwork, the album glow and the turning record, and calms its motion.
+  Each of the three has its own switch. In the config file: the `power` section.
+
 ## Settings
 
 Open Settings from the island's right-click menu, the tray icon, the Home shortcut, or
@@ -258,9 +301,9 @@ Open Settings from the island's right-click menu, the tray icon, the Home shortc
 | Group | Sections |
 |---|---|
 | | General (your name, start with Windows, the greeting) |
-| Island | Appearance (theme, style, corners, background, border, font, with a live preview) · Size & position · Visibility & clock · Mouse & touchpad · Animation (speed, springiness, page transitions and each animation on its own, with a live preview) · Notifications |
+| Island | Appearance (theme, style, corners, background, border, font, with a live preview) · Size & position (and which screen) · Visibility & clock · Mouse & touchpad · Animation (calm motion, speed, springiness, page transitions and each animation on its own, with a live preview) · Notifications (and screen readers) |
 | Pages | Pages & Home (where it opens, page order, Home shortcuts, weather) · Media · Timer, To-do & Calendar · AI chat · Launcher & wallpapers · Extensions |
-| System | Shortcuts · Advanced (renderer, config file, data folder, how each page loads, setup) · About (version, updates) |
+| System | Shortcuts · Advanced (saving power, renderer, config file, data folder, how each page loads, setup) · About (version, updates, what's new) |
 
 Everything here is also in a plain text file: see [Make it yours](customizing.md).
 
@@ -275,6 +318,8 @@ Everything here is also in a plain text file: see [Make it yours](customizing.md
 - `ai-chat.json`: the current AI conversation.
 - `extensions\`, `extension-data\`: installed extensions, and what each keeps.
 - `error.log`, `crashes\`: what went wrong, for [troubleshooting](troubleshooting.md).
+- `*.bad-<date-time>.json`: a data file the island couldn't read, renamed rather than overwritten
+  (see [troubleshooting](troubleshooting.md)).
 
 Downloaded wallpapers go to your wallpaper folder (by default `Pictures\Wallpapers`). Back up the
 folder (or just `fluxisland.conf`) to keep your setup.

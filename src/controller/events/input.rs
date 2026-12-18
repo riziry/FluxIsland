@@ -29,18 +29,41 @@ impl AppController {
             AppEvent::ClipboardUpdated => {
                 // read once: the history and the "Copied" notification both use it
                 let copied = crate::clipboard::read_text();
+                // A picture was copied: no text beside it, or only its address (a browser's "Copy
+                // image" puts the link up too). Then the picture is what's kept, not the link.
+                let picture = crate::clipboard::has_image()
+                    && copied.as_ref().map_or(true, |(t, secret)| !*secret && crate::clipboard::is_just_an_address(t));
                 // history first, whatever the notification setting. A password (marked private by
                 // the app that copied it) is kept too, but only ever shown as dots until revealed.
                 if self.store.s.clip_history {
-                    if let Some((text, secret)) = &copied {
+                    if picture {
+                        // (not our own copy back: that one is in the list already)
+                        if self.store.s.clip_images && !self.clip.ours(now) {
+                            self.read_clip_image();
+                        }
+                    } else if let Some((text, secret)) = &copied {
                         if self.clip.history_mut().push(text.clone(), *secret, Local::now()) {
                             self.publish_shelf();
                         }
                     }
                 }
                 if self.store.s.ev_clipboard && self.clip.note_due(now) {
-                    if let Some((title, sub)) = copied_summary(&copied) {
+                    let summary = if picture {
+                        Some(("Copied".to_string(), "Picture".to_string()))
+                    } else {
+                        copied_summary(&copied)
+                    };
+                    if let Some((title, sub)) = summary {
                         self.post_toast(copied_toast(title, sub, self.accent()));
+                    }
+                }
+            }
+            AppEvent::ClipImageReady { gen, image } => {
+                // dropped when the history was cleared or turned off meanwhile
+                let wanted = gen == self.clip.image_epoch() && self.store.s.clip_history && self.store.s.clip_images;
+                if let (true, Some(img)) = (wanted, image) {
+                    if self.clip.history_mut().push_image(img, Local::now()) {
+                        self.publish_shelf();
                     }
                 }
             }

@@ -68,12 +68,11 @@ impl Store {
         let settings_path = dir.join("settings.json");
         let todos_path = dir.join("todos.json");
 
+        // A file that's there but can't be read is moved aside before the defaults take its place
+        // (`read_data_json`), so the next save can't overwrite it; the island says so once it's up.
         let mut first_run = false;
         let mut s = if settings_path.exists() {
-            match read_json::<AppSettings>(&settings_path) {
-                Some(loaded) => loaded,
-                None => AppSettings::default(),
-            }
+            read_data_json::<AppSettings>(&settings_path).unwrap_or_default()
         } else {
             first_run = true;
             AppSettings::default()
@@ -85,13 +84,8 @@ impl Store {
         let conf = Config::new(config_path());
         let conf_problems = conf.load(&mut s);
 
-        let todos = if todos_path.exists() {
-            read_json::<Vec<TodoItem>>(&todos_path).unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-
-        let schedule = read_json::<ScheduleFile>(&dir.join("schedule.json")).unwrap_or_default();
+        let todos = read_data_json::<Vec<TodoItem>>(&todos_path).unwrap_or_default();
+        let schedule = read_data_json::<ScheduleFile>(&dir.join("schedule.json")).unwrap_or_default();
 
         let exe_path = env::current_exe().unwrap_or_else(|_| PathBuf::from("FluxIsland.exe"));
 

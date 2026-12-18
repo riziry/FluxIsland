@@ -249,6 +249,7 @@ takes it from there.
 | Middle-click the island | Play / pause |
 | Drop files on the island | Park them on the Shelf |
 | `Ctrl+Alt+I` · `Alt+Space` · `Ctrl+Alt+S` | Open the island · the launcher · Settings |
+| `?` or `F1` in the open island | Every shortcut (opened by hover? click an empty spot on it first) |
 
 Every shortcut can be changed; the full list is in the [user guide](docs/user-guide.md#keyboard-shortcuts).
 

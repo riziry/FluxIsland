@@ -60,6 +60,14 @@ impl AppController {
                 self.push_windows();
             }
             "setup" => self.open_wizard(arg1.parse::<i32>().unwrap_or(0)),
+            // Do Not Disturb: on | off | (nothing: flip what shows)
+            "dnd" => match arg1 {
+                "on" | "1" | "true" => self.set_do_not_disturb(true),
+                "off" | "0" | "false" => self.set_do_not_disturb(false),
+                _ => self.toggle_do_not_disturb(),
+            },
+            // the list of every shortcut, on the island
+            "shortcuts" | "keys" => self.open_overlay("shortcuts"),
             "caffeine" => {
                 let on = match arg1 {
                     "on" | "1" | "true" => true,
@@ -84,8 +92,15 @@ impl AppController {
                 }
                 "cancel" => self.cancel_timer(),
                 other => {
-                    if let Ok(secs) = other.parse::<f64>() {
+                    // `timer 300` (seconds, as always), or in words: `timer tea 4 min`,
+                    // `timer until 5pm`, `timer half an hour`
+                    if let (Ok(secs), true) = (other.parse::<f64>(), parts.len() == 2) {
                         self.start_timer_secs(secs);
+                    } else if let Some(a) =
+                        crate::launcher::duration::parse_timer_ask(&rest, chrono::Local::now().naive_local(), true)
+                    {
+                        // (a bare number in words mode is minutes: `timer 300` above stays seconds)
+                        self.start_timer_named(a.secs as f64, &a.label);
                     }
                 }
             },

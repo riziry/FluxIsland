@@ -124,6 +124,8 @@ QtObject {
 ${names.map((n) => `    property var ${n}: ${slice(n)}`).join('\n')}
     property var islandOpen: ${slice('island_open')}
     property var islandClosed: ${slice('island')}
+    // this version's notes, as the windows slice has them while Settings is open
+    property var whatsNewSample: ${slice('whats_new')}
     property string appName: "Flux Island"
     property bool cursorInside: false
     property int cursorBubble: -1
@@ -141,6 +143,10 @@ ${names.map((n) => `    property var ${n}: ${slice(n)}`).join('\n')}
     function raiseOverlayWindow(w) {}
     function cursorPos() { return Qt.point(0, 0) }
     function screenInfoAt(x, y) { return { x: 0, y: 0, w: 1920, h: 1080, workX: 0, workY: 0, workW: 1920, workH: 1040, leftOpen: false, rightOpen: false } }
+    // two screens, the island on the first (Settings → Size & position lists them)
+    property var islandScreen: ({ x: 0, y: 0, w: 1920, h: 1080, name: "Screen A", key: "Screen A", number: 1 })
+    function screenList() { return [{ key: "Screen A", name: "Screen A", number: 1, w: 1920, h: 1080, primary: true, here: true }, { key: "Screen B", name: "Screen B", number: 2, w: 2560, h: 1440, primary: false, here: false }] }
+    signal screensChanged()
     function setIslandInteractiveRect(x, y, w, h) {}
     function setIslandBubbleRect(i, x, y, w, h) {}
     function setKeyboardFocusAllowed(allow, activateNow) {}

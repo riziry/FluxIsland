@@ -40,15 +40,15 @@ impl AppController {
         timed(self, "calendar", |c| c.push_calendar());
         timed(self, "notifications", |c| c.push_notifications());
         timed(self, "extensions", |c| c.push_extensions());
-        qt::sync_tray(self.store.s.do_not_disturb, self.toggles.caffeine());
+        qt::sync_tray(self.dnd_now(), self.toggles.caffeine());
     }
 
     pub fn push_theme(&self) {
-        qt::set_slice(SliceId::Theme, &theme::slice(&self.store.s, self.walls.seed()));
+        qt::set_slice(SliceId::Theme, &theme::slice(&self.store.s, self.walls.seed(), &self.comfort_fx()));
     }
 
     pub fn push_media(&self) {
-        let v = self.media.slice(Instant::now(), self.svc.volume(), self.store.s.waveform);
+        let v = self.media.slice(Instant::now(), self.svc.volume(), self.waveform_now());
         qt::set_slice(SliceId::Media, &v);
     }
 
@@ -62,7 +62,7 @@ impl AppController {
 
     pub fn push_todos(&self) {
         let now = chrono::Local::now().naive_local();
-        qt::set_slice(SliceId::Todos, &todos::slice(&self.store.todos, &self.store.s, now));
+        qt::set_slice(SliceId::Todos, &todos::slice(&self.store.todos, &self.store.s, now, self.todo_field.read()));
     }
 
     pub fn push_calendar(&self) {
@@ -107,6 +107,7 @@ impl AppController {
 
     /// Sends the Shelf slice with the cached file list (cheap: every copy can call it).
     pub fn publish_shelf(&self) {
+        crate::features::clipboard::sync_thumbs(self.clip.history());
         qt::set_slice(SliceId::Shelf, &self.shelf.slice(&self.store.s, self.clip.history()));
     }
 
@@ -144,7 +145,27 @@ impl AppController {
     }
 
     pub fn push_windows(&self) {
-        let v = self.windows.slice(self.svc.updater_snapshot(), self.store.first_run);
+        let mut v = self.windows.slice(self.svc.updater_snapshot(), self.store.first_run);
+        // Settings → About's "What's new": this version's notes, only while Settings is open
+        if self.windows.settings_open() {
+            if let (Some(n), Some(o)) = (crate::whats_new::notes_for(VERSION), v.as_object_mut()) {
+                let t = self.tokens();
+                let style = crate::markdown::MdStyle {
+                    accent: &t.accent.to_qml(),
+                    code_bg: &t.raised.to_qml(),
+                    muted: &t.text2.to_qml(),
+                    mono_font: "JetBrainsMono Nerd Font",
+                };
+                o.insert(
+                    "whatsNew".into(),
+                    json!({
+                        "version": n.version,
+                        "date": n.date,
+                        "blocks": crate::markdown::markdown_to_json(&n.markdown, &style),
+                    }),
+                );
+            }
+        }
         qt::set_slice(SliceId::Windows, &v);
     }
 
@@ -237,6 +258,11 @@ impl AppController {
                 "userCommands": s.commands.keys().cloned().collect::<Vec<String>>(),
                 "recentNotifyApps": recent_chips,
                 "notifyStatus": self.notes.status(),
+                // Windows' own Do not disturb: on now, and whether this Windows lets the island see it
+                "windowsDnd": self.notes.windows_dnd(),
+                "windowsDndWatched": self.windows_dnd.is_some(),
+                // calm motion and power saving: what Windows says, what the island does about it
+                "comfort": self.comfort.status(s),
                 "notifyMutedCsv": s.notify_muted.join(", "),
                 "audioAvailable": svc.audio.as_ref().is_some_and(|a| a.available),
                 "brightnessAvailable": svc.brightness.as_ref().is_some_and(|b| b.is_available()),

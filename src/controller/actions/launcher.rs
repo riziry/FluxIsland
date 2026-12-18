@@ -102,6 +102,10 @@ impl AppController {
                 self.start_timer_secs(secs as f64);
                 self.expand(Some("timer"), true);
             }
+            LaunchAction::StartTimerNamed(secs, label) => {
+                self.start_timer_named(secs as f64, &label);
+                self.expand(Some("timer"), true);
+            }
         }
     }
 }

@@ -66,6 +66,31 @@ IslandBridge::IslandBridge(const FluxRustCallbacks& cb, QObject* parent)
         }
     });
 
+    // The island's screen: screens coming and going, the primary one changing, a screen's
+    // resolution or place changing (see island_window.cpp)
+    if (auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        for (QScreen* s : QGuiApplication::screens()) {
+            watchScreen(s);
+        }
+        connect(app, &QGuiApplication::screenAdded, this, [this](QScreen* s) {
+            watchScreen(s);
+            updateIslandScreen();
+            emit screensChanged();
+        });
+        connect(app, &QGuiApplication::screenRemoved, this, [this](QScreen*) {
+            // (the QPointers to it are already cleared)
+            QTimer::singleShot(0, this, [this]() {
+                updateIslandScreen();
+                emit screensChanged();
+            });
+        });
+        connect(app, &QGuiApplication::primaryScreenChanged, this, [this](QScreen*) {
+            updateIslandScreen();
+            emit screensChanged();
+        });
+    }
+    updateIslandScreen();
+
     // React the moment another window takes the foreground (see onForegroundChanged)
     m_fgHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND,
@@ -314,10 +339,18 @@ void IslandBridge::updateSlice(int32_t sliceId, const QByteArray& jsonUtf8) {
             m_settings = std::move(map);
             emit settingsChanged();
             break;
-        case SLICE_ISLAND:
+        case SLICE_ISLAND: {
             m_island = std::move(map);
+            const QString mode = m_island.value(QStringLiteral("monitor")).toString();
+            if (mode != m_monitorMode) {
+                m_monitorMode = mode;
+                m_followScreen = nullptr;
+                m_pendingScreen = nullptr;
+                updateIslandScreen();
+            }
             emit islandChanged();
             break;
+        }
         case SLICE_ACTIVE_EVENT:
             m_activeEvent = std::move(map);
             emit activeEventChanged();

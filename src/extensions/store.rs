@@ -1,7 +1,7 @@
 //! What an extension keeps between runs (`ext.store` in QML): one JSON object per extension in
 //! `%APPDATA%\FluxIsland\extension-data\<id>.json`, written whole and atomically.
 
-use crate::store::{read_json, write_atomic};
+use crate::store::{read_data_json, write_atomic};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ fn file(root: &Path, id: &str) -> PathBuf {
 }
 
 pub fn load(root: &Path, id: &str) -> Map<String, Value> {
-    read_json::<Map<String, Value>>(&file(root, id)).unwrap_or_default()
+    read_data_json::<Map<String, Value>>(&file(root, id)).unwrap_or_default()
 }
 
 /// Writes it (an empty one removes the file). False when it's over `max_bytes`.

@@ -117,6 +117,9 @@ pub fn run(args: &[String]) -> i32 {
     let sub = args.first().map(|s| s.to_ascii_lowercase()).unwrap_or_default();
     // the switches in the config file / Settings → Extensions
     let s = crate::store::Store::load().s;
+    for k in crate::store::take_kept_aside() {
+        println!("Couldn't read {}: what was in it is safe in {}", k.file, k.aside.display());
+    }
     if !s.ext_enabled && matches!(sub.as_str(), "new" | "install" | "import" | "update" | "list") {
         println!("Extensions are off: turn them on in Settings → Extensions, or `extensions {{ enabled = true }}` in the config file.");
         if sub != "list" {

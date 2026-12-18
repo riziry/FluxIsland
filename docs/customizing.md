@@ -25,13 +25,18 @@ And [from scripts](#4-from-scripts): a running island takes commands from the co
 | Hang it from the screen edge (notch) | Appearance → Style | `appearance:style = notch` |
 | Change its corners, background, border, font | Appearance | `appearance:corners = rounded` · `appearance:font = inter` |
 | Make it bigger or smaller, or move it | Size & position | `island:size = large` · `island:offset_y = 6` |
+| Put it on another screen, or let it follow me | Size & position → Screen | `island:monitor = 2` · `mouse` · `active` · `DELL` |
 | Pick which pages show, and their order | Pages & Home | `pages:order = home, media, calendar` · `pages:hidden = shelf` |
 | Pick Home's shortcut tiles | Pages & Home | `pages:home_tiles = search, timer, ai, settings` |
 | Open it with a click instead of a hover | Mouse & touchpad | `island:open_on_hover = false` |
 | Calm the animations down (or turn them off) | Animation | `animation:speed = slow` (or `off`) |
 | Turn off one animation only | Animation → What moves | `animations { bump = off }` |
+| No bouncing, flashing or sliding | Animation → Comfort | `animation:calm = true` |
+| Save battery | Advanced → Saving power | `power:saver = battery` |
 | Hide it completely over fullscreen apps | Visibility & clock | `island:fullscreen_tab = false` |
 | Change a keyboard shortcut | Shortcuts | `hotkeys { launcher = Alt+Space }` |
+| Keep Do not disturb apart from Windows' | Notifications | `notifications:follow_windows = false` |
+| Keep copied pictures out of the clipboard history | Timer, To-do, Calendar & Shelf | `shelf:clip_images = false` |
 | Add my own command to the launcher | (config file only) | `commands { github = https://github.com }` |
 | Add a page, a window or a game | Extensions | `extensions { load = habits, comet }` |
 

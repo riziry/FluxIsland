@@ -221,6 +221,13 @@ Item {
                         readonly property var pg: dock.pages[index] || ({})
                         readonly property bool isActive: cell.pg.key === dock.currentPage
                         readonly property bool isHovered: cellMa.containsMouse
+                        // a screen reader reads the dock as the island's page tabs
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: cell.pg.label || cell.pg.key || ""
+                        Accessible.checkable: true
+                        Accessible.checked: cell.isActive
+                        Accessible.focusable: true
+                        Accessible.onPressAction: Backend.dispatch("page:go", cell.pg.key)
 
                         // the icon of the page we just landed on gives a small pop
                         onIsActiveChanged: if (isActive && dock.motionOn) iconPop.restart()

@@ -6,6 +6,7 @@ pub mod net_bt;
 pub mod notify;
 pub mod power_sys;
 pub mod privacy;
+pub mod system_prefs;
 pub mod visualizer;
 pub mod winkeys;
 
@@ -84,8 +85,15 @@ pub enum AppEvent {
     HotkeyPressed(i32),
     BounceHotkey,
     ClipboardUpdated,
+    /// An image copied to the clipboard, read and shrunk on a worker (`gen`: which copy it was).
+    ClipImageReady { gen: u64, image: Option<std::sync::Arc<crate::clipboard::ClipImage>> },
+    /// A power change: the charger, the battery, or energy saver going on or off.
     PowerBroadcast,
     DisplayChanged,
+    /// Windows' own Do not disturb went on or off (`system_prefs::WindowsDndWatcher`).
+    WindowsDnd(bool),
+    /// Windows broadcast a setting change that may be its Animation effects switch.
+    SystemPrefsChanged,
     AudioRehook,
     VolumeChanged {
         level: f32,

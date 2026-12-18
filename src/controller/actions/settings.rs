@@ -363,13 +363,21 @@ impl AppController {
             "evapps" | "notifyhistory" => self.apply_notify_listening(),
             // off means forgotten, not hidden
             "cliphistory" if !self.store.s.clip_history => {
-                self.clip.history_mut().clear();
+                self.clip.forget_all();
+                self.publish_shelf();
+            }
+            "clipimages" if !self.store.s.clip_images => {
+                self.clip.forget_images();
                 self.publish_shelf();
             }
             "linuxwinkeys" => self.svc.apply_winkeys(&self.store.s),
             // the file index is walked again (or let go of, when it's turned off)
             "filesearch" | "filesearchfolders" => self.launcher.reset_files(now),
             "onlineprovider" => self.walls.clear_query(),
+            // what power saving and calm motion turn down: the sound bars are in the media slice
+            "powersaver" | "saverbars" | "savereffects" | "savermotion" | "calmmotion" | "followwindowsmotion" => self.push_media(),
+            // Do Not Disturb may now be on (or off) because of Windows' own
+            "followwindowsdnd" => qt::sync_tray(self.dnd_now(), self.toggles.caffeine()),
             _ => {}
         }
         let online_changed = matches!(

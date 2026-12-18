@@ -29,6 +29,8 @@ pub enum ToastAction {
     StopAlarm,
     /// Open the config file (its note says what is wrong in it).
     OpenConfig,
+    /// Show this file in File Explorer (a data file kept aside because it couldn't be read).
+    RevealFile(std::path::PathBuf),
 }
 
 #[derive(Clone, Debug)]

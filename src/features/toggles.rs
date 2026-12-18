@@ -9,13 +9,20 @@ use std::time::{Duration, Instant};
 pub struct Toggles {
     caffeine: bool,
     party_until: Option<Instant>,
-    /// bumped per party, so QML replays the confetti
+    /// bumped per party, so QML replays the show
     party_seed: i32,
+    /// this party has the light show (else it's confetti only)
+    party_lights: bool,
 }
+
+/// A party without the light show (its moment is off): the confetti and the note.
+pub const PARTY_CONFETTI_MS: u64 = 4400;
+/// The light show as designed, before the speed setting and its pace (QML's `LightShow.qml`).
+pub const LIGHT_SHOW_MS: f64 = 10000.0;
 
 impl Toggles {
     pub fn new() -> Self {
-        Self { caffeine: false, party_until: None, party_seed: 1 }
+        Self { caffeine: false, party_until: None, party_seed: 1, party_lights: false }
     }
 
     pub fn caffeine(&self) -> bool {
@@ -39,12 +46,19 @@ impl Toggles {
         self.party_seed
     }
 
-    /// Starts a party (4.4 s). None while one is still going.
-    pub fn start_party(&mut self, now: Instant) -> Option<i32> {
+    /// The light show is on now (the visualizer listens for its beat while a song plays).
+    pub fn party_lights(&self, now: Instant) -> bool {
+        self.party_lights && self.party_active(now)
+    }
+
+    /// Starts a party: the light show lasting `show_ms`, or confetti only when it's None (its
+    /// moment is off). None while one is still going.
+    pub fn start_party(&mut self, now: Instant, show_ms: Option<u64>) -> Option<i32> {
         if self.party_active(now) {
             return None;
         }
-        self.party_until = Some(now + Duration::from_millis(4400));
+        self.party_lights = show_ms.is_some();
+        self.party_until = Some(now + Duration::from_millis(show_ms.unwrap_or(PARTY_CONFETTI_MS)));
         self.party_seed = self.party_seed.wrapping_add(1);
         Some(self.party_seed)
     }
@@ -73,7 +87,7 @@ pub fn caffeine_toast(on: bool, t: &ThemeTokens) -> ToastEvent {
         })
 }
 
-pub fn party_toast(user_name: &str) -> ToastEvent {
+pub fn party_toast(user_name: &str, lights: bool) -> ToastEvent {
     let uname = user_name.trim();
     let title = if uname.is_empty() {
         "You found the secret!".to_string()
@@ -85,5 +99,30 @@ pub fn party_toast(user_name: &str) -> ToastEvent {
         .glyph("\u{E734}")
         .accent(RAINBOW[5].to_qml())
         .title(title)
-        .subtitle("Thanks for exploring")
+        .subtitle(if lights { "Lights up! Enjoy the show" } else { "Thanks for exploring" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_party_lasts_as_long_as_its_show_and_doesnt_stack() {
+        let t0 = Instant::now();
+        let mut t = Toggles::new();
+        let seed = t.start_party(t0, Some(9000)).expect("starts");
+        assert!(t.party_lights(t0 + Duration::from_millis(8900)));
+        assert!(t.start_party(t0 + Duration::from_millis(5000), Some(9000)).is_none(), "one at a time");
+        assert!(!t.party_ended(t0 + Duration::from_millis(8999)));
+        assert!(t.party_ended(t0 + Duration::from_millis(9000)));
+        assert!(!t.party_lights(t0 + Duration::from_millis(9000)));
+
+        // the light show switched off: confetti only, and no beat to listen for
+        let t1 = t0 + Duration::from_secs(20);
+        let next = t.start_party(t1, None).expect("starts again");
+        assert_ne!(next, seed, "QML plays it again");
+        assert!(!t.party_lights(t1));
+        assert!(t.party_active(t1 + Duration::from_millis(PARTY_CONFETTI_MS - 1)));
+        assert!(!t.party_active(t1 + Duration::from_millis(PARTY_CONFETTI_MS)));
+    }
 }

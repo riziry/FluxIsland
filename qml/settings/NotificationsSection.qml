@@ -11,8 +11,15 @@ ColumnLayout {
     readonly property bool appsOn: s.EvApps !== false
     readonly property string access: s.notifyStatus || "checking"
     readonly property bool needsAccess: access === "denied" || access === "not allowed yet"
+    // the Do not disturb shortcut, as Settings → Shortcuts has it
+    readonly property string dndKeys: {
+        var rows = s.hotkeyRows || []
+        for (var i = 0; i < rows.length; ++i)
+            if (rows[i].id === "dnd") return rows[i].combo || ""
+        return ""
+    }
     // open, or matching a search (the Settings window's SectionSlot shows it by this)
-    readonly property bool shown: win.showSec("events", "notifications notes alerts events volume brightness charging charger battery low critical network wifi internet bluetooth display monitor microphone mic mute song track copied clipboard apps whatsapp discord do not disturb dnd mute muted message text privacy camera webcam dot how long duration seconds")
+    readonly property bool shown: win.showSec("events", "notifications notes alerts events volume brightness charging charger battery low critical network wifi internet bluetooth display monitor microphone mic mute song track copied clipboard apps whatsapp discord do not disturb dnd mute muted message text privacy camera webcam dot how long duration seconds focus assist quiet windows screen reader narrator nvda jaws read aloud accessibility announce")
     visible: shown
     Layout.fillWidth: true
     spacing: 14
@@ -127,10 +134,25 @@ ColumnLayout {
             level: 1
             available: appsOn
             title: "Do not disturb"
-            desc: "Holds them back; you get a summary when you turn it off."
+            desc: "Holds them back; you get a summary when you turn it off. Shortcut: " + (sec.dndKeys.length > 0 ? sec.dndKeys : "none (Settings → Shortcuts)") + "."
             ToggleSwitch {
                 checked: s.DoNotDisturb || false
                 onToggled: function(v) { win.setField("DoNotDisturb", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: appsOn
+            title: "Follow Windows' Do not disturb"
+            desc: {
+                if (s.windowsDndWatched === false)
+                    return "This Windows doesn't let the island see its Do not disturb."
+                var now = s.windowsDnd ? "It's on in Windows now." : "It's off in Windows now."
+                return "On while Windows' own is (Focus assist on Windows 10, or a focus session). " + now
+            }
+            ToggleSwitch {
+                checked: s.FollowWindowsDnd !== false
+                onToggled: function(v) { win.setField("FollowWindowsDnd", v) }
             }
         }
         SettingRow {
@@ -236,6 +258,18 @@ ColumnLayout {
             ToggleSwitch {
                 checked: s.EvPrivacy !== false
                 onToggled: function(v) { win.setField("EvPrivacy", v) }
+            }
+        }
+    }
+
+    SettingCard {
+        header: "SCREEN READERS"
+        SettingRow {
+            title: "Read notes aloud"
+            desc: "Narrator, NVDA or JAWS says each note and notification as it comes (not volume or brightness). Nothing happens while no screen reader runs."
+            ToggleSwitch {
+                checked: s.Announce !== false
+                onToggled: function(v) { win.setField("Announce", v) }
             }
         }
     }

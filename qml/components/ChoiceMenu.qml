@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "a11y.js" as A11y
 
 // A choice among many (or long) options: a button with the one picked, and a list under it.
 //
@@ -13,6 +14,13 @@ Rectangle {
     property string currentValue: ""
     property int menuWidth: 180
     signal selected(string value)
+
+    // a screen reader reads it as a drop-down: its Settings row's title, the choice picked
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: A11y.rowTitle(menu)
+    Accessible.description: currentLabel
+    Accessible.focusable: true
+    Accessible.onPressAction: list.opened ? list.close() : list.open()
 
     function valueOf(m) { return typeof m === "string" ? m : (m.value || "") }
     function labelOf(m) { return typeof m === "string" ? m : (m.label || m.value || "") }
@@ -89,6 +97,11 @@ Rectangle {
                         required property int index
                         readonly property var m: menu.model[index]
                         readonly property bool current: menu.valueOf(m) === menu.currentValue
+                        Accessible.role: Accessible.MenuItem
+                        Accessible.name: menu.labelOf(m)
+                        Accessible.checkable: true
+                        Accessible.checked: current
+                        Accessible.onPressAction: { var v = menu.valueOf(opt.m); list.close(); if (v !== menu.currentValue) menu.selected(v) }
                         width: col.width
                         height: 30
                         radius: 7

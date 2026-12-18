@@ -204,6 +204,8 @@ impl AppController {
         let page = self.shell.page.as_str();
         let (target_w, target_h) = if self.shell.overlay == "launcher" {
             (568.0, self.launcher.overlay_height())
+        } else if self.shell.overlay == "shortcuts" {
+            (560.0, 456.0)
         } else if self.shell.overlay == "wallpaper" {
             (668.0, 480.0)
         } else if self.shell.expanded {
@@ -285,6 +287,8 @@ impl AppController {
                 "shape": s.shape,
                 "scale": s.scale.clamp(0.6, 1.6),
                 "offsetX": s.offset_x,
+                // which screen it's on (the bridge picks it: IslandBridge::islandScreen)
+                "monitor": s.island_monitor,
                 "offsetY": s.offset_y,
                 "topGap": top_gap,
                 "pillH": ph,
@@ -324,7 +328,9 @@ impl AppController {
                     "dotsOnly": dots_only,
                 },
                 "caffeine": self.toggles.caffeine(),
-                "doNotDisturb": s.do_not_disturb,
+                "doNotDisturb": self.dnd_now(),
+                // on because of Windows' own (the Home chip says so; clicking it can't turn that off)
+                "dndFromWindows": !s.do_not_disturb && self.dnd_now(),
                 "partyActive": self.toggles.party_active(now),
                 "partySeed": self.toggles.party_seed(),
                 "wantsFocus": wants_focus,

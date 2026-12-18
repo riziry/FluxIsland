@@ -14,6 +14,7 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QCursor>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEvent>
@@ -39,6 +40,7 @@
 #include <QThreadPool>
 #include <QTime>
 #include <QUrl>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <memory>

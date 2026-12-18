@@ -136,6 +136,27 @@ impl AppController {
         }
     }
 
+    /// Data files that were there but couldn't be read, and were moved aside so no save could
+    /// overwrite them (`store::read_data_json`): a note naming the first, a click shows it.
+    pub fn tell_about_kept_aside(&mut self) {
+        let kept = crate::store::take_kept_aside();
+        let Some(first) = kept.first() else { return };
+        let aside = first.aside.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let more = if kept.len() > 1 {
+            format!(" (+{} more in error.log)", kept.len() - 1)
+        } else {
+            String::new()
+        };
+        let note = ToastEvent::system("data-kept-aside", PRI_SYSTEM, 10000)
+            .queueable()
+            .glyph("\u{E7BA}")
+            .accent(self.tokens().red.to_qml())
+            .title(format!("Couldn't read {}", first.file))
+            .subtitle(format!("Started without it. What was in it is safe in {}{}", aside, more))
+            .on_click(ToastAction::RevealFile(first.aside.clone()));
+        self.post_toast(note);
+    }
+
     pub fn preview_welcome(&mut self) {
         let dt = Local::now();
         let hr = dt.hour();
@@ -174,9 +195,12 @@ impl AppController {
         self.post_toast(welcome);
     }
 
-    /// The easter egg: confetti and a toast (it's remembered as found).
+    /// The easter egg: the light show (or only confetti, with its moment off) and a note; it's
+    /// remembered as found.
     pub fn trigger_party(&mut self) {
-        let Some(seed) = self.toggles.start_party(Instant::now()) else {
+        use crate::features::toggles::LIGHT_SHOW_MS;
+        let show_ms = crate::motion::dur_ms(&self.store.s, self.comfort_fx().motion(), "lightshow", LIGHT_SHOW_MS);
+        let Some(seed) = self.toggles.start_party(Instant::now(), show_ms) else {
             return;
         };
         if !self.store.s.easter_egg {
@@ -184,7 +208,7 @@ impl AppController {
             self.store.save_settings();
             self.push_settings();
         }
-        let toast = crate::features::toggles::party_toast(&self.store.s.user_name);
+        let toast = crate::features::toggles::party_toast(&self.store.s.user_name, show_ms.is_some());
         self.post_toast(toast);
         qt::emit_party(seed);
         self.push_island();

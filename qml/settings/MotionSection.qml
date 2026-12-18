@@ -14,7 +14,7 @@ ColumnLayout {
     // each animation moment as it plays now (src/motion.rs resolves the file's lines and parents)
     readonly property var moments: (Backend.theme.motion && Backend.theme.motion.moments) || ({})
     // open, or matching a search (the Settings window's SectionSlot shows it by this)
-    readonly property bool shown: win.showSec("motion", "animation animations motion move moves moving speed fast slow off still reduce springy spring bounce bouncy transition page slide fade stack zoom length duration config try sample preview replay moments what moves nudge bump blip blink notification note arrive ping flash tab fullscreen shine shake lift hover bubbles rolling digits cascade build confetti extras curve bezier hyprland pace song track artwork title media skip glow play pause")
+    readonly property bool shown: win.showSec("motion", "animation animations motion move moves moving speed fast slow off still reduce reduced calm comfort accessibility vestibular dizzy motion sickness windows effects screen monitor display springy spring bounce bouncy transition page slide fade stack zoom length duration config try sample preview replay moments what moves nudge bump blip blink notification note arrive ping flash tab fullscreen shine shake lift hover bubbles rolling digits cascade build confetti extras curve bezier hyprland pace song track artwork title media skip glow play pause")
     visible: shown
 
     // One animation moment's switch. Off keeps its pace, curve and style in the config file.
@@ -40,6 +40,43 @@ ColumnLayout {
     }
 
     MotionPreview { win: sec.win }
+
+    // what Windows says (its Animation effects switch) and what's toned down now
+    readonly property var comfort: s.comfort || ({})
+    SettingCard {
+        header: "COMFORT"
+        SettingRow {
+            title: "Calm motion"
+            desc: (s.CalmMotion || false)
+                ? "On: nothing bounces, flashes or shakes, and pages fade instead of sliding."
+                : "No bounces, flashes, shakes or slides. Things fade and glide instead."
+            ToggleSwitch {
+                checked: s.CalmMotion || false
+                onToggled: function(v) { win.setField("CalmMotion", v) }
+            }
+        }
+        SettingRow {
+            title: "When Windows' animations are off"
+            desc: {
+                var off = sec.comfort.windowsAnimations === false
+                var now = off ? "They're off in Windows now." : "They're on in Windows now."
+                return "Windows Settings → Accessibility → Visual effects → Animation effects. " + now
+            }
+            SegmentedControl {
+                model: ["Ignore", "Calm", "No animation"]
+                segWidth: 92
+                currentIndex: s.FollowWindowsMotion !== undefined ? s.FollowWindowsMotion : 1
+                onSelected: function(i) { win.setField("FollowWindowsMotion", i) }
+            }
+        }
+        SettingRow {
+            visible: (sec.comfort.calm || sec.comfort.motionOff) && !(s.CalmMotion || false)
+            title: sec.comfort.motionOff ? "No animation right now" : "Calm motion right now"
+            desc: sec.comfort.saving
+                ? "Saving power (Settings → Advanced → Saving power)."
+                : "Because Windows' animations are off."
+        }
+    }
 
     SettingCard {
         header: "SPEED & FEEL"
@@ -144,6 +181,12 @@ ColumnLayout {
             title: "Bubbles split off"
             descOn: "The clock and timer bubbles pull away from the pill like a drop of liquid. (To hide the bubbles themselves: Visibility & clock.)"
             descOff: "Off: the bubbles appear beside the pill at once. (To hide them: Visibility & clock.)"
+        }
+        MomentRow {
+            moment: "screen"
+            title: "Moving to another screen"
+            descOn: "The island rises into the top edge and drops onto its new screen (Size & position → Screen)."
+            descOff: "Off: it's simply there on the new screen."
         }
         MomentRow {
             moment: "text"

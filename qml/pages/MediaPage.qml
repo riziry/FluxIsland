@@ -32,7 +32,9 @@ Item {
 
     // ---- The record beside the artwork (Settings → Media, config media:vinyl) ---------------
     // 0 off · 1 still · 2 turns while a song plays (only while this page is on screen)
-    readonly property int vinylMode: Backend.settings.MediaVinyl !== undefined ? Backend.settings.MediaVinyl : 2
+    readonly property int vinylSetting: Backend.settings.MediaVinyl !== undefined ? Backend.settings.MediaVinyl : 2
+    // (saving power stops a turning record: it redraws every frame)
+    readonly property int vinylMode: (vinylSetting === 2 && Backend.theme.vinylSpin === false) ? 1 : vinylSetting
     readonly property bool vinylOn: vinylMode > 0
     // a song is there; a moment with none (players switching songs) doesn't put the record away
     readonly property bool hasNow: m.hasMedia || false

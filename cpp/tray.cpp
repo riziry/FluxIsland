@@ -43,6 +43,9 @@ void IslandBridge::setupTray(const QIcon& icon) {
     connect(m_menu->addAction(QStringLiteral("Settings")), &QAction::triggered, this, [this]() {
         dispatch(QStringLiteral("tray:settings"));
     });
+    connect(m_menu->addAction(QStringLiteral("Keyboard shortcuts")), &QAction::triggered, this, [this]() {
+        dispatch(QStringLiteral("tray:shortcuts"));
+    });
     connect(m_menu->addAction(QStringLiteral("Setup wizard...")), &QAction::triggered, this, [this]() {
         dispatch(QStringLiteral("tray:wizard"));
     });

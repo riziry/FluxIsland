@@ -2,14 +2,20 @@
 //! `schedule dentist tomorrow 3pm`, a to-do added as `pay rent friday`, a calendar entry `lunch 12:30`.
 //!
 //! Understood (English and Indonesian, any case):
-//! - days: `today`, `tonight`, `tomorrow` / `tmr`, `monday` … (`mon`, `next friday`), `next week`,
-//!   `in 3 days`, `in 2 hours`, `in 30 min`; `hari ini`, `besok`, `lusa`, `nanti malam`, `senin` …,
-//!   `3 hari lagi`, `2 jam lagi`
-//! - dates: `25 dec`, `dec 25`, `25 december 2027`, `25/12`, `25/12/2027`, `2027-12-25`, `25 desember`
-//! - times: `3pm`, `3:30 pm`, `15:00`, `15.30`, `at 9`, `jam 3 sore`, `pukul 07.00`, `noon`, `midnight`,
-//!   `morning`, `evening`, `pagi`, `siang`, `sore`, `malam`
-//! - repeats: `every day` / `daily`, `weekdays`, `every monday`, `weekly`, `monthly`, `yearly`;
-//!   `setiap hari`, `tiap senin`
+//! - days: `today`, `tonight`, `tomorrow` / `tmr`, `day after tomorrow`, `monday` … (`mon`,
+//!   `this friday`, `next friday`), `this weekend`, `next week`, `next month`, `next year`,
+//!   `end of the month`; `hari ini`, `besok`, `lusa`, `nanti malam`, `senin` …, `akhir pekan`,
+//!   `minggu depan`, `bulan depan`, `tahun depan`, `akhir bulan`
+//! - from now: `in 3 days`, `in 2 hours`, `in 30 min`, `in an hour`, `in half an hour`, `in two
+//!   weeks`, `in 2 months`, `in a year`, `in 2h`, `in 90m`; `3 hari lagi`, `sejam lagi`, `dalam
+//!   setengah jam`
+//! - dates: `25 dec`, `dec 25`, `25th of december`, `25 december 2027`, `25/12`, `25/12/2027`,
+//!   `2027-12-25`, `25 desember`, the day of the month alone: `the 15th`, `on the 3rd`, `tanggal 15`
+//! - times: `3pm`, `3:30 pm`, `15:00`, `15.30`, `at 9`, `jam 3 sore`, `pukul 07.00`, `noon`, `at noon`,
+//!   `midnight`, `morning`, `evening`, `tonight at 8` (20:00), `pagi`, `siang`, `sore`, `malam`
+//! - repeats: `every day` / `daily`, `weekdays`, `every monday`, `weekly`, `every other week` /
+//!   `biweekly`, `every other friday`, `monthly`, `yearly`, `every morning` (daily at 9);
+//!   `setiap hari`, `tiap senin`, `setiap pagi`
 //!
 //! `extract` finds such a phrase in a line and returns the rest as the title, so `dentist tomorrow
 //! 3pm` is "dentist" tomorrow at 15:00. A time alone means the next time it comes (today, or
@@ -24,6 +30,8 @@ pub enum Repeat {
     Daily,
     Weekdays,
     Weekly,
+    /// every other week, on the first day's weekday
+    Biweekly,
     Monthly,
     Yearly,
 }
@@ -35,6 +43,7 @@ impl Repeat {
             Repeat::Daily => "daily",
             Repeat::Weekdays => "weekdays",
             Repeat::Weekly => "weekly",
+            Repeat::Biweekly => "biweekly",
             Repeat::Monthly => "monthly",
             Repeat::Yearly => "yearly",
         }
@@ -45,6 +54,7 @@ impl Repeat {
             "daily" => Repeat::Daily,
             "weekdays" => Repeat::Weekdays,
             "weekly" => Repeat::Weekly,
+            "biweekly" | "fortnightly" => Repeat::Biweekly,
             "monthly" => Repeat::Monthly,
             "yearly" => Repeat::Yearly,
             _ => Repeat::None,
@@ -61,10 +71,28 @@ impl Repeat {
             Repeat::Daily => true,
             Repeat::Weekdays => day.weekday().num_days_from_monday() < 5,
             Repeat::Weekly => day.weekday() == start.weekday(),
+            Repeat::Biweekly => (day - start).num_days() % 14 == 0,
             // the 31st repeats on months that have one (like most calendars)
             Repeat::Monthly => day.day() == start.day(),
             Repeat::Yearly => day.day() == start.day() && day.month() == start.month(),
         }
+    }
+
+    /// The first day after `after` that an item first on `start` happens on (a repeating to-do
+    /// ticked off moves there). None for no repeat.
+    pub fn next_after(self, start: NaiveDate, after: NaiveDate) -> Option<NaiveDate> {
+        if self == Repeat::None {
+            return None;
+        }
+        let mut d = after.max(start - Duration::days(1)) + Duration::days(1);
+        // (a year and a bit covers every repeat, the 29th of February's included)
+        for _ in 0..(366 * 4 + 1) {
+            if self.occurs_on(start, d) {
+                return Some(d);
+            }
+            d += Duration::days(1);
+        }
+        None
     }
 }
 
@@ -121,6 +149,79 @@ fn month_of(w: &str) -> Option<u32> {
 /// Words that only join a phrase to what's around it ("at 3", "on friday", "jam 3").
 fn is_connector(w: &str) -> bool {
     matches!(w, "at" | "on" | "by" | "jam" | "pukul" | "pkl" | "tanggal" | "tgl")
+}
+
+/// A count written as a number or a word: `3`, `a`, `an`, `two`, `dua`, `couple` …
+fn count_of(w: &str) -> Option<i64> {
+    if let Ok(n) = w.parse::<i64>() {
+        return Some(n);
+    }
+    Some(match w {
+        "a" | "an" | "one" | "satu" => 1,
+        "two" | "dua" | "couple" => 2,
+        "three" | "tiga" | "few" => 3,
+        "four" | "empat" => 4,
+        "five" | "lima" => 5,
+        "six" | "enam" => 6,
+        "seven" | "tujuh" => 7,
+        "eight" | "delapan" => 8,
+        "nine" | "sembilan" => 9,
+        "ten" | "sepuluh" => 10,
+        "eleven" | "sebelas" => 11,
+        "twelve" => 12,
+        _ => return None,
+    })
+}
+
+/// The day of the month in `15th`, `1st`, `22nd`, `3rd` (the suffix is needed: a bare number isn't one).
+fn ordinal_day(w: &str) -> Option<u32> {
+    let digits = w.strip_suffix("st").or_else(|| w.strip_suffix("nd")).or_else(|| w.strip_suffix("rd")).or_else(|| w.strip_suffix("th"))?;
+    let d: u32 = digits.parse().ok()?;
+    (1..=31).contains(&d).then_some(d)
+}
+
+/// The next time day `d` of a month comes (this month while it's still ahead, else the next; a
+/// month without that day uses its last day).
+fn next_day_of_month(d: u32, today: NaiveDate) -> NaiveDate {
+    let in_month = |y: i32, m: u32| -> NaiveDate {
+        let mut day = d;
+        loop {
+            if let Some(date) = NaiveDate::from_ymd_opt(y, m, day) {
+                return date;
+            }
+            day -= 1;
+        }
+    };
+    let this = in_month(today.year(), today.month());
+    if this >= today {
+        return this;
+    }
+    let (y, m) = if today.month() == 12 { (today.year() + 1, 1) } else { (today.year(), today.month() + 1) };
+    in_month(y, m)
+}
+
+/// `months` months on from `date` (the 31st lands on a shorter month's last day).
+fn add_months(date: NaiveDate, months: i32) -> NaiveDate {
+    if months >= 0 {
+        date.checked_add_months(chrono::Months::new(months as u32)).unwrap_or(date)
+    } else {
+        date.checked_sub_months(chrono::Months::new((-months) as u32)).unwrap_or(date)
+    }
+}
+
+/// The coming weekend's Saturday (today on a weekend).
+fn weekend(today: NaiveDate) -> NaiveDate {
+    match today.weekday() {
+        Weekday::Sat | Weekday::Sun => today,
+        wd => today + Duration::days(5 - wd.num_days_from_monday() as i64),
+    }
+}
+
+/// How far ahead: a length of time, or a number of months (a month isn't a fixed length).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Amount {
+    Time(Duration),
+    Months(i32),
 }
 
 /// A part of the day, and the hour it means alone.
@@ -213,6 +314,10 @@ struct Found {
     part_hour: Option<u32>,
     /// "in 2 hours" from now
     offset: Option<Duration>,
+    /// "next month", "in 2 months": months on from the day
+    months: Option<i32>,
+    /// the time was said without am / pm ("at 8"): "tonight at 8" moves it to the evening
+    time_loose: bool,
     repeat: Repeat,
 }
 
@@ -224,7 +329,15 @@ impl Found {
             || self.time.is_some()
             || self.part_hour.is_some()
             || self.offset.is_some()
+            || self.months.is_some()
             || self.repeat != Repeat::None
+    }
+
+    fn take_amount(&mut self, a: Amount) {
+        match a {
+            Amount::Time(d) => self.offset = Some(d),
+            Amount::Months(m) => self.months = Some(m),
+        }
     }
 }
 
@@ -243,6 +356,19 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
     // repeats
     if matches!(w, "every" | "each" | "setiap" | "tiap") {
         let n = next(1);
+        // "every other week", "every second friday", "every 2 weeks"
+        if matches!(n, "other" | "second" | "2") {
+            if matches!(next(2), "week" | "weeks" | "pekan" | "minggu") {
+                f.repeat = Repeat::Biweekly;
+                return 3;
+            }
+            if let Some(wd) = weekday_of(next(2)) {
+                f.repeat = Repeat::Biweekly;
+                f.weekday = Some((wd, false));
+                return 3;
+            }
+            return 0;
+        }
         let r = match n {
             "day" | "hari" => Some(Repeat::Daily),
             "weekday" | "weekdays" => Some(Repeat::Weekdays),
@@ -260,6 +386,14 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
             f.weekday = Some((wd, false));
             return 2;
         }
+        // "every morning", "setiap malam": every day at that part of it
+        if let Some((h, _)) = day_part(n) {
+            f.repeat = Repeat::Daily;
+            if f.time.is_none() {
+                f.part_hour = Some(h);
+            }
+            return 2;
+        }
         return 0;
     }
     match w {
@@ -273,6 +407,10 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
         }
         "weekly" => {
             f.repeat = Repeat::Weekly;
+            return 1;
+        }
+        "biweekly" | "fortnightly" => {
+            f.repeat = Repeat::Biweekly;
             return 1;
         }
         "monthly" => {
@@ -305,6 +443,15 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
             f.date = Some(today + Duration::days(2));
             return 1;
         }
+        // "day after tomorrow", "the day after tomorrow"
+        "day" if next(1) == "after" && next(2) == "tomorrow" => {
+            f.date = Some(today + Duration::days(2));
+            return 3;
+        }
+        "the" if next(1) == "day" && next(2) == "after" && next(3) == "tomorrow" => {
+            f.date = Some(today + Duration::days(2));
+            return 4;
+        }
         "hari" if next(1) == "ini" => {
             f.date = Some(today);
             return 2;
@@ -313,6 +460,42 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
             f.date = Some(today);
             f.part_hour.get_or_insert(20);
             return 2;
+        }
+        "weekend" | "wkend" => {
+            f.date = Some(weekend(today));
+            return 1;
+        }
+        "akhir" if next(1) == "pekan" => {
+            f.date = Some(weekend(today));
+            return 2;
+        }
+        "akhir" if next(1) == "bulan" => {
+            f.date = Some(add_months(today.with_day(1).unwrap_or(today), 1) - Duration::days(1));
+            return 2;
+        }
+        // "end of month", "end of the month"
+        "end" if next(1) == "of" && (next(2) == "month" || (next(2) == "the" && next(3) == "month")) => {
+            f.date = Some(add_months(today.with_day(1).unwrap_or(today), 1) - Duration::days(1));
+            return if next(2) == "the" { 4 } else { 3 };
+        }
+        // "this friday", "this weekend", "this evening"
+        "this" => {
+            if let Some(wd) = weekday_of(next(1)) {
+                f.weekday = Some((wd, false));
+                return 2;
+            }
+            if matches!(next(1), "weekend" | "wkend") {
+                f.date = Some(weekend(today));
+                return 2;
+            }
+            if let Some((h, _)) = day_part(next(1)) {
+                f.date = Some(today);
+                if f.time.is_none() {
+                    f.part_hour = Some(h);
+                }
+                return 2;
+            }
+            return 0;
         }
         "next" | "depan" if next(1) == "week" => {
             // next Monday
@@ -323,6 +506,22 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
         "minggu" if next(1) == "depan" => {
             let ahead = 7 - today.weekday().num_days_from_monday() as i64;
             f.date = Some(today + Duration::days(ahead));
+            return 2;
+        }
+        "next" if next(1) == "month" => {
+            f.months = Some(1);
+            return 2;
+        }
+        "next" if next(1) == "year" => {
+            f.months = Some(12);
+            return 2;
+        }
+        "bulan" if next(1) == "depan" => {
+            f.months = Some(1);
+            return 2;
+        }
+        "tahun" if next(1) == "depan" => {
+            f.months = Some(12);
             return 2;
         }
         "next" => {
@@ -346,23 +545,37 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
         return 1;
     }
 
-    // "in 3 days", "in 2 hours", "in 30 min"
+    // "in 3 days", "in an hour", "in half an hour", "in 2 months", "dalam setengah jam"
     if w == "in" || w == "dalam" {
-        if let Some((d, used)) = amount(words, i + 1) {
-            f.offset = Some(d);
+        if let Some((a, used)) = amount(words, i + 1) {
+            f.take_amount(a);
             return 1 + used;
         }
         return 0;
     }
-    // "3 hari lagi", "2 jam lagi"
-    if let Some((d, used)) = amount(words, i) {
+    // "3 hari lagi", "sejam lagi", "2 bulan lagi"
+    if let Some((a, used)) = amount(words, i) {
         if words.get(i + used).map(String::as_str) == Some("lagi") {
-            f.offset = Some(d);
+            f.take_amount(a);
             return used + 1;
         }
     }
 
-    // dates: "25 dec [2027]", "dec 25 [2027]", "25/12", "2027-12-25"
+    // the day of the month alone: "15th", "the 3rd" (and "on the 15th": "on" is a connector)
+    if w == "the" {
+        if let Some(d) = ordinal_day(next(1)) {
+            // "the 25th of december" is a date, read on below from the day
+            if month_of(next(2)).is_none() && !(next(2) == "of" && month_of(next(3)).is_some()) {
+                f.date = Some(next_day_of_month(d, today));
+                return 2;
+            }
+            let used = piece(words, i + 1, now, f);
+            return if used > 0 { used + 1 } else { 0 };
+        }
+        return 0;
+    }
+
+    // dates: "25 dec [2027]", "dec 25 [2027]", "25th of december", "25/12", "2027-12-25"
     if let Some((d, m, y)) = numeric_date(w) {
         if let Some(date) = date_in_year(d, m, y, today) {
             f.date = Some(date);
@@ -380,13 +593,19 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
         return 0;
     }
     if let Ok(d) = w.trim_end_matches(['s', 't', 'h', 'n', 'd', 'r']).parse::<u32>() {
-        if let Some(m) = month_of(next(1)) {
-            let year = next(2).parse::<i32>().ok().filter(|y| (2000..2200).contains(y));
+        // "25 dec", "25th of december"
+        let of = usize::from(next(1) == "of");
+        if let Some(m) = month_of(next(1 + of)) {
+            let year = next(2 + of).parse::<i32>().ok().filter(|y| (2000..2200).contains(y));
             if let Some(date) = date_in_year(d, m, year, today) {
                 f.date = Some(date);
-                return if year.is_some() { 3 } else { 2 };
+                return if year.is_some() { 3 + of } else { 2 + of };
             }
         }
+    }
+    if let Some(d) = ordinal_day(w) {
+        f.date = Some(next_day_of_month(d, today));
+        return 1;
     }
 
     // times
@@ -408,25 +627,46 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
             f.part_hour = Some(h);
         } else if let Some(t) = f.time {
             f.time = shift_to_part(t, part);
+            f.time_loose = false;
         }
         return 1;
     }
     if is_connector(w) {
+        // "tanggal 15": the day of the month
+        if matches!(w, "tanggal" | "tgl") {
+            if let Ok(d) = next(1).parse::<u32>() {
+                if (1..=31).contains(&d) && month_of(next(2)).is_none() {
+                    f.date = Some(next_day_of_month(d, today));
+                    return 2;
+                }
+            }
+        }
+        // "at noon", "at night": that part of the day's hour
+        if let Some((h, _)) = day_part(next(1)) {
+            if matches!(w, "at" | "jam" | "pukul") {
+                f.time = hm(h, 0);
+                return 2;
+            }
+        }
         // "at 3", "jam 3 sore", "pukul 07.00": a bare hour counts here
         if let Some((h, m, pm)) = clock_of(next(1)) {
             let mut used = 2;
             let mut t = resolve_clock(h, m, pm, true);
+            let mut loose = pm.is_none();
             if pm.is_none() {
                 if let Some((_, part)) = day_part(next(2)) {
                     t = t.and_then(|t| shift_to_part(t, part));
                     used = 3;
+                    loose = false;
                 } else if matches!(next(2), "am" | "pm") {
                     t = resolve_clock(h, m, Some(next(2) == "pm"), true);
                     used = 3;
+                    loose = false;
                 }
             }
             if let Some(t) = t {
                 f.time = Some(t);
+                f.time_loose = loose && !next(1).contains([':', '.']);
                 return used;
             }
         }
@@ -454,21 +694,74 @@ fn piece(words: &[String], i: usize, now: NaiveDateTime, f: &mut Found) -> usize
     0
 }
 
-/// "3 days", "2 hours", "30 min", "2 jam", "3 hari", "1 week"
-fn amount(words: &[String], i: usize) -> Option<(Duration, usize)> {
-    let n: i64 = words.get(i)?.parse().ok()?;
+/// A length of time ahead, and how many words it took: "3 days", "2 hours", "30 min", "an hour",
+/// "half an hour", "an hour and a half", "a couple of days", "two weeks", "2 months", "a year",
+/// "2h", "90m", "3d"; "2 jam", "3 hari", "setengah jam", "sejam", "sebulan".
+fn amount(words: &[String], i: usize) -> Option<(Amount, usize)> {
+    let w = words.get(i)?.as_str();
+    let at = |k: usize| words.get(i + k).map(String::as_str).unwrap_or("");
+    // one word: "sejam", "sehari", "seminggu", "sebulan", "setahun"; "2h", "90m", "3d", "2w"
+    let one = match w {
+        "sejam" => Some(Amount::Time(Duration::hours(1))),
+        "sehari" => Some(Amount::Time(Duration::days(1))),
+        "seminggu" | "sepekan" => Some(Amount::Time(Duration::weeks(1))),
+        "sebulan" => Some(Amount::Months(1)),
+        "setahun" => Some(Amount::Months(12)),
+        _ => {
+            let split = w.find(|c: char| !c.is_ascii_digit()).unwrap_or(w.len());
+            let (num, unit) = w.split_at(split);
+            match (num.parse::<i64>(), unit) {
+                (Ok(n), "h" | "hr" | "hrs") if (1..=999).contains(&n) => Some(Amount::Time(Duration::hours(n))),
+                (Ok(n), "m" | "min" | "mins") if (1..=9999).contains(&n) => Some(Amount::Time(Duration::minutes(n))),
+                (Ok(n), "d") if (1..=999).contains(&n) => Some(Amount::Time(Duration::days(n))),
+                (Ok(n), "w" | "wk" | "wks") if (1..=99).contains(&n) => Some(Amount::Time(Duration::weeks(n))),
+                _ => None,
+            }
+        }
+    };
+    if let Some(a) = one {
+        return Some((a, 1));
+    }
+    // "half an hour", "half hour", "setengah jam"
+    if matches!(w, "half" | "setengah") {
+        let skip = usize::from(matches!(at(1), "an" | "a"));
+        if matches!(at(1 + skip), "hour" | "hr" | "jam") {
+            return Some((Amount::Time(Duration::minutes(30)), 2 + skip));
+        }
+        return None;
+    }
+    let n = count_of(w)?;
     if !(1..=999).contains(&n) {
         return None;
     }
-    let unit = words.get(i + 1)?.as_str();
-    let d = match unit {
-        "min" | "mins" | "minute" | "minutes" | "menit" => Duration::minutes(n),
-        "h" | "hr" | "hrs" | "hour" | "hours" | "jam" => Duration::hours(n),
-        "day" | "days" | "hari" => Duration::days(n),
-        "week" | "weeks" | "minggu" | "pekan" => Duration::weeks(n),
+    // "a couple of days", "a few hours"
+    let mut k = 1;
+    if matches!(w, "a") && matches!(at(1), "couple" | "few") {
+        k = 2;
+    }
+    let n = if k == 2 { count_of(at(1))? } else { n };
+    if at(k) == "of" {
+        k += 1;
+    }
+    let unit = at(k);
+    let mut a = match unit {
+        "min" | "mins" | "minute" | "minutes" | "menit" => Amount::Time(Duration::minutes(n)),
+        "h" | "hr" | "hrs" | "hour" | "hours" | "jam" => Amount::Time(Duration::hours(n)),
+        "day" | "days" | "hari" => Amount::Time(Duration::days(n)),
+        "week" | "weeks" | "minggu" | "pekan" => Amount::Time(Duration::weeks(n)),
+        "month" | "months" | "bulan" => Amount::Months(n as i32),
+        "year" | "years" | "tahun" => Amount::Months(n as i32 * 12),
         _ => return None,
     };
-    Some((d, 2))
+    let mut used = k + 1;
+    // "an hour and a half", "2 hours and a half"
+    if at(used) == "and" && at(used + 1) == "a" && at(used + 2) == "half" {
+        if let Amount::Time(d) = a {
+            a = Amount::Time(d + d / (2 * n as i32));
+            used += 3;
+        }
+    }
+    Some((a, used))
 }
 
 /// A clock reading to a time. `loose`: said after "at" / "jam" without am/pm, where 1–7 most likely
@@ -519,7 +812,18 @@ fn words_of(text: &str) -> Vec<String> {
 fn settle(f: &Found, now: NaiveDateTime) -> Option<When> {
     let today = now.date();
     let mut time = f.time.or_else(|| f.part_hour.and_then(|h| hm(h, 0)));
+    // "tonight at 8", "this evening at 9": an hour without am / pm is that evening's
+    if let (true, Some(t), Some(ph)) = (f.time_loose, f.time, f.part_hour) {
+        use chrono::Timelike;
+        if ph >= 17 && t.hour() < 12 {
+            time = hm(t.hour() + 12, t.minute());
+        }
+    }
     let mut date = f.date;
+    // "next month", "in 2 months": from the day said, or today
+    if let Some(m) = f.months {
+        date = Some(add_months(date.unwrap_or(today), m));
+    }
     if let Some(off) = f.offset {
         let at = now + off;
         date = Some(at.date());
@@ -558,7 +862,7 @@ fn settle(f: &Found, now: NaiveDateTime) -> Option<When> {
         (None, None) if f.repeat != Repeat::None => today,
         (None, None) => return None,
     };
-    let dated = f.date.is_some() || f.weekday.is_some() || f.offset.is_some();
+    let dated = f.date.is_some() || f.weekday.is_some() || f.offset.is_some() || f.months.is_some();
     Some(When { date, time, repeat: f.repeat, dated })
 }
 
@@ -663,6 +967,7 @@ pub fn describe(w: &When, today: NaiveDate, clock24: bool) -> String {
         Repeat::Daily => "Every day".to_string(),
         Repeat::Weekdays => "Weekdays".to_string(),
         Repeat::Weekly => format!("Every {}", w.date.format("%A")),
+        Repeat::Biweekly => format!("Every other {}", w.date.format("%A")),
         Repeat::Monthly => format!("Monthly on the {}", ordinal(w.date.day())),
         Repeat::Yearly => format!("Every {} {}", w.date.day(), month_short(w.date.month())),
     };
@@ -760,6 +1065,57 @@ mod tests {
         assert!(extract("tomorrow", now()).is_none(), "nothing but the phrase: no title");
         assert_eq!(parse("tomorrow 3pm", now()).map(|w| (w.date, w.time)), Some((d(12, 7), t(15, 0))));
         assert!(parse("tomorrow lunch", now()).is_none());
+    }
+
+    #[test]
+    fn smarter_phrases() {
+        let y27 = |m: u32, day: u32| NaiveDate::from_ymd_opt(2027, m, day).unwrap();
+        assert_eq!(ex("lunch tomorrow at noon"), ("lunch".into(), d(12, 7), t(12, 0), Repeat::None));
+        assert_eq!(ex("call mom in an hour"), ("call mom".into(), d(12, 6), t(23, 32), Repeat::None));
+        assert_eq!(ex("stretch in half an hour"), ("stretch".into(), d(12, 6), t(23, 2), Repeat::None));
+        assert_eq!(ex("nap in an hour and a half"), ("nap".into(), d(12, 7), t(0, 2), Repeat::None));
+        assert_eq!(ex("ping in 2h"), ("ping".into(), d(12, 7), t(0, 32), Repeat::None));
+        assert_eq!(ex("dentist in two weeks"), ("dentist".into(), d(12, 20), None, Repeat::None));
+        assert_eq!(ex("visit in a couple of days"), ("visit".into(), d(12, 8), None, Repeat::None));
+        assert_eq!(ex("renew lease in 2 months"), ("renew lease".into(), y27(2, 6), None, Repeat::None));
+        assert_eq!(ex("taxes next month"), ("taxes".into(), y27(1, 6), None, Repeat::None));
+        assert_eq!(ex("checkup next year"), ("checkup".into(), y27(12, 6), None, Repeat::None));
+        // a Sunday: this weekend is today
+        assert_eq!(ex("party this weekend"), ("party".into(), d(12, 6), None, Repeat::None));
+        assert_eq!(ex("pay rent on the 15th"), ("pay rent".into(), d(12, 15), None, Repeat::None));
+        assert_eq!(ex("bills the 3rd"), ("bills".into(), y27(1, 3), None, Repeat::None), "past this month: next month's");
+        assert_eq!(ex("gift 25th of december"), ("gift".into(), d(12, 25), None, Repeat::None));
+        assert_eq!(ex("report end of the month"), ("report".into(), d(12, 31), None, Repeat::None));
+        assert_eq!(ex("trip day after tomorrow"), ("trip".into(), d(12, 8), None, Repeat::None));
+        assert_eq!(ex("movie tonight at 8"), ("movie".into(), d(12, 6), t(20, 0), Repeat::None));
+        assert_eq!(ex("review this friday 3pm"), ("review".into(), d(12, 11), t(15, 0), Repeat::None));
+        assert_eq!(ex("standup every other monday 9am"), ("standup".into(), d(12, 7), t(9, 0), Repeat::Biweekly));
+        assert_eq!(ex("payroll biweekly"), ("payroll".into(), d(12, 6), None, Repeat::Biweekly));
+        assert_eq!(ex("vitamins every morning"), ("vitamins".into(), d(12, 7), t(9, 0), Repeat::Daily));
+    }
+
+    #[test]
+    fn smarter_indonesian() {
+        let y27 = |m: u32, day: u32| NaiveDate::from_ymd_opt(2027, m, day).unwrap();
+        assert_eq!(ex("bayar kos tanggal 15"), ("bayar kos".into(), d(12, 15), None, Repeat::None));
+        assert_eq!(ex("rapat dalam setengah jam"), ("rapat".into(), d(12, 6), t(23, 2), Repeat::None));
+        assert_eq!(ex("arisan bulan depan"), ("arisan".into(), y27(1, 6), None, Repeat::None));
+        assert_eq!(ex("kumpul sejam lagi"), ("kumpul".into(), d(12, 6), t(23, 32), Repeat::None));
+        assert_eq!(ex("laporan akhir bulan"), ("laporan".into(), d(12, 31), None, Repeat::None));
+        assert_eq!(ex("ngaji setiap malam"), ("ngaji".into(), d(12, 7), t(20, 0), Repeat::Daily));
+    }
+
+    #[test]
+    fn a_repeat_moves_on_to_its_next_day() {
+        let mon = d(12, 7);
+        assert_eq!(Repeat::Weekly.next_after(mon, mon), Some(d(12, 14)));
+        assert_eq!(Repeat::Weekly.next_after(mon, d(12, 20)), Some(d(12, 21)), "overdue: the next one still to come");
+        assert_eq!(Repeat::Biweekly.next_after(mon, mon), Some(d(12, 21)));
+        assert_eq!(Repeat::Daily.next_after(mon, d(12, 9)), Some(d(12, 10)));
+        assert_eq!(Repeat::Weekdays.next_after(d(12, 11), d(12, 11)), Some(d(12, 14)), "Friday: on to Monday");
+        let jan31 = NaiveDate::from_ymd_opt(2027, 1, 31).unwrap();
+        assert_eq!(Repeat::Monthly.next_after(jan31, jan31), NaiveDate::from_ymd_opt(2027, 3, 31));
+        assert_eq!(Repeat::None.next_after(mon, mon), None);
     }
 
     #[test]

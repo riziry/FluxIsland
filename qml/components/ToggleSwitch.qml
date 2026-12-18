@@ -1,9 +1,21 @@
 import QtQuick
+import "a11y.js" as A11y
 
 Rectangle {
     id: tog
     property bool checked: false
+    // what a screen reader calls it ("" = the title of the Settings row it sits in)
+    property string accessibleName: ""
     signal toggled(bool value)
+
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: accessibleName.length > 0 ? accessibleName : A11y.rowTitle(tog)
+    Accessible.description: A11y.rowDesc(tog)
+    Accessible.checkable: true
+    Accessible.checked: checked
+    Accessible.focusable: true
+    Accessible.onToggleAction: tog.toggled(!tog.checked)
+    Accessible.onPressAction: tog.toggled(!tog.checked)
 
     width: 42
     height: 24

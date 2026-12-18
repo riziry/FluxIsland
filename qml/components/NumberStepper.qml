@@ -1,4 +1,5 @@
 import QtQuick
+import "a11y.js" as A11y
 
 // − value + for a whole number in a range. `changed(v)` fires with the new value; holding a button
 // keeps stepping. `format(v)` turns the value into its label ("25 min").
@@ -13,6 +14,14 @@ Row {
 
     spacing: 2
 
+    // a screen reader reads it as a number to step, named after the Settings row it sits in
+    Accessible.role: Accessible.SpinBox
+    Accessible.name: A11y.rowTitle(stepper)
+    Accessible.description: stepper.format(stepper.value)
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: stepper.bump(1)
+    Accessible.onDecreaseAction: stepper.bump(-1)
+
     function bump(dir) {
         var nv = Math.max(from, Math.min(to, value + dir * step))
         if (nv !== value) stepper.changed(nv)
@@ -21,6 +30,7 @@ Row {
     // the IconButtons draw (and hover); the MouseAreas over them click, and repeat while held
     IconButton {
         size: 26; glyph: "minus"; iconSize: 10
+        accessibleName: "Less"
         enabled: stepper.value > stepper.from
         Timer {
             interval: 110; repeat: true
@@ -55,6 +65,7 @@ Row {
 
     IconButton {
         size: 26; glyph: "plus"; iconSize: 10
+        accessibleName: "More"
         enabled: stepper.value < stepper.to
         Timer {
             interval: 110; repeat: true

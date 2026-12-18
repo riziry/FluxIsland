@@ -19,6 +19,11 @@ Rectangle {
     property string valueText: ""
     default property alias control: ctrlHost.data
 
+    // a screen reader reads the row's words; its control (switch, slider, menu…) is named after it
+    Accessible.role: Accessible.StaticText
+    Accessible.name: title
+    Accessible.description: (valueText.length > 0 ? valueText + ". " : "") + desc
+
     Layout.fillWidth: true
     implicitHeight: Math.max(level > 0 ? 40 : 44, txtCol.implicitHeight + 16)
     radius: 10

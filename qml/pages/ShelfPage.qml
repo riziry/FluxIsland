@@ -680,8 +680,22 @@ Item {
                         Behavior on color { ColorAnimation { duration: Motion.fast } }
                         Behavior on border.color { ColorAnimation { duration: Motion.fast } }
 
+                        // a copied picture: its thumbnail (the info line says its size)
+                        readonly property bool picture: model.image || false
+                        RoundedImage {
+                            visible: clipCard.picture
+                            x: 7
+                            y: 7
+                            width: parent.width - 14
+                            height: parent.height - 36
+                            radius: 10
+                            source: clipCard.picture ? (model.thumb || "") : ""
+                            fillMode: Image.PreserveAspectCrop
+                        }
+
                         // the text (a password: dots, or the password itself while revealed)
                         Text {
+                            visible: !clipCard.picture
                             x: 11
                             y: clipCard.secret ? 30 : 10
                             width: parent.width - 22

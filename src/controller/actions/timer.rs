@@ -5,6 +5,9 @@ use super::*;
 impl AppController {
     pub(super) fn act_timer(&mut self, action: &str, payload: Value) {
         match action {
+            // the Timer page's field: "tea 4 min", "until 5pm" … read back as it's typed, started on Enter
+            "timer:typed" => self.timer_typed(&val_str(&payload), false),
+            "timer:typedGo" => self.timer_typed(&val_str(&payload), true),
             "timer:adjust" => {
                 let mins = self.timer.adjust_setup(val_i64(&payload, 0) as i32);
                 self.store.s.timer_last_minutes = mins;

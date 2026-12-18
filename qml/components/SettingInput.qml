@@ -1,4 +1,5 @@
 import QtQuick
+import "a11y.js" as A11y
 
 // A text box for Settings. `value` is the setting (shown while the box isn't being edited);
 // `committed(text)` fires when the edit ends with a different text (Enter, Tab or clicking away).
@@ -37,6 +38,9 @@ Rectangle {
 
     TextInput {
         id: input
+        // a screen reader names the field after its placeholder or its Settings row
+        Accessible.name: box.placeholder.length > 0 ? box.placeholder : A11y.rowTitle(box)
+        Accessible.passwordEdit: box.password
         anchors.fill: parent
         anchors.leftMargin: 10
         anchors.rightMargin: 10

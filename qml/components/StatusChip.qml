@@ -14,6 +14,12 @@ Item {
     property real gap: 6
     default property alias content: face.data
     signal played()
+    // what a screen reader calls it (the chip is an icon only)
+    property string accessibleName: ""
+    Accessible.role: Accessible.Button
+    Accessible.name: accessibleName
+    Accessible.ignored: !on
+    Accessible.onPressAction: chip.clicked()
     signal clicked()
 
     // 0 → 1 as it comes in

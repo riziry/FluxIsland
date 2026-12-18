@@ -162,7 +162,7 @@ Item {
         signal adjust(int delta)
         signal hover(bool on)
         Layout.fillWidth: true
-        Layout.preferredHeight: 38
+        Layout.preferredHeight: 42
         radius: 12
         color: hot ? "#16ffffff" : "#0bffffff"
         border.width: 1
@@ -191,15 +191,16 @@ Item {
             }
         }
 
+        // the value under its caption (never over it: the cell leaves room for both)
         Row {
             x: 10
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 3
+            anchors.bottomMargin: 2
             spacing: 1
             RollingText {
                 anchors.bottom: parent.bottom
                 text: cell.value
-                pixelSize: 19
+                pixelSize: 18
                 weight: Font.Light
                 autoDirection: true
                 duration: Motion.slow
@@ -514,6 +515,8 @@ Item {
                         if (dialMouse.inBand && !timerPage.dragging) return "drag to set"
                         return timerPage.t.setupEnds || ""
                     }
+                    width: Math.min(implicitWidth, dial.width * 0.72)
+                    elide: Text.ElideMiddle
                     font.family: timerPage.font
                     font.pixelSize: 10
                     font.weight: timerPage.justDone ? Font.DemiBold : Font.Normal
@@ -595,7 +598,7 @@ Item {
         Item {
             id: side
             Layout.fillWidth: true
-            Layout.preferredHeight: 156
+            Layout.preferredHeight: 166
             Layout.alignment: Qt.AlignVCenter
             opacity: beats.beat(1)
             transform: Translate { y: beats.lift(1) }
@@ -636,8 +639,8 @@ Item {
                         offX: -20
                         motion: timerPage.motion
 
-                        // the quick starts sit in the middle of the room above − / + and Start (on
-                        // one row, or two in a wide font)
+                        // a field to type one in, and the quick starts on one row, in the room above
+                        // − / + and Start
                         Item {
                             anchors.left: parent.left
                             anchors.right: parent.right
@@ -646,34 +649,180 @@ Item {
                             Column {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 6
+                                anchors.top: parent.top
+                                spacing: 8
 
-                                Text {
-                                    text: "QUICK START"
-                                    font.family: timerPage.font
-                                    font.pixelSize: 9
-                                    font.weight: Font.Bold
-                                    font.letterSpacing: 0.8
-                                    color: timerPage.text3
-                                }
-
-                                // a preset starts at once (and becomes the dial's value)
-                                Flow {
+                                // type one in plain words: "tea 4 min", "half an hour", "until 5pm"
+                                // (read back as it's typed, Enter starts it)
+                                Rectangle {
+                                    id: typedBox
                                     width: parent.width
-                                    spacing: 5
-                                    Repeater {
-                                        model: (timerPage.t.presets || []).length
-                                        delegate: PillButton {
-                                            readonly property var preset: (timerPage.t.presets || [])[index] || ({})
-                                            text: preset.label || ""
-                                            pillHeight: 28
-                                            hPad: 9
-                                            fontSize: 11
-                                            selected: preset.mins === timerPage.setupMins
-                                            onClicked: Backend.dispatch("timer:preset", preset.mins)
+                                    height: 28
+                                    radius: 9
+                                    readonly property string readBack: timerPage.t.typed || ""
+                                    readonly property bool typing: typedInput.text.length > 0
+                                    readonly property bool ready: typing && readBack.length > 0
+                                    color: typedInput.activeFocus ? "#16ffffff" : (typedHover.hovered ? "#10ffffff" : "#0affffff")
+                                    border.width: 1
+                                    border.color: typedInput.activeFocus
+                                        ? (ready ? timerPage.soft(timerPage.orange, 0.55) : (Backend.theme.accentEdge || "#550a84ff"))
+                                        : "#14ffffff"
+                                    Behavior on color { ColorAnimation { duration: Motion.fast } }
+                                    Behavior on border.color { ColorAnimation { duration: Motion.fast } }
+                                    HoverHandler { id: typedHover; cursorShape: Qt.IBeamCursor }
+
+                                    FluentIcon {
+                                        id: typedGlyph
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 9
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        glyph: "edit"
+                                        iconSize: 11
+                                        iconColor: typedInput.activeFocus ? timerPage.text1 : timerPage.text3
+                                    }
+                                    TextInput {
+                                        id: typedInput
+                                        anchors.left: typedGlyph.right
+                                        anchors.leftMargin: 7
+                                        anchors.right: typedRead.visible ? typedRead.left : parent.right
+                                        anchors.rightMargin: 8
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        clip: true
+                                        font.family: timerPage.font
+                                        font.pixelSize: 12
+                                        color: timerPage.text1
+                                        selectionColor: Backend.theme.accent || "#0a84ff"
+                                        Accessible.name: "Type a timer, like tea 4 minutes or until 5 pm"
+                                        onTextChanged: Backend.dispatch("timer:typed", text)
+                                        onAccepted: {
+                                            if (typedBox.ready) {
+                                                Backend.dispatch("timer:typedGo", text)
+                                                text = ""
+                                            }
+                                        }
+                                        Keys.onEscapePressed: { text = ""; focus = false }
+                                        Text {
+                                            visible: typedInput.text.length === 0
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width
+                                            elide: Text.ElideRight
+                                            text: "Type one: tea 4 min, until 5pm…"
+                                            font: typedInput.font
+                                            color: timerPage.text3
                                         }
                                     }
+                                    // how it reads what's typed: "4 min · tea ↵", or why it can't start
+                                    Text {
+                                        id: typedRead
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 9
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Math.min(implicitWidth, parent.width * 0.55)
+                                        elide: Text.ElideLeft
+                                        visible: typedBox.typing
+                                        text: typedBox.ready ? typedBox.readBack + "  ↵" : "not a time yet"
+                                        font.family: timerPage.font
+                                        font.pixelSize: 10
+                                        font.weight: typedBox.ready ? Font.DemiBold : Font.Normal
+                                        color: typedBox.ready ? timerPage.orange : timerPage.text3
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        visible: !typedInput.activeFocus
+                                        cursorShape: Qt.IBeamCursor
+                                        onClicked: {
+                                            // the island doesn't take the keyboard until asked
+                                            Backend.setKeyboardFocusAllowed(true, true)
+                                            typedInput.forceActiveFocus()
+                                        }
+                                    }
+                                }
+
+                                // the quick starts: a preset starts at once (and becomes the dial's
+                                // value). One row; more than fit scroll sideways, with a soft edge
+                                // where the row goes on.
+                                Item {
+                                    id: presetRow
+                                    width: parent.width
+                                    height: 26
+                                    readonly property var presets: timerPage.t.presets || []
+                                    // keeps the picked one in view (the dial or a typed length can pick one past the edge)
+                                    function reveal(cx, cw) {
+                                        if (cx < presetFlick.contentX) presetFlick.contentX = Math.max(0, cx - 6)
+                                        else if (cx + cw > presetFlick.contentX + presetFlick.width)
+                                            presetFlick.contentX = Math.min(presetFlick.contentWidth - presetFlick.width, cx + cw - presetFlick.width + 6)
+                                    }
+                                    Flickable {
+                                        id: presetFlick
+                                        anchors.fill: parent
+                                        contentWidth: presetChips.implicitWidth
+                                        contentHeight: height
+                                        flickableDirection: Flickable.HorizontalFlick
+                                        boundsBehavior: Flickable.StopAtBounds
+                                        clip: true
+                                        Row {
+                                            id: presetChips
+                                            spacing: 5
+                                            Repeater {
+                                                model: presetRow.presets.length
+                                                delegate: PillButton {
+                                                    readonly property var preset: presetRow.presets[index] || ({})
+                                                    text: preset.label || ""
+                                                    pillHeight: 26
+                                                    hPad: 10
+                                                    fontSize: 11
+                                                    selected: preset.mins === timerPage.setupMins
+                                                    onClicked: Backend.dispatch("timer:preset", preset.mins)
+                                                    onSelectedChanged: if (selected) presetRow.reveal(x, width)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // the wheel scrolls the row (it would otherwise reach the page)
+                                    WheelHandler {
+                                        enabled: presetFlick.contentWidth > presetFlick.width + 1
+                                        onWheel: function(event) {
+                                            var d = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y
+                                            presetFlick.contentX = Math.max(0, Math.min(presetFlick.contentWidth - presetFlick.width,
+                                                presetFlick.contentX - d * 0.5))
+                                            event.accepted = true
+                                        }
+                                    }
+                                    // soft edges where the row goes on past what shows (as the page
+                                    // dock does: into the island's own color)
+                                    Repeater {
+                                        model: 2
+                                        Rectangle {
+                                            id: presetFade
+                                            required property int index
+                                            readonly property bool atRight: index === 1
+                                            readonly property color base: Backend.theme.island || "#000000"
+                                            readonly property color clear: Qt.rgba(base.r, base.g, base.b, 0)
+                                            x: atRight ? presetRow.width - width : 0
+                                            width: 24
+                                            height: presetRow.height
+                                            opacity: atRight
+                                                ? (presetFlick.contentX < presetFlick.contentWidth - presetFlick.width - 1 ? 1 : 0)
+                                                : (presetFlick.contentX > 1 ? 1 : 0)
+                                            visible: opacity > 0.01
+                                            Behavior on opacity { NumberAnimation { duration: Motion.fast } }
+                                            gradient: Gradient {
+                                                orientation: Gradient.Horizontal
+                                                GradientStop { position: 0.0; color: presetFade.atRight ? presetFade.clear : presetFade.base }
+                                                GradientStop { position: 1.0; color: presetFade.atRight ? presetFade.base : presetFade.clear }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // the ring itself sets any length: say so (nothing else hints at it)
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: "Or drag the ring, or scroll on it"
+                                    font.family: timerPage.font
+                                    font.pixelSize: 10
+                                    color: timerPage.text3
                                 }
                             }
                         }
@@ -830,12 +979,17 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Text {
+                                // a named countdown says what it's for ("Tea"), else what it's doing
                                 text: {
+                                    const name = timerPage.t.label || ""
+                                    const named = name.length > 0
                                     const base = timerPage.inSession
                                         ? (timerPage.t.phaseLabel || "Focus") + "  " + (timerPage.t.round || 1) + "/" + (timerPage.t.rounds || 1)
-                                        : "Counting down"
-                                    return timerPage.paused ? (timerPage.inSession ? base + " · paused" : "Paused") : base
+                                        : (named ? name.charAt(0).toUpperCase() + name.slice(1) : "Counting down")
+                                    return timerPage.paused ? (timerPage.inSession || named ? base + " · paused" : "Paused") : base
                                 }
+                                width: Math.min(implicitWidth, runSide.width - 40)
+                                elide: Text.ElideRight
                                 font.family: timerPage.font
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold

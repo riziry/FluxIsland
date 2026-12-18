@@ -156,6 +156,214 @@ QVariantMap IslandBridge::screenInfoAt(double x, double y) const {
     return m;
 }
 
+// ---- which screen the island is on ---------------------------------------------------------------
+//
+// The island slice's `monitor` says where the island goes: `primary` (the default), `mouse` (the
+// screen the pointer has been on for a moment), `active` (the screen of the window you're working
+// in), a number (1 = the leftmost screen), or a screen's name (Settings stores the one picked; part
+// of a name works too). A screen that isn't connected falls back to the primary one, and the island
+// goes back when it returns. An open island never moves.
+
+// Screens left to right (then top to bottom): how people count them.
+static QList<QScreen*> screensLeftToRight() {
+    QList<QScreen*> l = QGuiApplication::screens();
+    std::stable_sort(l.begin(), l.end(), [](QScreen* a, QScreen* b) {
+        const QPoint pa = a->geometry().topLeft();
+        const QPoint pb = b->geometry().topLeft();
+        return pa.x() != pb.x() ? pa.x() < pb.x() : pa.y() < pb.y();
+    });
+    return l;
+}
+
+// What `monitor` takes to mean this screen: its name, with "#2" … when several screens share it.
+static QString screenKey(QScreen* s, const QList<QScreen*>& ordered) {
+    const QString name = s->name().trimmed();
+    int same = 0;
+    int nth = 0;
+    for (QScreen* o : ordered) {
+        if (o->name().trimmed().compare(name, Qt::CaseInsensitive) == 0) {
+            ++same;
+            if (o == s) {
+                nth = same;
+            }
+        }
+    }
+    return same > 1 ? name + QStringLiteral("#") + QString::number(nth) : name;
+}
+
+static QScreen* screenForMonitor(HMONITOR mon) {
+    if (!mon) {
+        return nullptr;
+    }
+    for (QScreen* s : QGuiApplication::screens()) {
+        auto* ni = s->nativeInterface<QNativeInterface::QWindowsScreen>();
+        if (ni && ni->handle() == mon) {
+            return s;
+        }
+    }
+    return nullptr;
+}
+
+// The screen of the window you're working in. None for our own windows (Settings doesn't drag the
+// island along), the desktop (it spans every screen) and minimized windows.
+static QScreen* screenOfForeground() {
+    HWND fg = GetForegroundWindow();
+    if (!fg || IsIconic(fg)) {
+        return nullptr;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    if (pid == GetCurrentProcessId()) {
+        return nullptr;
+    }
+    wchar_t cls[32] = {};
+    GetClassNameW(fg, cls, 32);
+    if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0) {
+        return nullptr;
+    }
+    return screenForMonitor(MonitorFromWindow(fg, MONITOR_DEFAULTTONULL));
+}
+
+static bool isFollowMode(const QString& low, bool* mouse) {
+    const bool m = low == QStringLiteral("mouse") || low == QStringLiteral("pointer") || low == QStringLiteral("cursor");
+    const bool a = low == QStringLiteral("active") || low == QStringLiteral("focus") || low == QStringLiteral("window");
+    if (mouse) {
+        *mouse = m;
+    }
+    return m || a;
+}
+
+QScreen* IslandBridge::resolveIslandScreen() const {
+    QScreen* primary = QGuiApplication::primaryScreen();
+    const QString mode = m_monitorMode.trimmed();
+    const QString low = mode.toLower();
+    if (low.isEmpty() || low == QStringLiteral("primary") || low == QStringLiteral("main")) {
+        return primary;
+    }
+    bool mouse = false;
+    if (isFollowMode(low, &mouse)) {
+        if (m_followScreen) {
+            return m_followScreen.data();
+        }
+        QScreen* now = mouse ? QGuiApplication::screenAt(QCursor::pos()) : screenOfForeground();
+        return now ? now : primary;
+    }
+    const QList<QScreen*> ordered = screensLeftToRight();
+    bool isNum = false;
+    const int n = low.toInt(&isNum);
+    if (isNum) {
+        return (n >= 1 && n <= ordered.size()) ? ordered[n - 1] : primary;
+    }
+    for (QScreen* s : ordered) {
+        if (screenKey(s, ordered).compare(mode, Qt::CaseInsensitive) == 0) {
+            return s;
+        }
+    }
+    // a duplicate's "#2" that is gone now, or part of a name ("dell", "laptop panel")
+    const QString bare = mode.section(QLatin1Char('#'), 0, 0).trimmed();
+    for (QScreen* s : ordered) {
+        if (!bare.isEmpty()
+            && (s->name().contains(bare, Qt::CaseInsensitive) || s->model().contains(bare, Qt::CaseInsensitive)
+                || s->manufacturer().contains(bare, Qt::CaseInsensitive))) {
+            return s;
+        }
+    }
+    return primary;
+}
+
+void IslandBridge::updateIslandScreen() {
+    QScreen* s = resolveIslandScreen();
+    m_screenNow = s;
+    QVariantMap m;
+    if (s) {
+        const QList<QScreen*> ordered = screensLeftToRight();
+        const QRect g = s->geometry();
+        m.insert(QStringLiteral("x"), g.x());
+        m.insert(QStringLiteral("y"), g.y());
+        m.insert(QStringLiteral("w"), g.width());
+        m.insert(QStringLiteral("h"), g.height());
+        m.insert(QStringLiteral("name"), s->name());
+        m.insert(QStringLiteral("key"), screenKey(s, ordered));
+        m.insert(QStringLiteral("number"), ordered.indexOf(s) + 1);
+    }
+    if (m != m_islandScreen) {
+        m_islandScreen = m;
+        emit islandScreenChanged();
+    }
+}
+
+void IslandBridge::watchScreen(QScreen* s) {
+    if (!s) {
+        return;
+    }
+    // a resolution or arrangement change moves the island with its screen (a member slot: Qt only
+    // allows UniqueConnection with one, and asserts fatally on a lambda)
+    connect(s, &QScreen::geometryChanged, this, &IslandBridge::onScreenGeometryChanged, Qt::UniqueConnection);
+}
+
+void IslandBridge::onScreenGeometryChanged() {
+    updateIslandScreen();
+}
+
+QVariantList IslandBridge::screenList() const {
+    QVariantList out;
+    const QList<QScreen*> ordered = screensLeftToRight();
+    QScreen* primary = QGuiApplication::primaryScreen();
+    const QString here = m_islandScreen.value(QStringLiteral("key")).toString();
+    int number = 0;
+    for (QScreen* s : ordered) {
+        ++number;
+        const QString key = screenKey(s, ordered);
+        QVariantMap m;
+        m.insert(QStringLiteral("key"), key);
+        m.insert(QStringLiteral("name"), s->name().trimmed());
+        m.insert(QStringLiteral("number"), number);
+        m.insert(QStringLiteral("w"), qRound(s->geometry().width() * s->devicePixelRatio()));
+        m.insert(QStringLiteral("h"), qRound(s->geometry().height() * s->devicePixelRatio()));
+        m.insert(QStringLiteral("primary"), s == primary);
+        m.insert(QStringLiteral("here"), key == here);
+        out.append(m);
+    }
+    return out;
+}
+
+void IslandBridge::followScreenTick() {
+    bool mouse = false;
+    if (!isFollowMode(m_monitorMode.trimmed().toLower(), &mouse)) {
+        return;
+    }
+    QScreen* want = mouse ? QGuiApplication::screenAt(QCursor::pos()) : screenOfForeground();
+    // (a gap between screens, our own window, the desktop: stay)
+    if (!want || want == m_screenNow) {
+        if (want) {
+            m_followScreen = want;
+        }
+        m_pendingScreen = nullptr;
+        return;
+    }
+    // never while the island is open, or while a button is held (a drag on its way somewhere)
+    const bool open = m_island.value(QStringLiteral("expanded")).toBool()
+        || !m_island.value(QStringLiteral("overlay")).toString().isEmpty();
+    const bool held = ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) || ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0);
+    if (open || held) {
+        m_pendingScreen = nullptr;
+        return;
+    }
+    const unsigned long long now = GetTickCount64();
+    if (m_pendingScreen != want) {
+        m_pendingScreen = want;
+        m_pendingSinceMs = now;
+        return;
+    }
+    // a moment on the other screen first: passing through on the way somewhere doesn't count
+    if (now - m_pendingSinceMs < (mouse ? 350ULL : 200ULL)) {
+        return;
+    }
+    m_followScreen = want;
+    m_pendingScreen = nullptr;
+    updateIslandScreen();
+}
+
 void IslandBridge::setIslandInteractiveRect(double x, double y, double w, double h) {
     QRectF next(x, y, w, h);
     const bool expanded = m_island.value(QStringLiteral("expanded")).toBool();
@@ -234,6 +442,8 @@ void IslandBridge::updateClickThrough(bool passThrough) {
 }
 
 void IslandBridge::onHitTestTick() {
+    // (cheap: a cursor or foreground read and a look through the screens, only in those modes)
+    followScreenTick();
     if (!m_islandWin || !m_islandWin->isVisible()) {
         if (m_cursorInside) {
             m_cursorInside = false;

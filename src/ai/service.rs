@@ -15,7 +15,7 @@ pub struct AiService {
 
 impl AiService {
     pub fn new(sink: EventSink, s: &AppSettings) -> Self {
-        let chat = read_json::<AiConversation>(&ai_chat_path()).unwrap_or_default();
+        let chat = read_data_json::<AiConversation>(&ai_chat_path()).unwrap_or_default();
         let mut statuses = HashMap::new();
         for &p in AI_PROVIDERS {
             statuses.insert(

@@ -5,7 +5,7 @@ use super::*;
 use crate::features::timer::TimerTick;
 use crate::features::toasts::{ToastAction, ToastEvent, ToastTick, PRI_SYSTEM};
 use crate::qt::QtHandler;
-use crate::services::hotkeys::primary_monitor_rects;
+use crate::services::hotkeys::island_monitor_rects;
 use chrono::Local;
 use serde_json::Value;
 use std::time::Duration;
@@ -68,6 +68,8 @@ impl QtHandler for AppController {
         mark("Qt up (on_ready)");
         crate::updater::cleanup_old();
         self.svc.start(&self.sink, &self.store.s);
+        // Windows' own Do not disturb (followed unless notifications:follow_windows is off)
+        self.start_windows_dnd();
         mark("services started");
         self.launcher.apps_mut().reindex(self.sink.clone());
         self.ai.start(self.sink.clone(), &self.store.s);
@@ -110,6 +112,8 @@ impl QtHandler for AppController {
             crate::updater::confirm_update();
         }
         self.drain_events();
+        // a data file that couldn't be read was kept aside (at start, or an extension's later): say so
+        self.tell_about_kept_aside();
         let now = Instant::now();
         self.update_visualizer(now);
         self.maybe_welcome(now);
@@ -228,6 +232,7 @@ impl AppController {
             return;
         }
         self.sched.welcome_checked = true;
+        self.maybe_whats_new();
         if self.windows.wizard_open() {
             return;
         }
@@ -249,6 +254,35 @@ impl AppController {
         }
     }
 
+    /// The first start of a newer version (an update, whichever way it came): a note that leads to
+    /// what's new in Settings → About (`general:whats_new`). The version is written down either way.
+    fn maybe_whats_new(&mut self) {
+        let ver = crate::app_info::VERSION;
+        let last = self.store.s.last_run_version.clone();
+        if last == ver {
+            return;
+        }
+        // (before 3.1 nothing wrote the version down: an island already set up was updated)
+        let updated = if last.is_empty() {
+            self.store.s.setup_done && !self.store.first_run
+        } else {
+            crate::whats_new::is_newer(ver, &last)
+        };
+        self.store.s.last_run_version = ver.to_string();
+        self.store.save_settings();
+        if !updated || !self.store.s.whats_new || self.windows.wizard_open() || crate::whats_new::notes_for(ver).is_none() {
+            return;
+        }
+        let note = ToastEvent::system("whats-new", PRI_SYSTEM, 8000)
+            .queueable()
+            .glyph("\u{E734}")
+            .accent(self.accent())
+            .title(format!("Updated to v{}", ver))
+            .subtitle("Click to see what's new")
+            .on_click(ToastAction::OpenSettings("about"));
+        self.post_toast(note);
+    }
+
     /// While the island is the mini tab: the pointer near it makes it peek, resting on it reveals
     /// the pill.
     fn follow_tab(&mut self, now: Instant) {
@@ -264,7 +298,7 @@ impl AppController {
             return;
         }
         let s = &self.store.s;
-        let (mon, _) = primary_monitor_rects();
+        let (mon, _) = island_monitor_rects(hwnd);
         let dpr = unsafe { (GetDpiForWindow(hwnd) as f64 / 96.0).max(1.0) };
         let sc = s.scale.clamp(0.6, 1.6);
         let cx = (mon.left + mon.right) / 2 + ((s.offset_x as f64) * dpr).round() as i32;
@@ -332,13 +366,15 @@ impl AppController {
     /// at a calmer rate.
     fn update_visualizer(&self, now: Instant) {
         let Some(viz) = &self.svc.visualizer else { return };
-        let mode = self.store.s.waveform; // 0 Full · 1 Reduced · 2 Off
+        let mode = self.waveform_now(); // 0 Full · 1 Reduced · 2 Off (power saving pauses them)
         let pill_bars = !self.shell.is_open()
             && !self.toasts.is_showing()
             && !self.in_tab()
             && self.music_has_pill(now);
         let page_bars = self.shell.expanded && self.shell.overlay.is_empty() && self.shell.page == "media";
-        let wanted = mode != 2 && self.media.playing() && (pill_bars || page_bars);
-        viz.set_wanted(wanted, if mode == 0 { 33 } else { 70 });
+        // the easter egg's light show keeps to the song's beat (its kick, from these levels)
+        let show = self.toggles.party_lights(now) && self.media.playing();
+        let wanted = (mode != 2 && self.media.playing() && (pill_bars || page_bars)) || show;
+        viz.set_wanted(wanted, if mode == 0 || show { 33 } else { 70 });
     }
 }

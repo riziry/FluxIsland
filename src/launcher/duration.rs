@@ -176,6 +176,179 @@ pub fn parse_timer(query: &str) -> Option<u64> {
     (secs >= 1.0 && secs <= MAX_TIMER_SECS as f64).then_some(secs as u64)
 }
 
+/// What a timer typed in plain words asks for.
+#[derive(Debug, PartialEq)]
+pub struct TimerAsk {
+    pub secs: u64,
+    /// what it's for ("tea"; "" for nothing)
+    pub label: String,
+    /// "until 5pm": the time it counts down to
+    pub until: Option<chrono::NaiveTime>,
+}
+
+/// Words that ask for a timer and say nothing else ("set a timer for …").
+fn is_filler(w: &str) -> bool {
+    matches!(w, "timer" | "countdown" | "set" | "start" | "a" | "for" | "me" | "please" | "untuk" | "pasang")
+}
+
+/// Number words as digits, and the lengths said in words as a length the reader knows:
+/// "five minutes" → "5 minutes", "an hour" → "1 hour", "half an hour" → "30 min",
+/// "an hour and a half" → "1.5 hour", "setengah jam" → "30 menit", "sejam" → "1 jam".
+fn words_to_numbers(words: &[String]) -> Vec<String> {
+    let num = |w: &str| -> Option<&'static str> {
+        Some(match w {
+            "a" | "an" | "one" | "satu" => "1",
+            "two" | "dua" => "2",
+            "three" | "tiga" => "3",
+            "four" | "empat" => "4",
+            "five" | "lima" => "5",
+            "six" | "enam" => "6",
+            "seven" | "tujuh" => "7",
+            "eight" | "delapan" => "8",
+            "nine" | "sembilan" => "9",
+            "ten" | "sepuluh" => "10",
+            "fifteen" | "limabelas" => "15",
+            "twenty" | "duapuluh" => "20",
+            "thirty" | "tigapuluh" => "30",
+            "forty" | "empatpuluh" => "40",
+            "fifty" | "limapuluh" => "50",
+            _ => return None,
+        })
+    };
+    let is_unit = |w: &str| unit_secs(w).is_some();
+    let mut out = Vec::with_capacity(words.len());
+    let mut i = 0;
+    while i < words.len() {
+        let w = words[i].as_str();
+        let at = |k: usize| words.get(i + k).map(String::as_str).unwrap_or("");
+        // "half an hour", "half hour", "setengah jam"
+        if matches!(w, "half" | "setengah") {
+            let skip = usize::from(matches!(at(1), "an" | "a"));
+            if matches!(at(1 + skip), "hour" | "jam") {
+                out.push("30".into());
+                out.push("min".into());
+                i += 2 + skip;
+                continue;
+            }
+        }
+        if w == "sejam" {
+            out.extend(["1".to_string(), "jam".to_string()]);
+            i += 1;
+            continue;
+        }
+        if w == "semenit" {
+            out.extend(["1".to_string(), "menit".to_string()]);
+            i += 1;
+            continue;
+        }
+        // a count before its unit ("five minutes", "an hour"), "and a half" after it
+        if let Some(n) = num(w) {
+            if is_unit(at(1)) {
+                if at(2) == "and" && at(3) == "a" && at(4) == "half" {
+                    let n: f64 = n.parse().unwrap_or(1.0);
+                    out.push(format!("{}", n + 0.5).replace('.', ","));
+                    out.push(at(1).to_string());
+                    i += 5;
+                    continue;
+                }
+                out.push(n.to_string());
+                i += 1;
+                continue;
+            }
+        }
+        out.push(w.to_string());
+        i += 1;
+    }
+    out
+}
+
+/// A timer typed in plain words: the Timer page's field (`loose`: what isn't the length is its name,
+/// and a bare number is minutes) and the launcher (a name only after "timer": "timer 10 min tea").
+/// - a length as `parse_timer` reads it, or in words: "five minutes", "an hour", "half an hour",
+///   "an hour and a half", "setengah jam", "sejam";
+/// - until a time: "until 5pm", "till 17:30", "at 6", "sampai jam 5": the length to the next time
+///   it comes;
+/// - a name around it: "tea 4 min", "4 min for tea", "pasta timer 10 min".
+pub fn parse_timer_ask(query: &str, now: chrono::NaiveDateTime, loose: bool) -> Option<TimerAsk> {
+    let raw: Vec<&str> = query.split_whitespace().collect();
+    if raw.is_empty() {
+        return None;
+    }
+    let low: Vec<String> = raw.iter().map(|w| w.to_lowercase()).collect();
+    let named = low.iter().any(|w| w == "timer" || w == "countdown");
+    if !loose && !named {
+        // the launcher without "timer": the whole query must be a length (in words too)
+        let secs = parse_timer(query).or_else(|| parse_timer(&words_to_numbers(&low).join(" ")))?;
+        return Some(TimerAsk { secs, label: String::new(), until: None });
+    }
+    let label_of = |skip: &dyn Fn(usize) -> bool| -> String {
+        raw.iter()
+            .enumerate()
+            .filter(|(i, w)| !skip(*i) && !is_filler(&w.to_lowercase()))
+            .map(|(_, w)| *w)
+            .collect::<Vec<_>>()
+            .join(" ")
+            .trim_matches(|c: char| matches!(c, ',' | ':' | '-'))
+            .trim()
+            .to_string()
+    };
+
+    // until a time: "until 5pm", "till 17:30", "at 6", "sampai jam 5"
+    if let Some(u) = low.iter().position(|w| matches!(w.as_str(), "until" | "till" | "til" | "sampai" | "hingga" | "at")) {
+        // the longest run after it that reads as a time of day
+        for end in (u + 2..=low.len()).rev() {
+            let phrase = low[u + 1..end].join(" ");
+            let phrase = if low[u] == "at" { format!("at {}", phrase) } else { phrase };
+            if let Some(w) = crate::when::parse(&phrase, now) {
+                let (Some(t), crate::when::Repeat::None) = (w.time, w.repeat) else { continue };
+                let target = w.date.and_time(t);
+                let secs = (target - now).num_seconds();
+                if secs < 1 || secs as u64 > MAX_TIMER_SECS {
+                    return None;
+                }
+                let label = label_of(&|i| i >= u && i < end);
+                return Some(TimerAsk { secs: secs as u64, label, until: Some(t) });
+            }
+        }
+    }
+
+    // a length somewhere: the longest run of words that reads as one
+    let norm = words_to_numbers(&low);
+    // (map each normalized word back to the typed ones it came from: only the label needs it,
+    // so the run is found on the normalized words and the label on what's left of them)
+    for len in (1..=norm.len()).rev() {
+        for start in 0..=(norm.len() - len) {
+            let span = &norm[start..start + len];
+            if span.iter().all(|w| is_filler(w)) {
+                continue;
+            }
+            let text = span.join(" ");
+            let secs = match parse_timer(&text) {
+                Some(s) => Some(s),
+                // the page's field: a bare number is minutes
+                None if loose && len == 1 => span[0].parse::<f64>().ok().map(|m| (m * 60.0).round() as u64),
+                None => None,
+            };
+            let Some(secs) = secs.filter(|s| (1..=MAX_TIMER_SECS).contains(s)) else { continue };
+            let label = norm
+                .iter()
+                .enumerate()
+                .filter(|(i, w)| (*i < start || *i >= start + len) && !is_filler(w))
+                .map(|(_, w)| w.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            // the name as typed (case kept) when the words line up one to one
+            let label = if norm.len() == low.len() {
+                label_of(&|i| i >= start && i < start + len)
+            } else {
+                label
+            };
+            return Some(TimerAsk { secs, label, until: None });
+        }
+    }
+    None
+}
+
 /// "5 min", "1 h 30 min", "90 s" → for the launcher's "Start a … timer".
 pub fn fmt_duration(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
@@ -287,6 +460,38 @@ mod tests {
         assert!(matches!(top.action, crate::launcher::LaunchAction::StartTimerSecs(5400)));
         // a bare number stays a number
         assert!(apps.search("25", &s).iter().all(|r| !r.key.starts_with("timer:")));
+    }
+
+    fn ask(q: &str, loose: bool) -> Option<(u64, String)> {
+        // Sunday 6 Dec 2026, 22:32
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 6).unwrap().and_hms_opt(22, 32, 0).unwrap();
+        parse_timer_ask(q, now, loose).map(|a| (a.secs, a.label))
+    }
+
+    #[test]
+    fn timers_typed_in_plain_words() {
+        // the Timer page's field: anything that isn't the length names it
+        assert_eq!(ask("tea 4 min", true), Some((240, "tea".into())));
+        assert_eq!(ask("4 min for Tea", true), Some((240, "Tea".into())));
+        assert_eq!(ask("25", true), Some((1500, "".into())), "a bare number is minutes there");
+        assert_eq!(ask("pasta 10", true), Some((600, "pasta".into())));
+        assert_eq!(ask("five minutes", true), Some((300, "".into())));
+        assert_eq!(ask("an hour", true), Some((3600, "".into())));
+        assert_eq!(ask("half an hour stretch", true), Some((1800, "stretch".into())));
+        assert_eq!(ask("an hour and a half", true), Some((5400, "".into())));
+        assert_eq!(ask("setengah jam", true), Some((1800, "".into())));
+        assert_eq!(ask("masak mie sejam", true), Some((3600, "masak mie".into())));
+        // until a time: to the next time it comes
+        assert_eq!(ask("until 23:00", true), Some((28 * 60, "".into())));
+        assert_eq!(ask("laundry until 11pm", true), Some((28 * 60, "laundry".into())));
+        assert_eq!(ask("sampai jam 11 malam", true), Some((28 * 60, "".into())));
+        assert_eq!(ask("tea", true), None);
+        // the launcher: a name only after "timer"
+        assert_eq!(ask("timer 10 min pasta", false), Some((600, "pasta".into())));
+        assert_eq!(ask("five minutes", false), Some((300, "".into())));
+        assert_eq!(ask("5 minute crafts", false), None, "an app search stays one");
+        assert_eq!(ask("tea 4 min", false), None);
+        assert_eq!(ask("timer until 11pm", false), Some((28 * 60, "".into())));
     }
 
     #[test]

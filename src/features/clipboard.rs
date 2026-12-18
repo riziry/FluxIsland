@@ -18,11 +18,35 @@ pub struct Clipboard {
     /// our own writes until then don't make a "Copied" note
     suppress_until: Instant,
     last_note_at: Instant,
+    /// bumped when the history is cleared or turned off: a picture still being read for the old
+    /// history is dropped when it arrives
+    image_epoch: u64,
 }
 
 impl Clipboard {
     pub fn new(now: Instant) -> Self {
-        Self { history: ClipHistory::new(), suppress_until: now, last_note_at: now }
+        Self { history: ClipHistory::new(), suppress_until: now, last_note_at: now, image_epoch: 0 }
+    }
+
+    pub fn image_epoch(&self) -> u64 {
+        self.image_epoch
+    }
+
+    /// Clears the history (pictures still on their way are dropped).
+    pub fn forget_all(&mut self) {
+        self.history.clear();
+        self.image_epoch += 1;
+    }
+
+    /// Forgets the pictures only (`shelf:clip_images` turned off).
+    pub fn forget_images(&mut self) -> bool {
+        self.image_epoch += 1;
+        self.history.remove_images()
+    }
+
+    /// The clipboard changed because we wrote it ourselves (copying an entry back).
+    pub fn ours(&self, now: Instant) -> bool {
+        now < self.suppress_until
     }
 
     pub fn history(&self) -> &ClipHistory {
@@ -61,6 +85,15 @@ pub fn copied_summary(copied: &Option<(String, bool)>) -> Option<(String, String
     }
 }
 
+/// Puts the pictures' thumbnails in the image store (`image://flux/clip/<id>`), and lets go of the
+/// ones whose entries are gone. Cheap (at most `MAX_IMAGES` shared images): every publish does it.
+pub fn sync_thumbs(history: &ClipHistory) {
+    crate::qt::remove_images_with_prefix("clip/");
+    for (id, thumb) in history.thumbs() {
+        crate::qt::set_image(format!("clip/{}", id), thumb);
+    }
+}
+
 pub fn copied_toast(title: String, subtitle: String, accent: String) -> ToastEvent {
     ToastEvent::system("clip", PRI_NOTIFICATION, 1800)
         .glyph("\u{E8C8}")
@@ -69,9 +102,11 @@ pub fn copied_toast(title: String, subtitle: String, accent: String) -> ToastEve
         .subtitle(subtitle)
 }
 
-/// A history entry was copied again.
-pub fn recopied_toast(text: &str, secret: bool, accent: String) -> ToastEvent {
-    let (title, sub) = if secret {
+/// A history entry was copied again (`picture`: its size, for a picture).
+pub fn recopied_toast(text: &str, secret: bool, picture: Option<(u32, u32)>, accent: String) -> ToastEvent {
+    let (title, sub) = if let Some((w, h)) = picture {
+        ("Copied from history", format!("Picture  ·  {} × {}", w, h))
+    } else if secret {
         ("Password copied", format!("{}  ·  hidden", MASK))
     } else {
         ("Copied from history", crate::clipboard::summary(text, false, 48))
@@ -86,7 +121,7 @@ fn read_clipboard_summary() -> Option<String> {
             return Some("Files copied".to_string());
         }
         if IsClipboardFormatAvailable(2).is_ok() || IsClipboardFormatAvailable(8).is_ok() {
-            return Some("Image".to_string());
+            return Some("Picture".to_string());
         }
         if IsClipboardFormatAvailable(13).is_err() {
             return None;

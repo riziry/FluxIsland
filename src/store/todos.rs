@@ -19,6 +19,10 @@ pub struct TodoItem {
     /// due date). A new due date clears it (see `features::todos::overdue_notes_due`).
     #[serde(rename = "OverdueNoted", deserialize_with = "null_default", skip_serializing_if = "String::is_empty")]
     pub overdue_noted: String,
+    /// "" or a repeat ("daily", "weekly", "biweekly", "monthly", …: `when::Repeat`): ticked off, it
+    /// moves on to its next day instead of being done ("water plants every monday").
+    #[serde(rename = "Repeat", default, deserialize_with = "null_default", skip_serializing_if = "String::is_empty")]
+    pub repeat: String,
 }
 
 impl Default for TodoItem {
@@ -45,6 +49,7 @@ impl TodoItem {
             created: dotnet_now_ticks(),
             due: String::new(),
             overdue_noted: String::new(),
+            repeat: String::new(),
         }
     }
 

@@ -9,9 +9,10 @@ use chrono::{Duration, NaiveDate, NaiveDateTime, NaiveTime};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-/// Adds an item above the done ones. A day or time at its end ("pay rent friday", "call bank
-/// tomorrow 9am") becomes its due date instead of part of its text (not a repeat: a to-do is done
-/// once). False when it's empty or the list is full.
+/// Adds an item above the done ones. A day or time in it ("pay rent friday", "call bank tomorrow
+/// 9am") becomes its due date instead of part of its text; a repeat ("water plants every monday")
+/// makes it come back: ticked off, it moves on to its next day. False when it's empty or the list
+/// is full.
 pub fn add(list: &mut Vec<TodoItem>, text: &str, max: i32, now: NaiveDateTime) -> bool {
     let txt = text.trim();
     if txt.is_empty() || list.len() >= max.max(1) as usize {
@@ -19,15 +20,70 @@ pub fn add(list: &mut Vec<TodoItem>, text: &str, max: i32, now: NaiveDateTime) -
     }
     let mut item = TodoItem::new(txt.to_string());
     if let Some((title, w)) = when::extract(txt, now) {
-        if w.repeat == Repeat::None {
-            item.text = title;
-            item.due = due_string(w.date, w.time);
-            item.overdue_noted = noted_if_past(&item.due, now);
-        }
+        // a repeat starts on a day it happens ("standup weekdays" typed on a Saturday: Monday)
+        let date = if w.repeat.occurs_on(w.date, w.date) {
+            w.date
+        } else {
+            w.repeat.next_after(w.date, w.date).unwrap_or(w.date)
+        };
+        item.text = title;
+        item.due = due_string(date, w.time);
+        item.repeat = w.repeat.as_str().to_string();
+        item.overdue_noted = noted_if_past(&item.due, now);
     }
     let first_done = list.iter().position(|t| t.done).unwrap_or(list.len());
     list.insert(first_done, item);
     true
+}
+
+/// How what's typed in the add field will be read: "→ Fri 12 Dec 15:00 · pay rent", "→ Every
+/// Monday · water plants", or "" when no day or time is in it.
+pub fn read_back(text: &str, now: NaiveDateTime, clock24: bool) -> String {
+    match when::extract(text.trim(), now) {
+        Some((title, w)) => format!("{} · {}", when::describe(&w, now.date(), clock24), title),
+        None => String::new(),
+    }
+}
+
+/// How often a repeating to-do comes back, for its row ("every week"); None for no repeat.
+fn repeat_word(repeat: &str) -> Option<&'static str> {
+    Some(match Repeat::from_str(repeat) {
+        Repeat::None => return None,
+        Repeat::Daily => "every day",
+        Repeat::Weekdays => "weekdays",
+        Repeat::Weekly => "every week",
+        Repeat::Biweekly => "every 2 weeks",
+        Repeat::Monthly => "every month",
+        Repeat::Yearly => "every year",
+    })
+}
+
+/// The add field's read-back: how what's typed will be read ("Fri 12 Dec · pay rent"), "" for
+/// nothing to say.
+#[derive(Default)]
+pub struct AddField {
+    read: String,
+}
+
+impl AddField {
+    /// True when it changed.
+    pub fn set(&mut self, read: String) -> bool {
+        std::mem::replace(&mut self.read, read) != self.read
+    }
+
+    pub fn read(&self) -> &str {
+        &self.read
+    }
+}
+
+/// What ticking an item did.
+#[derive(Debug, PartialEq)]
+pub enum Ticked {
+    Nothing,
+    /// done, or open again
+    Toggled,
+    /// a repeating one moved on to its next day (instead of being done): when that is
+    MovedOn(String),
 }
 
 /// Gives an item a due date: "today", "tomorrow", "nextweek", "" (none), or a typed phrase
@@ -35,6 +91,7 @@ pub fn add(list: &mut Vec<TodoItem>, text: &str, max: i32, now: NaiveDateTime) -
 pub fn schedule(list: &mut [TodoItem], idx: usize, when_text: &str, now: NaiveDateTime) -> bool {
     let Some(it) = list.get_mut(idx) else { return false };
     let today = now.date();
+    let mut repeat = Repeat::None;
     let due = match when_text.trim().to_ascii_lowercase().as_str() {
         "" | "none" | "clear" => String::new(),
         "today" => due_string(today, None),
@@ -45,10 +102,14 @@ pub fn schedule(list: &mut [TodoItem], idx: usize, when_text: &str, now: NaiveDa
             due_string(today + Duration::days(ahead), None)
         }
         typed => match when::parse(typed, now) {
-            Some(w) => due_string(w.date, w.time),
+            Some(w) => {
+                repeat = w.repeat;
+                due_string(w.date, w.time)
+            }
             None => return false,
         },
     };
+    it.repeat = repeat.as_str().to_string();
     // a new date: its "overdue" note can come again
     it.overdue_noted = noted_if_past(&due, now);
     it.due = due;
@@ -91,12 +152,28 @@ fn due_label(due: &str, now: NaiveDateTime, clock24: bool) -> (String, &'static 
     (label, state)
 }
 
-/// Ticks an item on or off (open items above done ones, each group in its order).
-pub fn toggle(list: &mut [TodoItem], idx: usize) -> bool {
-    let Some(it) = list.get_mut(idx) else { return false };
+/// Ticks an item on or off (open items above done ones, each group in its order). A repeating one
+/// ticked off moves on to its next day instead, and stays open: after its due day, or after today
+/// when it was overdue (the time of day stays).
+pub fn toggle(list: &mut [TodoItem], idx: usize, now: NaiveDateTime, clock24: bool) -> Ticked {
+    let Some(it) = list.get_mut(idx) else { return Ticked::Nothing };
+    let repeat = Repeat::from_str(&it.repeat);
+    if !it.done && repeat != Repeat::None {
+        if let Some((due, time)) = due_of(&it.due) {
+            if let Some(next) = repeat.next_after(due, due.max(now.date())) {
+                it.due = due_string(next, time);
+                it.overdue_noted.clear();
+                let when = match time {
+                    Some(t) => format!("{} {}", fmt_day(next, now.date()), fmt_time(t, clock24)),
+                    None => fmt_day(next, now.date()),
+                };
+                return Ticked::MovedOn(when);
+            }
+        }
+    }
     it.done = !it.done;
     list.sort_by_key(|t| t.done);
-    true
+    Ticked::Toggled
 }
 
 /// New text for an item; empty text deletes it.
@@ -306,7 +383,8 @@ pub fn overdue_toast(note: &OverdueNote, s: &AppSettings, red: String) -> ToastE
 }
 
 /// The To-do slice.
-pub fn slice(list: &[TodoItem], s: &AppSettings, now: NaiveDateTime) -> Value {
+/// `typed`: how the add field reads what's typed in it ("" for nothing to say).
+pub fn slice(list: &[TodoItem], s: &AppSettings, now: NaiveDateTime, typed: &str) -> Value {
     let total = list.len();
     let done = list.iter().filter(|t| t.done).count();
     let count_lbl = if total == 0 {
@@ -330,7 +408,11 @@ pub fn slice(list: &[TodoItem], s: &AppSettings, now: NaiveDateTime) -> Value {
                 n += 1;
                 key = format!("t{}-{}", it.created, n);
             }
-            let (due, due_state) = due_label(&it.due, now, s.clock_24h);
+            let (mut due, due_state) = due_label(&it.due, now, s.clock_24h);
+            // a repeating one also says how often ("Mon 14 Dec · every week")
+            if let (Some(r), false) = (repeat_word(&it.repeat), due.is_empty()) {
+                due = format!("{} · {}", due, r);
+            }
             json!({
                 "key": key, "idx": idx, "text": it.text, "done": it.done, "age": it.age_label(),
                 "due": due, "dueState": if it.done { "" } else { due_state },
@@ -343,6 +425,7 @@ pub fn slice(list: &[TodoItem], s: &AppSettings, now: NaiveDateTime) -> Value {
         "done": done,
         "max": s.todo_max,
         "countLabel": count_lbl,
+        "typed": typed,
         "progress": prog,
     })
 }
@@ -392,7 +475,7 @@ mod tests {
         assert!(add(&mut l, "a", 10, now()));
         assert!(add(&mut l, "b", 10, now()));
         assert!(!add(&mut l, "  ", 10, now()));
-        toggle(&mut l, 0); // "a" done → goes below "b"
+        toggle(&mut l, 0, now(), true); // "a" done → goes below "b"
         assert_eq!(l.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(), ["b", "a"]);
         assert!(add(&mut l, "c", 10, now())); // above the done one
         assert_eq!(l.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
@@ -407,7 +490,7 @@ mod tests {
         for t in ["a", "b", "c", "d"] {
             add(&mut l, t, 10, now());
         }
-        toggle(&mut l, 3); // d done: a b c | d
+        toggle(&mut l, 3, now(), true); // d done: a b c | d
         let names = |l: &Vec<TodoItem>| l.iter().map(|t| t.text.clone()).collect::<Vec<_>>().join("");
         assert!(move_item(&mut l, 0, 2));
         assert_eq!(names(&l), "bcad");
@@ -426,8 +509,8 @@ mod tests {
         for t in ["a", "b", "c", "d"] {
             add(&mut l, t, 10, now());
         }
-        toggle(&mut l, 1); // b done: a c d | b
-        toggle(&mut l, 0); // a done: c d | a b (done ones keep their list order)
+        toggle(&mut l, 1, now(), true); // b done: a c d | b
+        toggle(&mut l, 0, now(), true); // a done: c d | a b (done ones keep their list order)
         let names = |l: &Vec<TodoItem>| l.iter().map(|t| t.text.clone()).collect::<Vec<_>>().join("");
         assert_eq!(names(&l), "cdab");
         let mut trash = Trash::default();
@@ -451,7 +534,8 @@ mod tests {
         add(&mut l, "pay rent friday", 10, now());
         assert_eq!((l[0].text.as_str(), l[0].due.as_str()), ("pay rent", "2026-12-11"));
         add(&mut l, "water plants every day", 10, now());
-        assert_eq!((l[1].text.as_str(), l[1].due.as_str()), ("water plants every day", ""));
+        // a repeat makes it come back (it used to stay text: a to-do was done once)
+        assert_eq!((l[1].text.as_str(), l[1].due.as_str(), l[1].repeat.as_str()), ("water plants", "2026-12-06", "daily"));
         assert!(schedule(&mut l, 1, "tomorrow 3pm", now()));
         assert_eq!(l[1].due, "2026-12-07 15:00");
         assert!(!schedule(&mut l, 1, "whenever", now()));
@@ -460,7 +544,7 @@ mod tests {
         assert!(schedule(&mut l, 0, "today", now()));
         assert_eq!(due_label(&l[0].due, now(), true), ("Today".to_string(), "today"));
         assert_eq!(due_label("2026-12-05", now(), true).1, "overdue");
-        let v = slice(&l, &AppSettings::default(), now());
+        let v = slice(&l, &AppSettings::default(), now(), "");
         assert_eq!(v["items"][0]["due"], "Today");
     }
 
@@ -533,5 +617,45 @@ mod tests {
         let toast = overdue_toast(&two, &AppSettings::default(), "#ff453a".into());
         assert!(matches!(toast.click_action, ToastAction::OpenPage("todo")));
         assert!(toast.queueable);
+    }
+
+    #[test]
+    fn a_repeating_todo_comes_back_when_ticked() {
+        // Sunday 6 Dec 2026, 10:00
+        let mut l = Vec::new();
+        assert!(add(&mut l, "water plants every monday 9am", 50, now()));
+        assert_eq!(l[0].text, "water plants");
+        assert_eq!(l[0].repeat, "weekly");
+        assert_eq!(l[0].due, "2026-12-07 09:00");
+        // ticked off: open still, a week on, the time kept
+        assert_eq!(toggle(&mut l, 0, now(), true), Ticked::MovedOn("Mon 14 Dec 09:00".into()));
+        assert!(!l[0].done);
+        assert_eq!(l[0].due, "2026-12-14 09:00");
+        // overdue by weeks: on to the next one still to come
+        l[0].due = "2026-11-02 09:00".into();
+        assert_eq!(toggle(&mut l, 0, now(), true), Ticked::MovedOn("Tomorrow 09:00".into()));
+        // its row says how often
+        let v = slice(&l, &AppSettings::default(), now(), "");
+        assert!(v["items"][0]["due"].as_str().unwrap().ends_with("· every week"));
+        // weekdays typed on a weekend start on Monday
+        let sat = chrono::NaiveDate::from_ymd_opt(2026, 12, 12).unwrap().and_hms_opt(10, 0, 0).unwrap();
+        let mut l = Vec::new();
+        add(&mut l, "standup weekdays", 50, sat);
+        assert_eq!(l[0].due, "2026-12-14");
+        // a plain one is just done
+        add(&mut l, "buy milk", 50, now());
+        assert_eq!(toggle(&mut l, 1, now(), true), Ticked::Toggled);
+        // a new date without a repeat clears it
+        let mut l = Vec::new();
+        add(&mut l, "gym every monday", 50, now());
+        assert!(schedule(&mut l, 0, "tomorrow", now()));
+        assert_eq!(l[0].repeat, "");
+    }
+
+    #[test]
+    fn the_add_field_says_how_it_reads() {
+        assert_eq!(read_back("pay rent friday", now(), true), "Fri · pay rent");
+        assert_eq!(read_back("water plants every monday", now(), true), "Every Monday · water plants");
+        assert_eq!(read_back("buy milk", now(), true), "");
     }
 }

@@ -105,6 +105,10 @@ pub struct Timer {
     rem_secs: f64,
     last_tick: Instant,
     setup_mins: i32,
+    /// what the countdown is for ("Tea"; "" for none): typed with its length, said when it ends
+    label: String,
+    /// how the Timer page's field reads what's typed in it ("4 min · Tea", or "" for nothing it can start)
+    typed: String,
     /// push throttle: the whole second last shown and when the timer was last pushed
     shown_sec: i64,
     pushed_at: Instant,
@@ -120,6 +124,8 @@ impl Timer {
             rem_secs: 0.0,
             last_tick: Instant::now(),
             setup_mins: last_mins.clamp(1, 600),
+            label: String::new(),
+            typed: String::new(),
             shown_sec: -1,
             pushed_at: Instant::now(),
         }
@@ -181,8 +187,24 @@ impl Timer {
 
     /// A plain countdown (presets, the launcher, `--ipc timer`): ends any Focus session.
     pub fn start(&mut self, secs: f64) {
+        self.start_named(secs, "");
+    }
+
+    /// A countdown with a name ("Tea"), said when it ends.
+    pub fn start_named(&mut self, secs: f64, label: &str) {
         self.focus = None;
+        self.label = label.trim().chars().take(40).collect();
+        self.typed.clear();
         self.run(secs);
+    }
+
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// What the Timer page's field reads now ("" when it can't start anything).
+    pub fn set_typed(&mut self, read_back: String) -> bool {
+        std::mem::replace(&mut self.typed, read_back) != self.typed
     }
 
     fn run(&mut self, secs: f64) {
@@ -197,6 +219,7 @@ impl Timer {
     pub fn start_focus(&mut self, s: &AppSettings) {
         let rounds = s.focus_rounds.clamp(1, 12);
         self.focus = Some(FocusSession { phase: FocusPhase::Focus, round: 1, rounds });
+        self.label.clear();
         self.run(FocusPhase::Focus.secs(s));
     }
 
@@ -221,6 +244,7 @@ impl Timer {
     }
 
     pub fn cancel(&mut self) {
+        self.label.clear();
         self.focus = None;
         self.running = false;
         self.paused = false;
@@ -354,6 +378,9 @@ impl Timer {
             "inSession": self.focus.is_some(),
             "phase": phase,
             "phaseLabel": phase_label,
+            // what the countdown is for ("Tea"), and how the page's field reads what's typed in it
+            "label": self.label,
+            "typed": self.typed,
             "round": round,
             "rounds": session_rounds,
             "planIndex": plan_index,
@@ -424,7 +451,7 @@ impl Timer {
             .queueable()
             .glyph("\u{E916}")
             .accent(t.orange.to_qml())
-            .title("Time's up!")
+            .title(if self.label.is_empty() { "Time's up!".to_string() } else { format!("{} · time's up!", self.label) })
             .subtitle(format!(
                 "{} timer finished · click to dismiss",
                 fmt_seconds(self.total_secs)

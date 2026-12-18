@@ -18,6 +18,14 @@ Rectangle {
     property int fontSize: 12
     property int hPad: 14
     signal clicked()
+    // what a screen reader calls it ("" = its text)
+    property string accessibleName: ""
+    Accessible.role: Accessible.Button
+    Accessible.name: accessibleName.length > 0 ? accessibleName : (text.length > 0 ? text : glyph)
+    Accessible.focusable: true
+    Accessible.checkable: selected
+    Accessible.checked: selected
+    Accessible.onPressAction: if (pill.enabled) pill.clicked()
 
     readonly property bool hot: ma.containsMouse && enabled
 

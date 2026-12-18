@@ -8,15 +8,35 @@ impl AppController {
         let list = &mut self.store.todos;
         let trash = &mut self.todo_trash;
         let now = chrono::Local::now().naive_local();
+        let clock24 = self.store.s.clock_24h;
+        // a repeating to-do ticked off: when it comes back (said in a note)
+        let mut moved_on = None;
         let changed = match action {
-            "todo:add" => todos::add(list, &val_str(&payload), self.store.s.todo_max, now),
+            // the add field as it's typed: how it will be read ("Fri 12 Dec · pay rent")
+            "todo:typed" => {
+                if self.todo_field.set(todos::read_back(&val_str(&payload), now, clock24)) {
+                    self.push_todos();
+                }
+                return;
+            }
+            "todo:add" => {
+                self.todo_field.set(String::new());
+                todos::add(list, &val_str(&payload), self.store.s.todo_max, now)
+            }
             // a due date: {idx, when} ("today", "tomorrow", "nextweek", "" or a typed phrase)
             "todo:schedule" => {
                 let idx = payload.get("idx").and_then(|v| v.as_u64()).unwrap_or(usize::MAX as u64) as usize;
                 let when = payload.get("when").and_then(|v| v.as_str()).unwrap_or("");
                 todos::schedule(list, idx, when, now)
             }
-            "todo:toggle" => todos::toggle(list, val_i64(&payload, -1) as usize),
+            "todo:toggle" => match todos::toggle(list, val_i64(&payload, -1) as usize, now, clock24) {
+                todos::Ticked::Nothing => false,
+                todos::Ticked::Toggled => true,
+                todos::Ticked::MovedOn(when) => {
+                    moved_on = Some(when);
+                    true
+                }
+            },
             "todo:edit" => {
                 let idx = payload.get("idx").and_then(|v| v.as_u64()).unwrap_or(usize::MAX as u64) as usize;
                 let txt = payload.get("text").and_then(|v| v.as_str()).unwrap_or("");
@@ -88,6 +108,15 @@ impl AppController {
             // dated to-dos show on the calendar
             self.push_calendar();
             self.push_island();
+        }
+        if let Some(when) = moved_on {
+            let note = ToastEvent::system("todo-next", PRI_SYSTEM, 2600)
+                .glyph("\u{E8EE}")
+                .accent(self.tokens().green.to_qml())
+                .title("Done for now")
+                .subtitle(format!("It comes back {}", when))
+                .on_click(ToastAction::OpenPage("todo"));
+            self.post_toast(note);
         }
     }
 

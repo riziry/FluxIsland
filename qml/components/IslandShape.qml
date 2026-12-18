@@ -116,6 +116,16 @@ Item {
     readonly property real shineX: -shineHalf + shineProgress * (width + shineHalf * 2)
     readonly property real shinePeak: 0.85 * (0.35 + 0.65 * Math.sin(Math.PI * Math.max(0, Math.min(1, shineProgress))))
 
+    // The secret's light show (island/LightShow.qml through IslandWindow): the rim lit in the rig's
+    // color, with a brighter spot running round it. `rim` is how lit it is (0 = not drawn at all),
+    // `rimAngle` is where the spot is.
+    property real rim: 0
+    property color rimColor: "white"
+    property real rimAngle: 0
+    function rimStop(k) {
+        return Qt.rgba(rimColor.r, rimColor.g, rimColor.b, Math.max(0, Math.min(1, rim * k)))
+    }
+
     // the light running along the border as the island opens (the `shine` moment)
     function triggerShine() {
         if (!Motion.enabled("shine")) return
@@ -251,6 +261,22 @@ Item {
                 GradientStop { position: 0.0; color: "transparent" }
                 GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, root.shinePeak) }
                 GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
+        // 4. The light show's rim: lit all round, brightest where the running spot is (no stroke at
+        // all outside a show)
+        OutlinePath {
+            strokeWidth: (root.showOutline && root.rim > 0.01) ? 2.0 : -1
+            strokeGradient: ConicalGradient {
+                centerX: root.width * 0.5
+                centerY: root.height * 0.5
+                angle: root.rimAngle
+                GradientStop { position: 0.0; color: root.rimStop(1.0) }
+                GradientStop { position: 0.12; color: root.rimStop(0.45) }
+                GradientStop { position: 0.5; color: root.rimStop(0.32) }
+                GradientStop { position: 0.88; color: root.rimStop(0.45) }
+                GradientStop { position: 1.0; color: root.rimStop(1.0) }
             }
         }
     }

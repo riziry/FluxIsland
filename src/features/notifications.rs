@@ -23,6 +23,8 @@ pub struct Notifications {
     status: String,
     /// notifications held while Do Not Disturb was on (told when it goes off)
     dnd_missed: u32,
+    /// Windows' own Do not disturb is on (Focus assist on Windows 10), as last reported
+    windows_dnd: bool,
     /// bumped per icon, so each notification's icon has its own image key
     icon_rev: u64,
 }
@@ -38,7 +40,7 @@ pub fn is_muted(app: &str, muted: &[String]) -> bool {
 
 impl Notifications {
     pub fn new() -> Self {
-        Self { status: "checking".to_string(), dnd_missed: 0, icon_rev: 0 }
+        Self { status: "checking".to_string(), dnd_missed: 0, windows_dnd: false, icon_rev: 0 }
     }
 
     pub fn status(&self) -> &str {
@@ -49,13 +51,27 @@ impl Notifications {
         self.status = st;
     }
 
+    /// Windows' own Do not disturb went on or off. True when that's news.
+    pub fn set_windows_dnd(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.windows_dnd, on) != on
+    }
+
+    pub fn windows_dnd(&self) -> bool {
+        self.windows_dnd
+    }
+
+    /// Do Not Disturb as it is: your own switch, or Windows' while `notifications:follow_windows`.
+    pub fn dnd(&self, s: &AppSettings) -> bool {
+        s.do_not_disturb || (s.follow_windows_dnd && self.windows_dnd)
+    }
+
     /// The toast for a notification, or None when it shouldn't show: app notifications off, the
     /// app muted, or Do Not Disturb on (then it's counted). The icon goes to the image store.
     pub fn receive(&mut self, n: Incoming, s: &AppSettings, accent: String) -> Option<ToastEvent> {
         if !s.ev_apps || is_muted(&n.app, &s.notify_muted) {
             return None;
         }
-        if s.do_not_disturb {
+        if self.dnd(s) {
             self.dnd_missed += 1;
             return None;
         }
@@ -140,5 +156,21 @@ mod tests {
         assert!(n.receive(note("Slack"), &s, String::new()).is_none());
         let off = n.dnd_toast(false, false, String::new());
         assert!(off.subtitle.starts_with("2 notifications"));
+    }
+
+    #[test]
+    fn windows_do_not_disturb_holds_them_while_followed() {
+        let mut s = AppSettings::default();
+        s.ev_apps = true;
+        let mut n = Notifications::new();
+        assert!(n.set_windows_dnd(true));
+        assert!(!n.set_windows_dnd(true), "the same news twice is no news");
+        assert!(s.follow_windows_dnd, "followed by default");
+        assert!(n.dnd(&s) && n.receive(note("Slack"), &s, String::new()).is_none());
+        s.follow_windows_dnd = false;
+        assert!(!n.dnd(&s) && n.receive(note("Slack"), &s, String::new()).is_some());
+        n.set_windows_dnd(false);
+        s.do_not_disturb = true;
+        assert!(n.dnd(&s), "your own switch, whatever Windows says");
     }
 }

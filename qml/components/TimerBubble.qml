@@ -76,8 +76,15 @@ LiquidBubble {
                     id: endsLabel
                     width: endsCol.width
                     horizontalAlignment: Text.AlignRight
-                    // in a Focus session: "Focus ends" / "Break ends"
-                    text: tb.paused ? "Paused" : ((tb.t.inSession || false) ? (tb.onBreak ? "Break ends" : "Focus ends") : "Ends")
+                    // in a Focus session: "Focus ends" / "Break ends"; a named one: "Tea ends"
+                    text: {
+                        if (tb.paused) return "Paused"
+                        if (tb.t.inSession || false) return tb.onBreak ? "Break ends" : "Focus ends"
+                        var name = tb.t.label || ""
+                        if (name.length === 0) return "Ends"
+                        var nice = name.charAt(0).toUpperCase() + name.slice(1)
+                        return (nice.length > 14 ? nice.slice(0, 13) + "…" : nice) + " ends"
+                    }
                     font.family: Backend.theme.fontFamily || "Segoe UI"
                     font.pixelSize: Math.round(tb.h * 0.3)
                     font.weight: Font.Medium

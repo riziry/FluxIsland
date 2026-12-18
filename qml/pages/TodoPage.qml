@@ -258,12 +258,17 @@ Item {
                         visible: newInput.text.length === 0
                         text: (todoPage.td.total || 0) >= (todoPage.td.max || 1e9)
                             ? "List is full · clear done tasks to add more"
-                            : "Add a task and press Enter…"
+                            : "Add a task: pay rent friday, water plants every monday…"
+                        width: parent.width
+                        elide: Text.ElideRight
                         font: newInput.font
                         color: Backend.theme.text3 || "#66f5f5f7"
                     }
 
+                    Accessible.name: "Add a task"
                     onAccepted: todoPage.addFromInput()
+                    // how it will be read, shown beside it: "→ Fri 12 Dec · pay rent"
+                    onTextChanged: Backend.dispatch("todo:typed", text)
 
                     MouseArea {
                         anchors.fill: parent
@@ -273,6 +278,18 @@ Item {
                             mouse.accepted = false
                         }
                     }
+                }
+
+                // when it's due (and how often), as the field reads it
+                Text {
+                    visible: newInput.text.trim().length > 0 && (todoPage.td.typed || "").length > 0
+                    Layout.maximumWidth: 170
+                    text: "→ " + (todoPage.td.typed || "")
+                    elide: Text.ElideRight
+                    font.family: Backend.theme.fontFamily || "Segoe UI"
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    color: Backend.theme.accent || "#0a84ff"
                 }
 
                 PillButton {

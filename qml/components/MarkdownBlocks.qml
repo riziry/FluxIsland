@@ -4,6 +4,8 @@ import QtQuick.Layouts
 Column {
     id: mdRoot
     property var blocks: []
+    // what a click on a link dispatches, with the link (the AI page's by default)
+    property string linkAction: "ai:openUrl"
     spacing: 8
 
     Repeater {
@@ -37,7 +39,7 @@ Column {
             font.pixelSize: 13
             lineHeight: 1.35
             color: Backend.theme.text || "#f5f5f7"
-            onLinkActivated: function(link) { Backend.dispatch("ai:openUrl", link) }
+            onLinkActivated: function(link) { Backend.dispatch(mdRoot.linkAction, link) }
         }
     }
 
@@ -53,7 +55,7 @@ Column {
             font.weight: blk.level <= 2 ? Font.Bold : Font.DemiBold
             color: Backend.theme.text || "#f5f5f7"
             topPadding: 3
-            onLinkActivated: function(link) { Backend.dispatch("ai:openUrl", link) }
+            onLinkActivated: function(link) { Backend.dispatch(mdRoot.linkAction, link) }
         }
     }
 
@@ -196,7 +198,7 @@ Column {
                         font.family: Backend.theme.fontFamily || "Segoe UI"
                         font.pixelSize: 13
                         color: Backend.theme.text2 || "#99f5f5f7"
-                        onLinkActivated: function(link) { Backend.dispatch("ai:openUrl", link) }
+                        onLinkActivated: function(link) { Backend.dispatch(mdRoot.linkAction, link) }
                     }
                 }
             }
@@ -238,7 +240,7 @@ Column {
                 font.pixelSize: 13
                 lineHeight: 1.32
                 color: Backend.theme.text || "#f5f5f7"
-                onLinkActivated: function(link) { Backend.dispatch("ai:openUrl", link) }
+                onLinkActivated: function(link) { Backend.dispatch(mdRoot.linkAction, link) }
             }
         }
     }

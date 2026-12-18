@@ -1,4 +1,5 @@
 import QtQuick
+import "a11y.js" as A11y
 
 // A row of choices with a sliding highlight. Each segment is `segWidth` wide, or wider when its
 // label needs it (a wide font like JetBrains Mono spilled "Clipboard" out of a fixed segment).
@@ -11,6 +12,10 @@ Rectangle {
     signal selected(int index)
 
     function labelOf(m) { return typeof m === "string" ? m : (m.label || "") }
+
+    // a set of choices, named after the Settings row it sits in
+    Accessible.role: Accessible.Grouping
+    Accessible.name: A11y.rowTitle(seg)
 
     implicitWidth: row.width + 4
     width: implicitWidth
@@ -52,6 +57,13 @@ Rectangle {
                 // measured in the bolder weight, so selecting it doesn't resize it
                 width: Math.max(seg.segWidth, Math.ceil(fit.advanceWidth) + 20)
                 height: seg.height - 4
+                // a screen reader reads each segment as one of a set of choices
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: seg.labelOf(modelData)
+                Accessible.checkable: true
+                Accessible.checked: index === seg.currentIndex
+                Accessible.focusable: true
+                Accessible.onPressAction: seg.selected(index)
 
                 TextMetrics {
                     id: fit

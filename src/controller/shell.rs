@@ -3,7 +3,7 @@
 //! (a page shown starts its work, a toast gives way), so they're coordinated here.
 
 use super::*;
-use crate::services::hotkeys::{check_fullscreen_and_overlap, primary_monitor_rects};
+use crate::services::hotkeys::{check_fullscreen_and_overlap, island_monitor_rects};
 use std::collections::HashMap;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -15,7 +15,7 @@ pub(super) struct Shell {
     pub expanded: bool,
     pub pinned: bool,
     pub hovered: bool,
-    /// "" | "launcher" | "wallpaper"
+    /// "" | "launcher" | "wallpaper" | "shortcuts"
     pub overlay: String,
     pub page: String,
     /// a hidden page opened for the moment (it leaves the dock again when the island closes)
@@ -236,6 +236,9 @@ impl AppController {
             }
             self.push_wallpapers();
             self.push_island();
+        } else {
+            // the shortcut list (and any other): it shows straight from the island slice
+            self.push_island();
         }
     }
 
@@ -255,7 +258,7 @@ impl AppController {
             return;
         }
         let s = &self.store.s;
-        let (mon, _work) = primary_monitor_rects();
+        let (mon, _work) = island_monitor_rects(hwnd);
         let dpr = unsafe { (GetDpiForWindow(hwnd) as f64 / 96.0).max(1.0) };
         let m = island_view::size_metrics(s);
         let scale = s.scale.clamp(0.6, 1.6);

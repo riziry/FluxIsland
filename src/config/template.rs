@@ -54,7 +54,7 @@ pub fn render(s: &AppSettings) -> String {
             "hotkeys" => {
                 for (id, def, label) in DEFAULT_HOTKEYS {
                     let combo = s.hotkeys.get(*id).map(String::as_str).unwrap_or(def);
-                    out.push_str(&format!("    # {} (default {})\n", label, def));
+                    out.push_str(&format!("    # {} (default {})\n", label, if def.is_empty() { "none" } else { def }));
                     out.push_str(&format!("    {} = {}\n", id, combo));
                 }
                 for (name, combo) in &s.command_hotkeys {

@@ -28,7 +28,7 @@ pub(crate) use usage::*;
 
 use crate::app_info::{data_dir, http_agent_builder, log_write, USER_AGENT};
 use crate::services::{AppEvent, EventSink};
-use crate::store::{read_json, strip_bom, unprotect, write_atomic, AppSettings};
+use crate::store::{read_data_json, read_json, strip_bom, unprotect, write_atomic, AppSettings};
 use crate::theme::Color;
 use base64::Engine;
 use chrono::Local;

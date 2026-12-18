@@ -67,6 +67,7 @@ pub const MOMENTS: &[Moment] = &[
     m!("ping", Some("island"), true, Percent, "Over fullscreen apps, the tab stretching in a note's color instead of opening (off: it only lights up)"),
     m!("shake", Some("island"), true, Percent, "The shake when a countdown ends"),
     m!("bubbles", Some("island"), false, Styles::None, "The clock and timer bubbles splitting off the pill and merging back"),
+    m!("screen", Some("island"), true, Words(&["drop", "fade"]), "Moving to another screen (island:monitor): the island rises into the top edge and drops onto the new screen (fade: it fades out and back in)"),
     m!("pages", Some("global"), true, Words(&["slide", "fade", "stack", "zoom"]), "Going from page to page. Its usual curve is a spring; any other curve glides instead"),
     m!("content", Some("global"), true, Styles::None, "What's inside the island (animation:content_motion is its switch)"),
     m!("cascade", Some("content"), true, Styles::None, "A page's parts arriving one after another as it opens"),
@@ -77,6 +78,7 @@ pub const MOMENTS: &[Moment] = &[
     m!("notifications", Some("content"), true, Words(&["slide", "fade"]), "A note's or event's content coming in, and its counter popping when another message stacks on it"),
     m!("effects", Some("global"), true, Styles::None, "Little extras"),
     m!("confetti", Some("effects"), false, Percent, "Party confetti (a stronger style throws more)"),
+    m!("lightshow", Some("effects"), false, Percent, "The secret's light show: stage beams on flickering dimmers sweeping out from under the island, a lightning storm, strobe hits on the beat of the song that's playing (never more than three flashes a second; a stronger style is brighter; off: only confetti)"),
     m!("charging", Some("effects"), true, Styles::None, "The battery filling up on the charging note, and the shine running through it"),
     m!("drop", Some("effects"), false, Styles::None, "The marching outline and bobbing arrow while a file is dragged over the island"),
 ];
@@ -334,6 +336,53 @@ fn builtin_style(m: &Moment, s: &AppSettings) -> String {
     }
 }
 
+/// What's toned down over the settings (`features::comfort`): calm motion, or none at all.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Mods {
+    /// No bounces, flashes, shakes or slides: those moments off, the rest smooth and fading.
+    pub calm: bool,
+    /// No animation at all (like speed = off).
+    pub off: bool,
+}
+
+/// Moments calm motion turns off: the ones that bounce, flash, shake or pop.
+const CALM_OFF: &[&str] = &[
+    "hover", "bump", "shine", "ping", "shake", "cascade", "fly", "effects", "confetti", "lightshow", "charging", "drop",
+];
+/// Curves that overshoot or wobble, which calm motion replaces by the moment's own.
+const CALM_NO_CURVE: &[&str] = &["overshoot", "bounce", "elastic"];
+
+/// Calm motion's take on a resolved moment: only ever turned down (off, smooth, fading), never up.
+fn calm(name: &str, r: &mut Resolved) {
+    if CALM_OFF.contains(&name) {
+        r.on = false;
+    }
+    if matches!(&r.curve, Some(Curve::Named(n)) if CALM_NO_CURVE.contains(&n.as_str())) {
+        r.curve = None;
+    }
+    match name {
+        "island" => r.style = "smooth".to_string(),
+        "pages" | "track" | "notifications" | "screen" => r.style = "fade".to_string(),
+        _ => {}
+    }
+}
+
+/// Every moment resolved, in `MOMENTS` order, with calm motion applied when `mods` asks for it.
+pub fn resolve_with(s: &AppSettings, mods: Mods) -> Vec<(&'static str, Resolved)> {
+    let mut all = resolve(s);
+    if mods.calm {
+        for (name, r) in all.iter_mut() {
+            calm(name, r);
+        }
+    }
+    if mods.off {
+        for (_, r) in all.iter_mut() {
+            r.on = false;
+        }
+    }
+    all
+}
+
 /// Every moment resolved, in `MOMENTS` order.
 pub fn resolve(s: &AppSettings) -> Vec<(&'static str, Resolved)> {
     let mut out: Vec<(&'static str, Resolved)> = Vec::with_capacity(MOMENTS.len());
@@ -366,11 +415,24 @@ pub fn resolve(s: &AppSettings) -> Vec<(&'static str, Resolved)> {
     out
 }
 
+/// How long `base_ms` of a moment's hand-timed piece lasts at the user's speed and the moment's
+/// pace, the same as QML's `Motion.dur(name, base)`; None when it doesn't play (it, a parent or all
+/// animation is off).
+pub fn dur_ms(s: &AppSettings, mods: Mods, name: &str, base_ms: f64) -> Option<u64> {
+    let all = resolve_with(s, mods);
+    let (_, r) = all.iter().find(|(n, _)| *n == name)?;
+    let speed = s.anim_scale();
+    if !all[0].1.on || !r.on || speed <= 0.01 {
+        return None;
+    }
+    Some((base_ms * speed * r.pace).round() as u64)
+}
+
 /// What the theme slice carries: the speed scale QML multiplies every length by (the speed setting
 /// times `global`'s pace; 0 = no animation), and `moments` for `Motion`. A moment's `k` is its pace
 /// relative to `global`'s (already in the scale); `strength` is a percent style as a factor.
-pub fn slice(s: &AppSettings) -> (f64, Value) {
-    let all = resolve(s);
+pub fn slice(s: &AppSettings, mods: Mods) -> (f64, Value) {
+    let all = resolve_with(s, mods);
     let global = &all[0].1;
     let scale = if global.on { s.anim_scale() * global.pace } else { 0.0 };
     let mut moments = Map::new();
@@ -587,12 +649,12 @@ mod tests {
     #[test]
     fn slice_scales_by_global() {
         let s = with(&[("global", "on, 2"), ("bump", "on, 0.5, , 50%")]);
-        let (scale, m) = slice(&s);
+        let (scale, m) = slice(&s, Mods::default());
         assert_eq!(scale, 2.0);
         assert_eq!(m["bump"]["k"], json!(0.25));
         assert_eq!(m["bump"]["strength"], json!(0.5));
         assert_eq!(m["island"]["k"], json!(1.0));
-        let (scale, _) = slice(&with(&[("global", "off")]));
+        let (scale, _) = slice(&with(&[("global", "off")]), Mods::default());
         assert_eq!(scale, 0.0);
     }
 
@@ -630,5 +692,51 @@ mod tests {
         normalize(&mut map);
         assert_eq!(map.len(), 1);
         assert_eq!(map["bump"], "off");
+    }
+
+    /// Rust's length of a moment matches QML's `Motion.dur`: the speed setting times the moment's
+    /// pace (inherited from its parents), none when it's switched off anywhere up the tree.
+    #[test]
+    fn a_moments_length_follows_speed_pace_and_switches() {
+        let s = AppSettings::default();
+        assert_eq!(dur_ms(&s, Mods::default(), "lightshow", 9000.0), Some(9000));
+        let s = with(&[("effects", "on, 2")]);
+        assert_eq!(dur_ms(&s, Mods::default(), "lightshow", 9000.0), Some(18000), "the parent's pace passes down");
+        let s = with(&[("effects", "on, 2"), ("lightshow", "on, 0.5")]);
+        assert_eq!(dur_ms(&s, Mods::default(), "lightshow", 9000.0), Some(4500));
+        let mut s = with(&[("global", "on, 2")]);
+        s.anim_mode = 1; // fast: 0.65
+        assert_eq!(dur_ms(&s, Mods::default(), "lightshow", 1000.0), Some(1300));
+        assert_eq!(dur_ms(&with(&[("lightshow", "off")]), Mods::default(), "lightshow", 9000.0), None);
+        assert_eq!(dur_ms(&with(&[("effects", "off")]), Mods::default(), "lightshow", 9000.0), None);
+        assert_eq!(dur_ms(&with(&[("global", "off")]), Mods::default(), "lightshow", 9000.0), None);
+        let mut s = AppSettings::default();
+        s.anim_mode = 0; // speed: off
+        assert_eq!(dur_ms(&s, Mods::default(), "lightshow", 9000.0), None);
+        assert_eq!(dur_ms(&AppSettings::default(), Mods::default(), "nope", 9000.0), None);
+    }
+
+    /// Calm motion turns the bouncing, flashing and shaking moments off and the rest smooth, and
+    /// never turns anything on; `off` stops it all.
+    #[test]
+    fn calm_motion_only_turns_things_down() {
+        let calm = Mods { calm: true, off: false };
+        let s = with(&[("pages", "on, 1, bounce, slide"), ("lightshow", "on")]);
+        let all = resolve_with(&s, calm);
+        let get = |n: &str| all.iter().find(|(m, _)| *m == n).unwrap().1.clone();
+        assert!(!get("lightshow").on && !get("confetti").on && !get("bump").on && !get("shake").on);
+        assert!(get("island").on && get("pages").on && get("text").on, "plain moves stay");
+        assert_eq!(get("island").style, "smooth");
+        assert_eq!(get("pages").style, "fade");
+        assert_eq!(get("pages").curve, None, "a bouncing curve goes back to the moment's own");
+        assert_eq!(dur_ms(&s, calm, "lightshow", 9000.0), None);
+        // a moment switched off stays off
+        let s = with(&[("text", "off")]);
+        assert!(!resolve_with(&s, calm).iter().find(|(m, _)| *m == "text").unwrap().1.on);
+        // off: no animation at all
+        let (scale, _) = slice(&AppSettings::default(), Mods { calm: false, off: true });
+        assert_eq!(scale, 0.0);
+        let (scale, _) = slice(&AppSettings::default(), calm);
+        assert!(scale > 0.0, "calm still moves");
     }
 }

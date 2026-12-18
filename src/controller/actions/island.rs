@@ -26,6 +26,11 @@ impl AppController {
                 let g = |k: &str, d: f64| payload.get(k).and_then(|v| v.as_f64()).unwrap_or(d);
                 self.shell.interactive_rect = (g("x", 0.0), g("y", 0.0), g("w", 200.0), g("h", 40.0));
             }
+            // the island moved to another screen (island:monitor): what's fullscreen or under it
+            // there is a new question
+            "island:screen" => self.update_topology(),
+            // ? or F1 in the open island: the list of every shortcut (again: closed)
+            "island:shortcuts" => self.toggle_overlay("shortcuts"),
             "island:hover" => self.shell.hovered = val_bool(&payload, false),
             "island:dragEnter" => {
                 self.shell.drag_files = true;
@@ -195,6 +200,13 @@ impl AppController {
                 ToastAction::ExtensionLog(id) => {
                     self.dismiss_toast();
                     self.show_extension_log(&id);
+                    return;
+                }
+                ToastAction::RevealFile(path) => {
+                    self.dismiss_toast();
+                    let _ = std::process::Command::new("explorer.exe")
+                        .arg(format!("/select,{}", path.display()))
+                        .spawn();
                     return;
                 }
                 ToastAction::None if urgent => {

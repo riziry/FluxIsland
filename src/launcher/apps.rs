@@ -26,6 +26,8 @@ pub enum LaunchAction {
     OpenPage(&'static str),
     /// A countdown of this many seconds.
     StartTimerSecs(u64),
+    /// A countdown with a name ("timer 10 min pasta").
+    StartTimerNamed(u64, String),
     /// Open a file or folder found by the file search.
     OpenFile(String),
     /// Run one of the user's commands (config file: `commands { name = … }`) by name.
@@ -191,19 +193,26 @@ impl AppIndex {
             return res;
         }
 
-        // A timer: "5 min", "1h30", "90s", "timer 25", "5 menit" …
-        if let Some(secs) = parse_timer(q) {
+        // A timer: "5 min", "1h30", "90s", "timer 25", "5 menit", "five minutes", and after
+        // "timer" a name or an end: "timer 10 min pasta", "timer until 5pm" …
+        if let Some(ask) = super::duration::parse_timer_ask(q, chrono::Local::now().naive_local(), false) {
+            let secs = ask.secs;
             let ends = chrono::Local::now() + chrono::Duration::seconds(secs as i64);
             let ends = ends.format(if s.clock_24h { "%H:%M" } else { "%-I:%M %p" });
+            let named = if ask.label.is_empty() { String::new() } else { format!(" for \u{201C}{}\u{201D}", ask.label) };
             res.push(LaunchResult {
                 kind: "action",
-                title: format!("Start a {} timer", fmt_duration(secs)),
+                title: format!("Start a {} timer{}", fmt_duration(secs), named),
                 sub: format!("Timer  ·  ends at {}", ends),
                 glyph: "\u{E916}",
-                key: format!("timer:{}", secs),
+                key: format!("timer:{}:{}", secs, ask.label),
                 icon: None,
                 copy_text: None,
-                action: LaunchAction::StartTimerSecs(secs),
+                action: if ask.label.is_empty() {
+                    LaunchAction::StartTimerSecs(secs)
+                } else {
+                    LaunchAction::StartTimerNamed(secs, ask.label)
+                },
                 score: 950.0,
             });
         }
@@ -469,7 +478,9 @@ fn schedule_results(q: &str, s: &AppSettings, res: &mut Vec<LaunchResult>) {
             Some((title, w)) if w.repeat == when::Repeat::None => {
                 (title, format!("To-do  ·  due {}", when::describe(&w, today, s.clock_24h)))
             }
-            _ => (text.to_string(), "To-do".to_string()),
+            // a repeating one comes back each time it's ticked off ("Every Monday 09:00")
+            Some((title, w)) => (title, format!("To-do  ·  {}", when::describe(&w, today, s.clock_24h))),
+            None => (text.to_string(), "To-do".to_string()),
         };
         Some(LaunchResult {
             kind: "action",

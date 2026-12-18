@@ -50,6 +50,7 @@ Pages are named `home`, `media`, `calendar`, `notifications`, `ai`, `timer`, `to
 | `launcher [text]` | Open the launcher, with `text` already typed (`launcher /budget` searches files only) |
 | `wallpaper [local\|online]` | Open the wallpaper picker, on that tab |
 | `wallsearch <words>` | Open the online tab and search for `words` |
+| `shortcuts` | Show every keyboard shortcut on the island (also `?` or F1 in the open island) |
 | `run <name>` | Run one of [your commands](config.md#your-own-commands) from the config file |
 
 ## Timer and Focus
@@ -57,6 +58,7 @@ Pages are named `home`, `media`, `calendar`, `notifications`, `ai`, `timer`, `to
 | Command | Does |
 |---|---|
 | `timer <seconds>` | Start a countdown (`timer 300` = 5 minutes); it ends any Focus session |
+| `timer <words>` | A countdown said in words, with a name if you like: `timer tea 4 min`, `timer half an hour`, `timer until 5pm` (the name shows on the Timer page and in the note when it ends) |
 | `timer toggle` | Pause or resume |
 | `timer cancel` | Stop it |
 | `timer focus` | Start a Focus session (lengths and rounds from Settings or the [config file](config.md#timer)) |
@@ -145,9 +147,10 @@ From a terminal, without a running island: `FluxIsland.exe --ext new <id> [page|
 | Command | Does |
 |---|---|
 | `caffeine [on\|off]` | Keep the PC awake (no argument: switch it) |
+| `dnd [on\|off]` | Do Not Disturb (no argument: switch what shows). Off while Windows' own is on (and followed) leaves it on, and the note says so |
 | `winkey <action>` | Run a Linux-style Win-key action: `terminal`, `files`, `browser`, `close` (the window in front), `launcher`, `desk<N>` (go to virtual desktop N), `move<N>` (move the window in front to desktop N) |
 
-Do Not Disturb has no command of its own: use `set notifications:do_not_disturb true`.
+`dnd` sets the island's own switch, like `set notifications:do_not_disturb true`; while `notifications:follow_windows` is on, Windows' Do not disturb turns it on too.
 
 ## Showing something on the island
 

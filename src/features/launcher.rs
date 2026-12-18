@@ -423,7 +423,7 @@ impl Launcher {
         match (&r.action, r.kind) {
             (_, "calc") => "Copy",
             (_, "web") => "Search",
-            (LaunchAction::StartTimerSecs(_), _) => "Start",
+            (LaunchAction::StartTimerSecs(_), _) | (LaunchAction::StartTimerNamed(..), _) => "Start",
             (LaunchAction::AddEvent(_), _) | (LaunchAction::AddTodo(_), _) => "Add",
             (LaunchAction::RunCmd(_), _) | (LaunchAction::RunCommand(_), _) => "Run",
             (LaunchAction::OpenUrl(u), "action") if u.starts_with("search-ms:") => "Search",

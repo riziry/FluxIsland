@@ -229,7 +229,7 @@ curves {
 - **on | off** — whether it moves. Off, it simply changes at once (the fullscreen tab still lights up in the note's color, it just doesn't stretch).
 - **pace** — how long it takes, times its usual length: `0.5` is twice as quick, `2` twice as long (0.1 to 5). The speed setting (`animation:speed`) still applies on top.
 - **curve** — the shape of the motion: one of the [named curves](#animations-1) or one of your own from `curves`. `default` is the moment's own. The island and pages move on springs: give them a curve and they glide along it instead. A few moments (the bump, the bubbles, the pointer lift …) keep their own motion and take no curve.
-- **style** — a word or a strength, depending on the moment: `slide | fade` for `pages` and `notifications`, `bouncy | smooth` for `island`, a percentage for `bump`, `ping`, `shake` and `confetti`.
+- **style** — a word or a strength, depending on the moment: `slide | fade` for `pages` and `notifications`, `bouncy | smooth` for `island`, a percentage for `bump`, `ping`, `shake`, `confetti` and `lightshow`.
 
 **Leave a value out to inherit it.** The moments form a tree, and what a line doesn't say comes from the moment above it:
 
@@ -237,7 +237,7 @@ curves {
 global ─┬─ island ─┬─ hover, bump, shine, morph, ping, shake, bubbles
         ├─ pages
         ├─ content ─┬─ cascade, text, pill, fly, notifications
-        └─ effects ─┬─ confetti, charging, drop
+        └─ effects ─┬─ confetti, lightshow, charging, drop
 ```
 
 So `island = on, 1.4` slows the island *and* everything under it that doesn't set its own pace, and `bump = , 0.6` changes only the bump's pace. A child's own `on` wins over its parent's, except under `global = off`, which turns everything off like `animation:speed = off`. Styles belong to one moment and aren't passed down.
@@ -345,6 +345,7 @@ Who you are and how the island greets you.
 | `greeting` | text | *(empty)* | Custom greeting (empty = the usual one) |
 | `search_engine` | text | `google` | Launcher web search: google \| bing \| duckduckgo |
 | `auto_check_updates` | `true` · `false` | `true` | Look for new versions on GitHub |
+| `whats_new` | `true` · `false` | `true` | After an update, a note on the island leads to what's new (Settings → About) |
 
 ### `island`
 
@@ -357,6 +358,7 @@ Where the island sits, how big it is and when it shows.
 | `expanded_width` | whole number | `420` | Width of the open island, in px |
 | `offset_x` | whole number | `0` | Move the island sideways, in px |
 | `offset_y` | whole number | `0` | Move the island down, in px |
+| `monitor` | text | `primary` | Which screen it's on: primary \| mouse (the one the pointer is on) \| active (the one you're working in) \| a number (1 = the leftmost) \| a screen's name, or part of it. A screen that isn't connected falls back to the primary one |
 | `visibility` | `always` · `smart` · `auto_hide` | `smart` | always \| smart \| auto_hide |
 | `show_when_idle` | `true` · `false` | `true` | Keep the island on screen when nothing is happening |
 | `fullscreen_tab` | `true` · `false` | `true` | Over fullscreen apps: true = a small tab, false = hidden |
@@ -400,6 +402,8 @@ Motion as a whole: the speed and the lengths everything is built from.
 | `custom_pace` | number | `1.0` | speed = custom: below 1.0 is faster, above is slower |
 | `springy` | `true` · `false` | `true` | Soft overshoot when the island changes shape and things pop in (the `island` moment's usual style: bouncy \| smooth) |
 | `content_motion` | `true` · `false` | `true` | Text rolls and beats cascade as content changes (the `content` moment in `animations`) |
+| `calm` | `true` · `false` | `false` | Calm motion: no bounces, flashes, shakes or slides; things fade and glide instead (it only ever turns moments down, never up) |
+| `follow_windows` | `no` · `calm` · `off` | `calm` | While Windows' Animation effects are off (Accessibility → Visual effects): no (take no notice) \| calm (calm motion) \| off (no animation at all) |
 | `page_transition` | `slide` · `fade` · `stack` · `zoom` | `slide` | Going from page to page: slide (sideways) \| fade (in place) \| stack (the next page slides over this one) \| zoom (through this one into the next) (the `pages` moment's usual style) |
 | `fast_ms` | whole number | `140` | Length of quick changes (hover, highlights), ms at normal speed |
 | `normal_ms` | whole number | `220` | Length of most changes (a panel showing, a value moving), ms |
@@ -423,6 +427,7 @@ Nothing set at first: every moment plays as designed. Each line is `name = on|of
 | `ping` | `island` | yes | strength, `100%` | Over fullscreen apps, the tab stretching in a note's color instead of opening (off: it only lights up) |
 | `shake` | `island` | yes | strength, `100%` | The shake when a countdown ends |
 | `bubbles` | `island` | — | — | The clock and timer bubbles splitting off the pill and merging back |
+| `screen` | `island` | yes | `drop` · `fade` | Moving to another screen (island:monitor): the island rises into the top edge and drops onto the new screen (fade: it fades out and back in) |
 | `pages` | `global` | yes | `slide` · `fade` · `stack` · `zoom` | Going from page to page. Its usual curve is a spring; any other curve glides instead |
 | `content` | `global` | yes | — | What's inside the island (animation:content_motion is its switch) |
 | `cascade` | `content` | yes | — | A page's parts arriving one after another as it opens |
@@ -433,6 +438,7 @@ Nothing set at first: every moment plays as designed. Each line is `name = on|of
 | `notifications` | `content` | yes | `slide` · `fade` | A note's or event's content coming in, and its counter popping when another message stacks on it |
 | `effects` | `global` | yes | — | Little extras |
 | `confetti` | `effects` | — | strength, `100%` | Party confetti (a stronger style throws more) |
+| `lightshow` | `effects` | — | strength, `100%` | The secret's light show: stage beams on flickering dimmers sweeping out from under the island, a lightning storm, strobe hits on the beat of the song that's playing (never more than three flashes a second; a stronger style is brighter; off: only confetti) |
 | `charging` | `effects` | yes | — | The battery filling up on the charging note, and the shine running through it |
 | `drop` | `effects` | — | — | The marching outline and bobbing arrow while a file is dragged over the island |
 
@@ -457,6 +463,17 @@ Curves by name:
 Your own easing curves for `animations`: name = x1, y1, x2, y2 (a cubic Bézier, like Hyprland's bezier or CSS cubic-bezier).
 
 None at first: each line is `name = x1, y1, x2, y2`. See [Animations](#animations).
+
+### `power`
+
+Saving power: when the island does, and what it turns down (the sound bars, effects, motion).
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `saver` | `off` · `energy_saver` · `battery` · `always` | `energy_saver` | When the island saves power: off (never) \| energy_saver (while Windows' energy saver is on) \| battery (on battery, or energy saver) \| always |
+| `bars` | `true` · `false` | `true` | While saving power, pause the sound bars (and the audio capture behind them) |
+| `effects` | `true` · `false` | `true` | While saving power, turn off the blurred artwork, the glow in the album's colors and the turning record |
+| `motion` | `true` · `false` | `true` | While saving power, calm motion (see animation:calm) |
 
 ### `clock`
 
@@ -503,6 +520,7 @@ What the island tells you about (true = show it) and for how long.
 | `privacy` | `true` · `false` | `true` | A note when an app starts using the camera or microphone |
 | `privacy_dots` | `true` · `false` | `true` | Green / orange dot while an app uses the camera / microphone |
 | `clipboard` | `true` · `false` | `true` | Something was copied |
+| `announce` | `true` · `false` | `true` | Screen readers (Narrator, NVDA, JAWS) read notes and events aloud as they come (not volume or brightness) |
 | `osd_ms` | whole number | `1600` | How long volume / brightness show, in ms |
 | `system_ms` | whole number | `3500` | How long system events show, in ms |
 | `track_ms` | whole number | `3000` | How long a new song shows, in ms |
@@ -516,7 +534,8 @@ App notifications.
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `enabled` | `true` · `false` | `true` | Show app notifications on the island |
-| `do_not_disturb` | `true` · `false` | `false` | Do Not Disturb (Windows' own, too) |
+| `do_not_disturb` | `true` · `false` | `false` | Do Not Disturb: app notifications wait until it's off |
+| `follow_windows` | `true` · `false` | `true` | Do Not Disturb is also on while Windows' own is (Focus assist on Windows 10) |
 | `show_text` | `true` · `false` | `true` | Show the message text |
 | `duration_ms` | whole number | `5000` | How long a notification shows, in ms |
 | `muted` | comma-separated list | *(empty)* | Apps whose notifications never show, comma-separated |
@@ -585,6 +604,7 @@ Shelf page and clipboard history.
 | `drag_mode` | text | `copy` | Dragging a file out of the Shelf: copy \| move |
 | `keep_after_drag` | `true` · `false` | `false` | Keep a file on the Shelf after dragging it out |
 | `clip_history` | `true` · `false` | `true` | Remember copied text (in memory only) |
+| `clip_images` | `true` · `false` | `true` | Remember copied pictures too (in memory only; never one an app marks private) |
 
 ### `todo`
 
@@ -684,6 +704,8 @@ Global shortcuts: action = keys (e.g. Ctrl+Alt+I). Empty = no shortcut. One of y
 | `wallpaper` | `Ctrl+Alt+W` | Wallpaper picker |
 | `dismiss` | `Ctrl+Alt+D` | Dismiss event |
 | `settings` | `Ctrl+Alt+S` | Settings |
+| `dnd` | `Ctrl+Alt+Q` | Do not disturb on / off |
+| `shortcuts` | none | Keyboard shortcuts (this list) |
 
 ### `theme`
 

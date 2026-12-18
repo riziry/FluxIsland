@@ -117,6 +117,9 @@ impl AppController {
             "launcher" | "wallpaper" => self.toggle_overlay(act),
             "pauseTimer" => self.toggle_timer_pause(),
             "dismiss" => self.dismiss_toast(),
+            "dnd" => self.toggle_do_not_disturb(),
+            // the list of every shortcut, on the island
+            "shortcuts" => self.toggle_overlay("shortcuts"),
             "settings" => {
                 if self.windows.settings_open() {
                     self.windows.close_settings();

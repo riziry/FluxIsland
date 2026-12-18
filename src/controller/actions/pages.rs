@@ -69,6 +69,7 @@ impl AppController {
             "tray:wallpapers" => self.open_overlay("wallpaper"),
             "tray:settings" => self.open_settings(None),
             "tray:wizard" => self.open_wizard(0),
+            "tray:shortcuts" => self.open_overlay("shortcuts"),
             "tray:dnd" => {
                 let on = val_bool(&payload, !self.store.s.do_not_disturb);
                 self.set_do_not_disturb(on);

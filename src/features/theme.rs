@@ -47,7 +47,8 @@ fn card(key: &str, label: &str, p: &Palette) -> Value {
 }
 
 /// The Theme slice.
-pub fn slice(s: &AppSettings, wall_seed: Color) -> Value {
+/// `fx`: what's toned down now (calm motion, power saving: `features::comfort`).
+pub fn slice(s: &AppSettings, wall_seed: Color, fx: &crate::features::comfort::Effects) -> Value {
     let p = Palette::resolve(s, wall_seed);
     let t = ThemeTokens::from_palette(&p);
     let (fill0, fill1) = ThemeState::fill_stops(&p, s.tint);
@@ -66,7 +67,7 @@ pub fn slice(s: &AppSettings, wall_seed: Color) -> Value {
     );
     cards.push(card("custom", "Custom", &cust_p));
     let rainbow_hex: Vec<String> = RAINBOW.iter().map(|c| c.to_qml()).collect();
-    let (anim_scale, moments) = crate::motion::slice(s);
+    let (anim_scale, moments) = crate::motion::slice(s, fx.motion());
     let page_transition = moments["pages"]["style"].as_str().unwrap_or("slide").to_string();
     let content_on = moments["content"]["on"].as_bool().unwrap_or(true);
 
@@ -111,7 +112,7 @@ pub fn slice(s: &AppSettings, wall_seed: Color) -> Value {
         "iconFontFamily": "Segoe Fluent Icons",
         // the speed setting times the `global` moment's pace (0 = no animation)
         "animScale": anim_scale,
-        "springy": s.springy,
+        "springy": s.springy && !fx.calm,
         // the motion tokens QML's Motion singleton reads (before the speed setting)
         "motion": {
             // each animation moment, resolved (crate::motion): Motion.enabled / dur / curve / style
@@ -125,8 +126,13 @@ pub fn slice(s: &AppSettings, wall_seed: Color) -> Value {
         },
         "contentMotion": content_on,
         "shadows": s.shadows,
-        "extraMotion": s.extra_motion,
-        "ambientMedia": s.ambient_media,
+        "extraMotion": s.extra_motion && !fx.no_effects,
+        "ambientMedia": s.ambient_media && !fx.no_effects,
+        // the Media page's record may turn (power saving stops it; it redraws every frame)
+        "vinylSpin": !fx.no_effects,
+        // calm motion and power saving, for anything that asks (QML: Backend.theme.calm / saving)
+        "calm": fx.calm,
+        "saving": fx.saving,
         "palettes": cards,
         "rainbow": rainbow_hex,
     })

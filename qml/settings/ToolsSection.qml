@@ -9,7 +9,7 @@ ColumnLayout {
     readonly property var s: win.s
     readonly property bool moveMode: (s.ShelfDragMode || "copy") === "move"
     // open, or matching a search (the Settings window's SectionSlot shows it by this)
-    readonly property bool shown: win.showSec("tools", "timer presets minutes sound alarm ring focus pomodoro break long rounds next todo to-do list tasks due date calendar schedule agenda reminders remind ahead week monday sunday shelf files drag copy move keep clipboard history copied passwords")
+    readonly property bool shown: win.showSec("tools", "picture pictures image images screenshot timer presets minutes sound alarm ring focus pomodoro break long rounds next todo to-do list tasks due date calendar schedule agenda reminders remind ahead week monday sunday shelf files drag copy move keep clipboard history copied passwords")
     visible: shown
     Layout.fillWidth: true
     spacing: 14
@@ -206,10 +206,20 @@ ColumnLayout {
         }
         SettingRow {
             title: "Clipboard history"
-            desc: "The Shelf's Clipboard tab remembers your last 40 copied texts, in memory only (never saved). Passwords stay hidden. Off forgets them."
+            desc: "The Shelf's Clipboard tab remembers your last 40 copies, in memory only (never saved). Passwords stay hidden. Off forgets them."
             ToggleSwitch {
                 checked: s.ClipHistory !== false
                 onToggled: function(v) { win.setField("ClipHistory", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: s.ClipHistory !== false
+            title: "Pictures too"
+            desc: "Copied pictures and screenshots, up to 12 of them. Click one to copy it again, drag it out as a .png. Never one an app marks private."
+            ToggleSwitch {
+                checked: s.ClipImages !== false
+                onToggled: function(v) { win.setField("ClipImages", v) }
             }
         }
     }

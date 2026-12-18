@@ -284,10 +284,28 @@ Item {
         })
         add(function() { Backend.island = Backend.islandClosed })
 
-        ;["launcher", "wallpapers"].forEach(function(ov) {
+        ;["launcher", "wallpaper", "shortcuts"].forEach(function(ov) {
             add(function() { say("overlay " + ov); Backend.island = Object.assign({}, Backend.islandOpen, { overlay: ov }) })
         })
         add(function() { say("closed"); Backend.island = Backend.islandClosed })
+
+        // the secret's light show: built for a party, keeping a beat, its rim on the island, the
+        // storm's lightning, and let go once it's over
+        var showOf = function() { return find(app.islandWindow.contentItem, function(it) { return it.beams !== undefined && it.focusY !== undefined }) }
+        add(function() { say("light show"); Backend.partyTriggered(2) })
+        add(function() {
+            var s = showOf()
+            if (!s || s.d < 3000) return false
+            if (s.beatN < 4) console.error("SMOKE FAIL: the light show has had " + s.beatN + " beats in " + Math.round(s.d) + " ms")
+            var rim = find(app.islandWindow.contentItem, function(it) { return it.rimAngle !== undefined && it.rimStop !== undefined && it.rim > 0.05 })
+            if (!rim) console.error("SMOKE FAIL: the island's rim isn't lit during the light show")
+        })
+        add(function() {
+            var s = showOf()
+            if (!s || s.d < 6200) return false
+            if (s.strikeN < 2 || s.boltPaths.length < 2) console.error("SMOKE FAIL: the storm had " + s.strikeN + " strikes, a bolt of " + s.boltPaths.length + " lines")
+        })
+        add(function() { if (showOf()) return false })
 
         // the floating windows
         add(function() { say("floating To-do and AI"); patch("settings", { TodoFloat: true, AiFloat: true }) })
@@ -327,6 +345,8 @@ Item {
         add(function() { app.settingsLoader.item.searchQuery = "" })
         var secs = ["general", "look", "size", "visibility", "mouse", "motion", "events", "pages", "media",
                     "tools", "ai", "launcher", "extensions", "shortcuts", "advanced", "about"]
+        // About's "What's new" card: built from the notes the windows slice brings
+        add(function() { Backend.windows = Object.assign({}, Backend.windows, { whatsNew: Backend.whatsNewSample }) })
         secs.forEach(function(key) {
             add(function() {
                 var w = app.settingsLoader.item
@@ -334,6 +354,11 @@ Item {
                 say("section " + key)
                 w.currentSection = key
             })
+        })
+        // (About was the last section: its "What's new" card shows this version's notes)
+        add(function() {
+            var notes = find(app.settingsLoader.item.contentItem, function(it) { return it.linkAction === "settings:openUrl" && it.blocks !== undefined && it.blocks.length > 0 })
+            if (!notes) console.error("SMOKE FAIL: Settings → About shows no What's new")
         })
         // Settings → Extensions: the list's other tabs, then an extension's page (built when its
         // row is opened) on each tab, its settings built from its extension.json, and the

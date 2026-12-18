@@ -214,7 +214,7 @@ Don't take Settings → About: it shows the data folder's path, with your Window
 ## Releasing
 
 1. Bump `version` in `Cargo.toml`: the app, the exe's version resource and the bridge all read it from there.
-2. Move the CHANGELOG's *Unreleased* notes under the new version.
+2. Move the CHANGELOG's *Unreleased* notes under the new version (`## [<version>] - <date>`). Settings → About shows that section as *What's new* (built into the exe, links made absolute to GitHub), so write it for people; the test `this_builds_changelog_has_its_version` fails while it's missing.
 3. Run `release.bat`. It closes a running island, does a release build, checks the exe reports the new version, and writes `dist\FluxIsland-v<version>.zip` (the portable folder, with `LICENSE.txt` and the third-party notices) and `dist\FluxIsland-Setup-v<version>.exe` (the installer from `setup/`, with that zip built in). Before packing, it crashes the fresh build once on purpose in a throwaway data folder and stops unless the crash was written down (see [Crashes](#crashes)). Before the installer, it runs the updater's own check on the zip (`FluxIsland.exe --check-package <zip> <version>`: FluxIsland.exe, the bridge and the Qt runtime are there, and the exe says that version) and stops if the zip wouldn't pass, so a release installed copies can't take never goes out. The check prints the zip's SHA-256.
 4. On GitHub, make a release tagged `v<version>` with both files. Installed copies find it through the updater (`REPO` in `src/app_info.rs`), which picks the release's `.zip`.
 

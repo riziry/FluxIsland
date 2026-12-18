@@ -122,6 +122,7 @@ Item {
                     id: cafChip
                     anchors.verticalCenter: parent.verticalCenter
                     on: Backend.island.caffeine || false
+                    accessibleName: "Caffeine is on: the PC stays awake"
                     tint: Backend.theme.orange || "#ff9f0a"
                     onClicked: Backend.dispatch("tray:caffeine", false)
                     onPlayed: if (Motion.enabled("effects")) steamPuff.restart()
@@ -162,6 +163,7 @@ Item {
                     id: dndChip
                     anchors.verticalCenter: parent.verticalCenter
                     on: Backend.island.doNotDisturb || false
+                    accessibleName: (Backend.island.dndFromWindows || false) ? "Do not disturb is on, from Windows" : "Do not disturb is on. Press to turn it off"
                     tint: "#a78bfa"
                     onClicked: Backend.dispatch("tray:dnd", false)
                     onPlayed: if (Motion.enabled("effects")) moonSwing.restart()

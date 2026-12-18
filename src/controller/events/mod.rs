@@ -37,6 +37,7 @@ impl AppController {
             | E::BounceHotkey { .. }
             | E::WinKeyAction { .. }
             | E::ClipboardUpdated { .. }
+            | E::ClipImageReady { .. }
             | E::OutsideMouseDown { .. }
             | E::WindowTopologyChanged { .. } => self.on_input_event(ev),
             E::ConfigChanged { .. }
@@ -48,6 +49,8 @@ impl AppController {
             | E::ExtensionInstalled { .. }
             | E::ExtensionUpdates { .. }
             | E::PowerBroadcast { .. }
+            | E::WindowsDnd { .. }
+            | E::SystemPrefsChanged { .. }
             | E::DisplayChanged { .. }
             | E::AudioRehook { .. }
             | E::VolumeChanged { .. }

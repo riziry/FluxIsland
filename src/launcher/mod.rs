@@ -12,7 +12,7 @@
 
 mod apps;
 mod calc;
-mod duration;
+pub mod duration;
 mod files;
 mod online;
 mod local;

@@ -82,7 +82,7 @@ impl AppController {
                 }
             }
             "clip:clear" => {
-                self.clip.history_mut().clear();
+                self.clip.forget_all();
                 self.publish_shelf();
             }
             // keep it: a .txt file on the Shelf (saved in the data folder). Never a password.
@@ -101,7 +101,7 @@ impl AppController {
                     self.push_island();
                 }
             }
-            // drag a clip out as a .txt file into any app or folder. Never a password.
+            // drag a clip out as a .txt file (a picture: .png) into any app or folder. Never a password.
             "clip:dragOut" => {
                 let id = val_i64(&payload, -1) as u64;
                 let dir = std::env::temp_dir().join("FluxIsland clips");
@@ -132,17 +132,46 @@ impl AppController {
         let Some(e) = self.clip.history().by_id(id) else {
             return;
         };
-        let (text, secret) = (e.text.clone(), e.secret);
-        // our own write: no second "Copied" note from the clipboard listener
-        self.clip.suppress(Instant::now(), 1200);
-        crate::clipboard::write(&text, secret);
+        let (text, secret, image) = (e.text.clone(), e.secret, e.image.clone());
+        // our own write: no second "Copied" note (or picture read) from the clipboard listener
+        self.clip.suppress(Instant::now(), 1500);
+        let changed = match &image {
+            Some(img) => {
+                // reading the PNG back takes a moment for a big picture: off the main thread
+                let png = img.png.clone();
+                std::thread::spawn(move || {
+                    if !crate::clipboard::write_image(&png) {
+                        crate::app_info::log_write("clipboard: couldn't put the picture back");
+                    }
+                });
+                self.clip.history_mut().push_image(std::sync::Arc::clone(img), chrono::Local::now())
+            }
+            None => {
+                crate::clipboard::write(&text, secret);
+                self.clip.history_mut().push(text.clone(), secret, chrono::Local::now())
+            }
+        };
         // it's the newest copy now
-        if self.clip.history_mut().push(text.clone(), secret, chrono::Local::now()) {
+        if changed {
             self.publish_shelf();
         }
         self.collapse();
-        let toast = recopied_toast(&text, secret, self.accent());
+        let toast = recopied_toast(&text, secret, image.as_ref().map(|i| (i.width, i.height)), self.accent());
         self.post_toast(toast);
+    }
+
+    /// A picture was copied: its bytes now (quick), read and shrunk on a worker
+    /// (`AppEvent::ClipImageReady`).
+    pub(crate) fn read_clip_image(&mut self) {
+        let Some(raw) = crate::clipboard::read_image() else {
+            return;
+        };
+        let gen = self.clip.image_epoch();
+        let sink = self.sink.clone();
+        std::thread::spawn(move || {
+            let image = crate::clipboard::decode(raw).map(std::sync::Arc::new);
+            sink.send(crate::services::AppEvent::ClipImageReady { gen, image });
+        });
     }
 
     /// Files dropped on the island or sent with `--ipc shelf`.

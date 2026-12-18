@@ -22,6 +22,7 @@
 //! | launcher.rs     | the launcher: query, results, selection, the app index                  |
 //! | wallpapers.rs   | the wallpaper picker: local folder, online lists, downloads            |
 //! | clipboard.rs    | clipboard history and the "Copied" note                                 |
+//! | comfort.rs      | calm motion and power saving: what Windows says, what the island tones down |
 //! | shelf.rs        | the Shelf's file list (cached: thumbnails are slow)                     |
 //! | windows.rs      | Settings / setup wizard / floating To-do windows                        |
 //! | system.rs       | the System page's stats                                                 |
@@ -33,6 +34,7 @@
 pub mod ai_chat;
 pub mod calendar;
 pub mod clipboard;
+pub mod comfort;
 pub mod extensions;
 pub mod launcher;
 pub mod lyrics;

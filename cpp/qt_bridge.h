@@ -10,6 +10,7 @@
 #include <QQuickImageProvider>
 #include <QQuickWindow>
 #include <QRectF>
+#include <QScreen>
 #include <QSet>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -107,6 +108,10 @@ class IslandBridge : public QObject {
     // The app's name as people see it (`[package.metadata.app] name` in Cargo.toml, via build.rs):
     // window titles, Settings, the setup wizard. Constant, so it's there before the first slice.
     Q_PROPERTY(QString appName READ appName CONSTANT)
+    // The screen the island sits on (the island slice's `monitor`: primary, mouse, active, a number
+    // counted from the left, or part of a screen's name): {x, y, w, h, name, number} in Qt's own
+    // coordinates (what a window's x / y take), or empty before there is a screen.
+    Q_PROPERTY(QVariantMap islandScreen READ islandScreen NOTIFY islandScreenChanged)
 
 public:
     explicit IslandBridge(const FluxRustCallbacks& cb, QObject* parent = nullptr);
@@ -135,6 +140,7 @@ public:
     QVariantList vizLevels() const { return m_vizLevels; }
     bool vizLive() const { return m_vizLive; }
     static QString appName() { return QStringLiteral(FLUX_APP_NAME); }
+    QVariantMap islandScreen() const { return m_islandScreen; }
     void setViz(const QVariantList& levels, bool live);
     // Put the island back on top of the topmost band (taskbar etc.)
     void assertTopmost();
@@ -156,6 +162,10 @@ public:
     // The screen under a point: geometry, work area (taskbar excluded) and whether its left / right
     // edges are outer edges (no other monitor beyond them at that height).
     Q_INVOKABLE QVariantMap screenInfoAt(double x, double y) const;
+    // Every connected screen, left to right, for Settings → Size & position: {key (what
+    // `island:monitor` takes to mean it), name, number (1 = leftmost), w, h, primary, here (the
+    // island is on it)}. screensChanged() when one comes or goes.
+    Q_INVOKABLE QVariantList screenList() const;
     Q_INVOKABLE void setIslandInteractiveRect(double x, double y, double w, double h);
     // The bubbles beside the pill (0 clock, 1 timer): also solid to the mouse, each its own hover zone.
     // An empty rect (w or h 0) means no bubble.
@@ -201,6 +211,7 @@ public slots:
 private slots:
     void onPeriodicTick();
     void onHitTestTick();
+    void onScreenGeometryChanged();
 
 signals:
     void themeChanged();
@@ -224,6 +235,8 @@ signals:
     void cursorInsideChanged();
     void cursorBubbleChanged();
     void vizChanged();
+    void islandScreenChanged();
+    void screensChanged();
 
     void partyTriggered(int seed);
     void miniPingTriggered(const QString& colorHex);
@@ -237,6 +250,12 @@ signals:
 
 private:
     void updateClickThrough(bool passThrough);
+    // Which screen the island belongs on now (island_window.cpp)
+    QScreen* resolveIslandScreen() const;
+    void updateIslandScreen();
+    // `mouse` / `active`: move to the screen the pointer / the focused window has been on for a moment
+    void followScreenTick();
+    void watchScreen(QScreen* s);
 
     FluxRustCallbacks m_cb;
     QVariantMap m_theme;
@@ -269,6 +288,14 @@ private:
     void* m_fgHook = nullptr; // HWINEVENTHOOK for EVENT_SYSTEM_FOREGROUND
 
     QPointer<QQuickWindow> m_islandWin;
+    // the island's screen (see islandScreen): the slice's `monitor`, and for `mouse` / `active` the
+    // screen followed and the one waited on before moving
+    QString m_monitorMode;
+    QVariantMap m_islandScreen;
+    QPointer<QScreen> m_screenNow;
+    QPointer<QScreen> m_followScreen;
+    QPointer<QScreen> m_pendingScreen;
+    unsigned long long m_pendingSinceMs = 0;
     QRectF m_interactiveRect;
     QRectF m_graceRect;
     bool m_hasGraceRect = false;

@@ -7,6 +7,53 @@ Downloads for every version are on the [Releases page](https://github.com/riziry
 
 ## [Unreleased]
 
+### Added
+
+- **More than one screen.** Settings → Size & position → *Screen* puts the island where you want it:
+  - **A screen of your choice**, by name. While it isn't connected (a laptop away from its dock), the island waits on the main screen and goes back when the screen returns.
+  - **Where the pointer is**: it moves to the screen you point at, a moment after you get there.
+  - **Where you're working**: it moves to the screen of the window in front.
+  - **It travels:** the island rises into the top edge, and drops onto the new screen with a little bounce. It's the new `screen` animation (Settings → Animation → What moves, or `animations { screen = … }`; calm motion makes it a fade).
+  - It never moves while it's open, and works across screens with different scaling. Settings opens on the island's screen. Config: `island:monitor = primary | mouse | active | 2 | <part of a name>`.
+- **Typing in plain words, smarter.** The calendar, the launcher's `schedule`, to-dos and timers understand more:
+  - **Dates:** `in an hour`, `in half an hour`, `in two weeks`, `in 2 months`, `next month`, `next year`, `this friday`, `this weekend`, `day after tomorrow`, `the 15th`, `25th of december`, `end of the month`, `at noon`, `tonight at 8` (20:00); in Indonesian `dalam setengah jam`, `sejam lagi`, `bulan depan`, `akhir bulan`, `tanggal 15`.
+  - **Repeats:** `every other monday`, `biweekly`, `every morning` (daily at 9), `setiap malam`.
+  - **To-dos repeat:** `water plants every monday` comes back on its next day each time you tick it off, and its row says how often. The add field says when a task will be due as you type it.
+  - **Timers in words:** the Timer page has a field above the quick starts: `tea 4 min`, `half an hour`, `25`, `until 5pm`, `masak mie sejam`. It says how it reads what you type, Enter starts it, and a name (`tea`) shows on the ring and in the note when it ends. The launcher takes `five minutes`, and after the word *timer* a name or an end (`timer 10 min pasta`, `timer until 5pm`); so does `--ipc timer tea 4 min`.
+- **Copied pictures in the clipboard history.** Screenshots and pictures you copy join the Shelf's Clipboard tab (up to 12, in memory only). Click one to copy it again, drag it out as a .png, or pin it to the Shelf. A browser's *Copy image* keeps the picture, not its link, and a picture an app marks private isn't kept. Off: Settings → Timer, To-do, Calendar & Shelf, or `shelf:clip_images = false`.
+- **Calm motion.** Settings → Animation → *Comfort*, or `animation:calm = true`: nothing bounces, flashes or shakes, pages fade instead of sliding, and the extras (confetti, the light show) stay off. It only ever turns animations down.
+  - **Windows' Animation effects switch** (Accessibility → Visual effects) is followed: while it's off the island moves calmly, or not at all, as you choose (`animation:follow_windows = no | calm | off`; calm by default).
+- **Screen readers.** Narrator, NVDA and JAWS read each note and notification aloud as it comes (not volume or brightness; `events:announce`). Settings' switches, sliders, menus and buttons are named after their rows, the page dock reads as tabs, and Home's caffeine and Do not disturb chips say what they are.
+- **Saving power.** While Windows' energy saver is on, the island pauses the sound bars (and the audio capture behind them), turns off the blurred artwork, the album glow and the turning record, and calms its motion. Settings → Advanced → *Saving power* chooses when (never, with energy saver, on battery, always), has a switch for each of the three, and says when and why it's saving. Config: the new `power` section.
+- **Do not disturb follows Windows'.** While Windows' own Do not disturb (Focus assist on Windows 10, or a focus session) is on, the island holds notifications too, with the same summary when it goes off. Settings → Notifications → *Follow Windows' Do not disturb* (`notifications:follow_windows`).
+  - **A shortcut for it:** `Ctrl+Alt+Q` (Settings → Shortcuts), and `--ipc dnd [on|off]`.
+- **Every shortcut on one page.** `?` or `F1` in the open island, *Keyboard shortcuts* in the island's menu, a shortcut of its own (none by default) or `--ipc shortcuts`: the global shortcuts as they're set now, the keys inside the island, the mouse, and the games' keys.
+  - **Keys after a hover:** a hover never gives the island the keyboard (pressing a button on it doesn't either, so a song played never steals your typing). Click an empty spot on the open island and its keys (← →, 1–8, Space, Esc, `?`, F1) work.
+- **What's new after an update.** The first start of a newer version puts a note on the island that opens Settings → About, which now lists what changed in this version (from this changelog). Off: the switch beside it, or `general:whats_new = false`.
+
+### Changed
+
+- **The Timer page, tidied.**
+  - **Typing a timer** has a proper field with a pencil, under the Timer / Focus switch. While you type it says how it reads it ("4 min · tea ↵"), or "not a time yet".
+  - **Quick starts** sit on one row. More than fit scroll sideways (wheel or drag), with a soft edge where the row goes on, and the picked one scrolls into view.
+  - **A line under them** says the ring itself can be dragged or scrolled.
+  - **Focus settings** no longer have their captions running into their numbers.
+  - **A named countdown** says its name in the status pill ("● Tea", "Tea · paused") and on the timer bubble beside the closed island ("Tea ends 15:07").
+- **The easter egg is now a light show.** Find it and the island runs about 10 seconds of concert lighting, with seven beams on dimmers hanging from under it:
+  - **Warm-up:** the lamps sputter on one by one.
+  - **Sweep:** warm white beams fan out and wave, the dimmers chasing and flickering.
+  - **Storm:** the sky over your desktop goes dark blue, and lightning strikes out of the island with a flash and a jolt.
+  - **Drop:** cool white and your theme's accent, with strobe hits on the beat and a mirror ball's glints.
+  - **Finale:** every beam meets on one spot for one big flash and a confetti cannon. Then a blackout, with one last flicker.
+  - A light runs around the island's rim, and the island's glow and bounce follow the rig. The color stays to one or two stage tones at a time.
+  - While a song is playing the show follows its kick drum, otherwise it keeps its own beat.
+  - The rig never flashes more than three times in any second, the usual limit for people sensitive to flashing light.
+  - It's the new `lightshow` animation: `animations { lightshow = on, <pace>, , <brightness>% }` changes its speed and brightness, and `lightshow = off` brings back plain confetti.
+
+### Fixed
+
+- **A data file that can't be read is kept, not overwritten.** If `todos.json`, `settings.json`, `schedule.json`, `notifications.json`, `ai-chat.json` or an extension's data is there but can't be read (a hand edit gone wrong, a file cut short), the island used to start with it empty and save over it at the next change. Now the file is first renamed to `<name>.bad-<date-time>.json` beside the original, and a note on the island says so. Click the note to see the file in File Explorer. `--ext` commands print the same line.
+
 ## [3.0.0] - 2026-12-12
 
 The extensions release: pages, floating windows, games and tiles made by you or by others, installed from GitHub or a folder after you've seen what each one can do. Nothing you set up in 2.x changes: your settings, config file and data carry over, and every new knob starts out doing what the island did before.

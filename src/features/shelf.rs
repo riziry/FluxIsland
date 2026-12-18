@@ -47,23 +47,26 @@ pub fn add_paths(items: &mut Vec<String>, paths: &[String], cap: usize) {
     }
 }
 
-/// Writes a clipboard-history entry to "Clipboard 2026-12-05 19.42.07.txt" in `dir`, for the Shelf
-/// or a drag-out. Returns its path. Never for a password: those stay off the disk.
+/// Writes a clipboard-history entry to "Clipboard 2026-12-05 19.42.07.txt" (a picture: .png) in
+/// `dir`, for the Shelf or a drag-out. Returns its path. Never for a password: those stay off the disk.
 pub fn clip_to_file(e: &ClipEntry, dir: &Path) -> Option<String> {
     if e.secret {
         return None;
     }
-    let bytes = e.text.replace('\n', "\r\n").into_bytes();
+    let (bytes, ext) = match &e.image {
+        Some(img) => (img.png.clone(), "png"),
+        None => (e.text.replace('\n', "\r\n").into_bytes(), "txt"),
+    };
     std::fs::create_dir_all(dir).ok()?;
     let stem = format!("Clipboard {}", e.at.format("%Y-%m-%d %H.%M.%S"));
-    let mut path = dir.join(format!("{}.txt", stem));
+    let mut path = dir.join(format!("{}.{}", stem, ext));
     let mut n = 2;
     while path.exists() {
         // the same clip saved before: reuse it if it's identical
         if std::fs::read(&path).ok().as_deref() == Some(bytes.as_slice()) {
             return Some(path.to_string_lossy().into_owned());
         }
-        path = dir.join(format!("{} ({}).txt", stem, n));
+        path = dir.join(format!("{} ({}).{}", stem, n, ext));
         n += 1;
     }
     std::fs::write(&path, &bytes).ok()?;
@@ -154,11 +157,27 @@ impl Shelf {
                 .iter()
                 .map(|e| {
                     let lines = e.line_count();
+                    if let Some(img) = &e.image {
+                        // a picture: its thumbnail (features::clipboard::sync_thumbs) and size
+                        return json!({
+                            "key": format!("c{}", e.id),
+                            "id": e.id,
+                            "text": "",
+                            "image": true,
+                            "thumb": format!("image://flux/clip/{}", e.id),
+                            "secret": false,
+                            "revealed": false,
+                            "info": format!("{} × {}", img.width, img.height),
+                            "ago": e.ago(now_l),
+                        });
+                    }
                     json!({
                         "key": format!("c{}", e.id),
                         "id": e.id,
                         // a hidden secret's text never leaves Rust: dots until revealed
                         "text": e.preview(220, 7),
+                        "image": false,
+                        "thumb": "",
                         "secret": e.secret,
                         "revealed": e.revealed,
                         "info": if lines > 1 && (!e.secret || e.revealed) {

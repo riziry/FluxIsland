@@ -24,6 +24,7 @@
 //! | util.rs         | sounds and the boot id                                                 |
 
 pub mod actions;
+mod comfort;
 mod config_sync;
 mod events;
 mod extensions;
@@ -98,12 +99,18 @@ pub struct AppController {
     timer: Timer,
     weather: WeatherState,
     power: PowerState,
+    /// calm motion and power saving: what Windows says, what follows (features::comfort)
+    comfort: crate::features::comfort::Comfort,
+    /// watching Windows' own Do not disturb (None: not started, or this Windows doesn't have it)
+    windows_dnd: Option<crate::services::system_prefs::WindowsDndWatcher>,
     privacy: PrivacyDots,
     notes: Notifications,
     /// the notification center (notifications.json)
     inbox: NotifCenter,
     /// what the last to-do delete / "clear done" took away (Undo puts it back)
     todo_trash: crate::features::todos::Trash,
+    /// the To-do add field's read-back ("Fri 12 Dec · pay rent")
+    todo_field: crate::features::todos::AddField,
     /// the Calendar page's month and selected day
     calendar: Calendar,
     toggles: Toggles,
@@ -137,6 +144,7 @@ impl AppController {
         let timer = Timer::new(store.s.timer_last_minutes);
         let exts = Extensions::new(&store.s);
         let pages = PageRegistry::with_extensions(exts.page_infos(&store.s));
+        let battery = query_battery();
         Self {
             sink: EventSink::new(tx),
             rx,
@@ -151,11 +159,18 @@ impl AppController {
             lyrics: LyricsState::new(now),
             timer,
             weather: WeatherState::new(now),
-            power: PowerState::new(query_battery()),
+            power: PowerState::new(battery),
+            comfort: crate::features::comfort::Comfort::new(
+                crate::services::system_prefs::windows_animations_on(),
+                crate::services::system_prefs::energy_saver_on(),
+                !battery.no_battery && !battery.ac_online,
+            ),
+            windows_dnd: None,
             privacy: PrivacyDots::new(),
             notes: Notifications::new(),
             inbox: NotifCenter::load(),
             todo_trash: Default::default(),
+            todo_field: Default::default(),
             calendar: Calendar::new(chrono::Local::now().date_naive()),
             toggles: Toggles::new(),
             ai: AiChat::new(now),

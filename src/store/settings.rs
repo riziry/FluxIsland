@@ -61,6 +61,22 @@ pub struct AppSettings {
     pub springy: bool,
     #[serde(rename = "ContentMotion")]
     pub content_motion: bool,
+    /// Calm motion: no bounces, flashes, shakes or slides (`features::comfort`).
+    #[serde(rename = "CalmMotion")]
+    pub calm_motion: bool,
+    /// When Windows' Animation effects are off: 0 ignore it · 1 calm motion · 2 no animation.
+    #[serde(rename = "FollowWindowsMotion")]
+    pub follow_windows_motion: i32,
+    /// Saving power: 0 never · 1 while energy saver is on · 2 on battery · 3 always.
+    #[serde(rename = "PowerSaver")]
+    pub power_saver: i32,
+    /// While saving power: pause the sound bars / turn off the effects / calm the motion.
+    #[serde(rename = "SaverBars")]
+    pub saver_bars: bool,
+    #[serde(rename = "SaverEffects")]
+    pub saver_effects: bool,
+    #[serde(rename = "SaverMotion")]
+    pub saver_motion: bool,
     /// The motion tiers' base lengths in ms (QML `Motion.fast` …), before the speed setting.
     #[serde(rename = "MotionFastMs")]
     pub motion_fast_ms: i32,
@@ -103,6 +119,10 @@ pub struct AppSettings {
     pub offset_x: i32,
     #[serde(rename = "OffsetY")]
     pub offset_y: i32,
+    /// Which screen the island is on: "primary", "mouse", "active", a number (1 = leftmost) or a
+    /// screen's name (part of one works). The bridge picks it (`IslandBridge::resolveIslandScreen`).
+    #[serde(rename = "IslandMonitor", deserialize_with = "null_default")]
+    pub island_monitor: String,
 
     #[serde(rename = "Style")]
     pub style: i32,
@@ -244,6 +264,12 @@ pub struct AppSettings {
     pub ev_apps: bool,
     #[serde(rename = "DoNotDisturb")]
     pub do_not_disturb: bool,
+    /// Do Not Disturb is on too while Windows' own is (Focus assist on Windows 10).
+    #[serde(rename = "FollowWindowsDnd")]
+    pub follow_windows_dnd: bool,
+    /// Screen readers (Narrator, NVDA) read notes aloud as they come.
+    #[serde(rename = "Announce")]
+    pub announce: bool,
     #[serde(rename = "NotifyShowText")]
     pub notify_show_text: bool,
     #[serde(rename = "AppNotifyMs")]
@@ -281,6 +307,9 @@ pub struct AppSettings {
     /// Remember text copies (in memory only) for the launcher's clipboard history.
     #[serde(rename = "ClipHistory")]
     pub clip_history: bool,
+    /// Keep copied pictures in the clipboard history too (in memory only, like the text).
+    #[serde(rename = "ClipImages")]
+    pub clip_images: bool,
 
     #[serde(rename = "TodoMax")]
     pub todo_max: i32,
@@ -477,6 +506,12 @@ pub struct AppSettings {
     pub hover_delay: i32,
     #[serde(rename = "AutoCheckUpdates")]
     pub auto_check_updates: bool,
+    /// After an update, a note on the island leads to what's new (Settings → About).
+    #[serde(rename = "WhatsNew")]
+    pub whats_new: bool,
+    /// The version that ran last ("" before 3.1): an update is a start with a newer one.
+    #[serde(rename = "LastRunVersion", deserialize_with = "null_default")]
+    pub last_run_version: String,
     #[serde(rename = "UpdateNotified", deserialize_with = "null_default")]
     pub update_notified: String,
     #[serde(rename = "UpdatedFrom", deserialize_with = "null_default")]
@@ -511,6 +546,12 @@ impl Default for AppSettings {
             anim_mode: 2,
             anim_custom: 1.0,
             springy: true,
+            calm_motion: false,
+            follow_windows_motion: 1,
+            power_saver: 1,
+            saver_bars: true,
+            saver_effects: true,
+            saver_motion: true,
             content_motion: true,
             motion_fast_ms: 140,
             motion_normal_ms: 220,
@@ -529,6 +570,7 @@ impl Default for AppSettings {
             expanded_width: 420,
             offset_x: 0,
             offset_y: 0,
+            island_monitor: "primary".to_string(),
             style: 0,
             shape: 0,
             tint: 0,
@@ -584,6 +626,8 @@ impl Default for AppSettings {
             critical_battery: 10,
             ev_apps: true,
             do_not_disturb: false,
+            follow_windows_dnd: true,
+            announce: true,
             notify_show_text: true,
             app_notify_ms: 5000,
             notify_muted: Vec::new(),
@@ -599,6 +643,7 @@ impl Default for AppSettings {
             weather_city: String::new(),
             weather_fahrenheit: false,
             clip_history: true,
+            clip_images: true,
             todo_max: 20,
             todo_overdue: 1,
             shelf_max: 30,
@@ -678,6 +723,8 @@ impl Default for AppSettings {
             open_to: 0,
             hover_delay: 260,
             auto_check_updates: true,
+            whats_new: true,
+            last_run_version: String::new(),
             update_notified: String::new(),
             updated_from: String::new(),
             color_overrides: HashMap::new(),
@@ -700,6 +747,8 @@ pub const DEFAULT_HOTKEYS: &[(&str, &str, &str)] = &[
     ("wallpaper", "Ctrl+Alt+W", "Wallpaper picker"),
     ("dismiss", "Ctrl+Alt+D", "Dismiss event"),
     ("settings", "Ctrl+Alt+S", "Settings"),
+    ("dnd", "Ctrl+Alt+Q", "Do not disturb on / off"),
+    ("shortcuts", "", "Keyboard shortcuts (this list)"),
 ];
 
 impl AppSettings {
@@ -726,6 +775,8 @@ impl AppSettings {
         self.notify_history_max = self.notify_history_max.clamp(10, 1000);
         self.todo_overdue = self.todo_overdue.clamp(0, 2);
         self.media_vinyl = self.media_vinyl.clamp(0, 2);
+        self.follow_windows_motion = self.follow_windows_motion.clamp(0, 2);
+        self.power_saver = self.power_saver.clamp(0, 3);
         crate::motion::normalize(&mut self.animations);
         self.focus_mins = self.focus_mins.clamp(1, 180);
         self.break_mins = self.break_mins.clamp(1, 60);
@@ -774,6 +825,9 @@ impl AppSettings {
         }
         if self.effort.trim().is_empty() {
             self.effort = "low".to_string();
+        }
+        if self.island_monitor.trim().is_empty() {
+            self.island_monitor = "primary".to_string();
         }
         if self.search_engine.trim().is_empty() {
             self.search_engine = "google".to_string();

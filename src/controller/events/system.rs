@@ -25,9 +25,13 @@ impl AppController {
             AppEvent::ExtensionUpdates { found, errors } => self.extension_updates(found, errors),
             AppEvent::PowerBroadcast => {
                 self.check_battery_events(true);
+                // energy saver or the charger: what power saving turns down
+                self.power_prefs_changed();
                 // after a resume the reading can be hours old: refresh soon (once the network is up)
                 self.weather.on_resume(Instant::now());
             }
+            AppEvent::WindowsDnd(on) => self.windows_dnd_changed(on),
+            AppEvent::SystemPrefsChanged => self.system_prefs_changed(),
             AppEvent::DisplayChanged => {
                 if s.ev_display {
                     let mons = unsafe { GetSystemMetrics(SM_CMONITORS).max(1) };

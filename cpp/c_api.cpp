@@ -124,6 +124,18 @@ static void fluxMessageHandler(QtMsgType type, const QMessageLogContext& ctx, co
             f.write(line.toUtf8());
         }
     }
+    // A fatal one ends the process right after this (a fail-fast the crash handler never sees):
+    // written to error.log too, so a start that dies says why without FLUX_QML_LOG.
+    if (type == QtFatalMsg) {
+        const QString appData = qEnvironmentVariable("APPDATA");
+        if (!appData.isEmpty()) {
+            QFile f(appData + QStringLiteral("/FluxIsland/error.log"));
+            if (f.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
+                const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+                f.write((stamp + QStringLiteral(" Qt fatal: ") + msg + QLatin1Char('\n')).toUtf8());
+            }
+        }
+    }
     // Only messages that can name a file: QML's (console.*, engine errors) carry a URL as their file,
     // or name one in the text. Routed on the main thread: a message may come from any thread.
     const QPointer<IslandBridge> b = g_bridge.data();

@@ -55,7 +55,8 @@ pub fn reference() -> String {
             "hotkeys" => {
                 out.push_str("| Key | Default | Action |\n|---|---|---|\n");
                 for (id, def, label) in DEFAULT_HOTKEYS {
-                    out.push_str(&format!("| `{}` | `{}` | {} |\n", id, def, cell(label)));
+                    let keys = if def.is_empty() { "none".to_string() } else { format!("`{}`", def) };
+                    out.push_str(&format!("| `{}` | {} | {} |\n", id, keys, cell(label)));
                 }
             }
             "commands" => {

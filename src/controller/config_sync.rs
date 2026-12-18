@@ -87,7 +87,10 @@ impl AppController {
             self.update_pill_lyric(now);
         }
         if has("cliphistory") && !self.store.s.clip_history {
-            self.clip.history_mut().clear(); // off means forgotten, not hidden
+            self.clip.forget_all(); // off means forgotten, not hidden
+        }
+        if has("clipimages") && !self.store.s.clip_images {
+            self.clip.forget_images();
         }
         if has("linuxwinkeys") {
             self.svc.apply_winkeys(&self.store.s);

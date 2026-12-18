@@ -10,7 +10,7 @@ ColumnLayout {
     readonly property var s: win.s
     readonly property var problems: s.configProblems || []
     // open, or matching a search (the Settings window's SectionSlot shows it by this)
-    readonly property bool shown: win.showSec("advanced", "advanced renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready page loading release build visit near ahead keep let go")
+    readonly property bool shown: win.showSec("advanced", "advanced power saving saver battery energy laptop eco renderer gpu compatible software black box restart config file conf fluxisland.conf hyprland edit text data folder appdata setup wizard services audio media brightness bluetooth status performance startup start time fast slow memory ram lazy load preload pages ready page loading release build visit near ahead keep let go")
     visible: shown
     readonly property var perf: s.perf || ({})
     Layout.fillWidth: true
@@ -19,6 +19,66 @@ ColumnLayout {
     SettingsHeader {
         title: "Advanced"
         subtitle: "Drawing, the config file, your data, and starting over."
+    }
+
+    // what Windows says (energy saver, the charger) and what's toned down now
+    readonly property var comfort: s.comfort || ({})
+    readonly property int saver: s.PowerSaver !== undefined ? s.PowerSaver : 1
+    SettingCard {
+        header: "SAVING POWER"
+        SettingRow {
+            title: "Save power"
+            desc: {
+                var now = adv.comfort.saving
+                    ? "Saving now (" + (adv.comfort.savingWhy || "") + ")."
+                    : (adv.saver === 0 ? "" : "Not saving right now.")
+                return ["Never: the island always looks its best.",
+                        "While Windows' energy saver is on. ",
+                        "On battery, or while energy saver is on. ",
+                        "Always. "][adv.saver] + now
+            }
+            ChoiceMenu {
+                menuWidth: 210
+                model: [
+                    { value: "0", label: "Never" },
+                    { value: "1", label: "With energy saver" },
+                    { value: "2", label: "On battery" },
+                    { value: "3", label: "Always" }
+                ]
+                currentValue: String(adv.saver)
+                onSelected: function(v) { win.setField("PowerSaver", parseInt(v)) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: adv.saver !== 0
+            title: "Pause the sound bars"
+            desc: "And the audio capture behind them, the island's biggest cost while music plays."
+            ToggleSwitch {
+                checked: s.SaverBars !== false
+                onToggled: function(v) { win.setField("SaverBars", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: adv.saver !== 0
+            title: "Turn off the effects"
+            desc: "The blurred artwork, the glow in the album's colors and the turning record."
+            ToggleSwitch {
+                checked: s.SaverEffects !== false
+                onToggled: function(v) { win.setField("SaverEffects", v) }
+            }
+        }
+        SettingRow {
+            level: 1
+            available: adv.saver !== 0
+            title: "Calm the motion"
+            desc: "No bounces, flashes or shakes (Settings → Animation → Calm motion)."
+            ToggleSwitch {
+                checked: s.SaverMotion !== false
+                onToggled: function(v) { win.setField("SaverMotion", v) }
+            }
+        }
     }
 
     SettingCard {

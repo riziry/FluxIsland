@@ -31,6 +31,7 @@ mod store;
 mod theme;
 mod updater;
 mod weather;
+mod whats_new;
 mod when;
 mod win_msg;
 

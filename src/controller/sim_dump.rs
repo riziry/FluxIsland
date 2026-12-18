@@ -36,6 +36,17 @@ fn dump_slices_for_qml_sims() {
         });
     };
     write_all("");
+    // what the windows slice carries for Settings → About while Settings is open (`whats_new.json`)
+    crate::qt::CAPTURED_SLICES.with(|c| c.borrow_mut().clear());
+    ctrl.windows.open_settings(Some("about"));
+    ctrl.push_windows();
+    crate::qt::CAPTURED_SLICES.with(|c| {
+        if let Some((_, v)) = c.borrow().iter().find(|(id, _)| **id as usize == 13) {
+            let notes = v.get("whatsNew").cloned().unwrap_or(serde_json::Value::Null);
+            fs::write(out.join("whats_new.json"), serde_json::to_string_pretty(&notes).unwrap()).unwrap();
+        }
+    });
+    ctrl.windows.close_settings();
     // and the island open on Home (`island_open.json`, …), for sims of the open / close morph
     crate::qt::CAPTURED_SLICES.with(|c| c.borrow_mut().clear());
     ctrl.expand(Some("home"), true);

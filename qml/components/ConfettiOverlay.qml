@@ -9,13 +9,15 @@ Item {
 
     // The `confetti` moment: off = none; its pace stretches the fall (with the speed setting,
     // which it used to ignore) and its strength is how much is thrown.
-    function burst() {
+    // `colors`: the pieces' colors (the theme's rainbow when left out)
+    function burst(colors) {
         confettiModel.clear()
         if (!Motion.enabled("confetti"))
             return
         var pace = Math.max(0.3, Motion.pace("confetti"))
         var count = Math.round(56 * Math.max(0, Math.min(3, Motion.strength("confetti"))))
-        var cols = Backend.theme.rainbow || ["#ff5f6d", "#ffa74f", "#ffe066", "#7ae582", "#5ac8fa", "#a78bfa", "#f472b6"]
+        var cols = (colors && colors.length) ? colors
+            : (Backend.theme.rainbow || ["#ff5f6d", "#ffa74f", "#ffe066", "#7ae582", "#5ac8fa", "#a78bfa", "#f472b6"])
         for (var i = 0; i < count; ++i) {
             confettiModel.append({
                 "sx": originX + (Math.random() - 0.5) * 60,

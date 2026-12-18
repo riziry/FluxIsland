@@ -11,6 +11,39 @@ impl AppController {
         self.timer_changed();
     }
 
+    /// A countdown with a name ("Tea"), said when it ends.
+    pub fn start_timer_named(&mut self, secs: f64, label: &str) {
+        self.timer.start_named(secs, label);
+        self.timer_changed();
+    }
+
+    /// What's typed in the Timer page's field: how it reads ("4 min · Tea", "28 min, until
+    /// 23:00"), or nothing when it can't start a timer. `go`: start it.
+    pub fn timer_typed(&mut self, text: &str, go: bool) {
+        let now = chrono::Local::now().naive_local();
+        let ask = crate::launcher::duration::parse_timer_ask(text, now, true);
+        if go {
+            if let Some(a) = ask {
+                self.start_timer_named(a.secs as f64, &a.label);
+            }
+            return;
+        }
+        let read = match &ask {
+            None => String::new(),
+            Some(a) => {
+                let len = crate::launcher::duration::fmt_duration(a.secs);
+                let len = match a.until {
+                    Some(t) => format!("{}, until {}", len, crate::when::fmt_time(t, self.store.s.clock_24h)),
+                    None => len,
+                };
+                if a.label.is_empty() { len } else { format!("{} · {}", len, a.label) }
+            }
+        };
+        if self.timer.set_typed(read) {
+            self.push_timer();
+        }
+    }
+
     pub fn start_focus_session(&mut self) {
         self.timer.start_focus(&self.store.s);
         self.timer_changed();

@@ -131,9 +131,17 @@ Window {
 
     width: Math.min(900, Screen.desktopAvailableWidth - 40)
     height: Math.min(720, Screen.desktopAvailableHeight - 40)
-    x: Math.round((Screen.width - width) * 0.5)
-    y: Math.round((Screen.height - height) * 0.5)
     visible: winState.settingsOpen || false
+    // Opens in the middle of the island's screen (island:monitor). Placed once per opening, not
+    // bound: the island following the pointer to another screen mustn't drag Settings along.
+    function placeOnIslandScreen() {
+        var s = Backend.islandScreen || ({})
+        var ok = s.w !== undefined && s.w > 0
+        var sx = ok ? s.x : 0, sy = ok ? s.y : 0
+        var sw = ok ? s.w : Screen.width, sh = ok ? s.h : Screen.height
+        x = Math.round(sx + (sw - width) * 0.5)
+        y = Math.round(sy + Math.max(0, (sh - height) * 0.5))
+    }
     color: "transparent"
     objectName: "settingsWindow"
     title: Backend.appName + " Settings"
@@ -168,6 +176,7 @@ Window {
     }
 
     Component.onCompleted: {
+        placeOnIslandScreen()
         openAtRequestedSection()
         if (visible) arrive()
     }
@@ -186,6 +195,7 @@ Window {
 
     onVisibleChanged: {
         if (visible) {
+            placeOnIslandScreen()
             Backend.registerAuxWindow("settings", settingsWin)
             openAtRequestedSection()
             arrive()
